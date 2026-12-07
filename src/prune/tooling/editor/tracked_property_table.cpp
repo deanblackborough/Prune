@@ -17,6 +17,10 @@ namespace prune::tooling::editor::tracked_property_table {
         return before.transform.x != after.transform.x ||
                before.transform.y != after.transform.y;
 
+      case TrackedField::Rotation:
+        return before.transform.rotation_degrees !=
+               after.transform.rotation_degrees;
+
       case TrackedField::Size:
         return before.size.width != after.size.width ||
                before.size.height != after.size.height;
@@ -56,6 +60,8 @@ namespace prune::tooling::editor::tracked_property_table {
       switch (field) {
       case TrackedField::Position:
         return "Change object position";
+      case TrackedField::Rotation:
+        return "Change object rotation";
       case TrackedField::Size:
         return "Change object size";
       case TrackedField::RenderType:

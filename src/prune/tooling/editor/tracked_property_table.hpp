@@ -18,6 +18,7 @@ namespace prune::tooling::editor::tracked_property_table {
   // unrelated to EditorCommand's own payload shape.
   enum class TrackedField {
     Position,
+    Rotation,
     Size,
     RenderType,
     Colour,

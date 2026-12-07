@@ -144,6 +144,7 @@ namespace prune {
     const bool can_edit = scene.object_is_editable(*selected);
     const bool can_move = scene.object_is_movable(*selected);
     const bool can_scale = scene.object_is_scalable(*selected);
+    const bool can_rotate = scene.object_is_rotatable(*selected);
 
     if (!can_edit) {
       ImGui::TextWrapped("This object is protected by the scene and cannot be "
@@ -163,6 +164,16 @@ namespace prune {
             m_object_edit_tracker, scene, TrackedField::Position, *selected,
             "Y", "transform_y", selected->transform.y, 1.0f, 0.0f, 0.0f, "%.3f",
             "Y");
+
+        ImGui::EndDisabled();
+
+        ImGui::BeginDisabled(!can_rotate);
+
+        tooling::editor::tracked_property_table::drag_float(
+            m_object_edit_tracker, scene, TrackedField::Rotation, *selected,
+            "Rotation", "transform_rotation",
+            selected->transform.rotation_degrees, 1.0f, 0.0f, 0.0f, "%.1f",
+            "Rotation");
 
         ImGui::EndDisabled();
         tooling::imgui::property_table::end();
