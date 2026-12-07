@@ -32,6 +32,7 @@ namespace prune {
   struct Transform {
     float x = 0.0f;
     float y = 0.0f;
+    float rotation_degrees = 0.0f;
   };
 
   struct Velocity {
