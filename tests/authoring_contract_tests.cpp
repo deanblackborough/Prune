@@ -409,7 +409,8 @@ namespace prune {
     scene.new_scene();
     scene.on_enter();
 
-    create_authored_object(scene, "Box", 10.0f, 20.0f);
+    [[maybe_unused]] const GameObjectId id =
+        create_authored_object(scene, "Box", 10.0f, 20.0f);
 
     TempFile save_file("direct_load_baseline");
     std::string error;
