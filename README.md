@@ -117,6 +117,7 @@ Prune currently has:
 - Selected-object outlines and transform handles
 - Handle-based movement for authored movable objects
 - Handle-based scaling for single authored objects, with minimum-size constraints
+- Handle-based rotation for single authored objects, plus a Rotation field in the inspector; rotated objects are picked and collide as their axis-aligned bounding box
 - Runtime object protection by default
 - Outliner and generic inspector panels
 - Scene-specific inspector sections
@@ -200,8 +201,8 @@ The Simple Shooter slice currently proves:
 
 Two phases are complete: the short-term hardening pass below, and a follow-on architecture
 refactor that made the authored/runtime/editor boundary explicit and enforced (see "Current
-architecture direction" above and [DECISIONS.md](DECISIONS.md)). Feature work resumes next,
-starting with a rotation tool.
+architecture direction" above and [DECISIONS.md](DECISIONS.md)). Feature work has resumed, with
+the rotation tool landing first.
 
 The hardening pass:
 
@@ -228,6 +229,7 @@ I will consider Prune ready for early external users when someone unfamiliar wit
 - [x] Select objects in the viewport.
 - [x] Move authored objects using the move tool.
 - [x] Resize authored objects using the scale tool.
+- [x] Rotate authored objects using the rotate tool.
 - [x] Duplicate authored objects.
 - [x] Delete authored objects.
 - [x] Undo and redo editor changes.

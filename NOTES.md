@@ -19,20 +19,20 @@ exists — are recorded in [DECISIONS.md](DECISIONS.md), not here. This file is 
 
 ## Next up
 
-Feature work resumes. Roughly in this order, since each later item leans on something earlier:
+Feature work has resumed, and the rotate tool is the first feature to land (see "Rotation is a
+rotated bounding box, not oriented collision" in [DECISIONS.md](DECISIONS.md)). Roughly in this
+order, since each later item leans on something earlier:
 
-1. **Rotation** — the typed `EditorCommand` payloads mean this lands as a label plus reuse of
-   the existing `ObjectChange` payload, not a new command type.
-2. Background image support
-3. Text rendering
-4. Behaviour toggles for authored objects — unblocked by explicit object concept identity.
-5. Authored event management and event-driven reactions
-6. Scene layering, rendering, and collision
-7. Grouping
-8. Prefabs/templates
-9. Asset browser
-10. Playable export (native and WebAssembly) — architecturally unblocked now that
-    `prune_runtime` has no editor/ImGui dependency.
+1. Background image support
+2. Text rendering
+3. Behaviour toggles for authored objects — unblocked by explicit object concept identity.
+4. Authored event management and event-driven reactions
+5. Scene layering, rendering, and collision
+6. Grouping
+7. Prefabs/templates
+8. Asset browser
+9. Playable export (native and WebAssembly) — architecturally unblocked now that
+   `prune_runtime` has no editor/ImGui dependency.
 
 ## Carried over, feature-triggered
 
@@ -85,7 +85,6 @@ Pending:
 
 ## Medium term, in no particular order
 
-* Rotate tool
 * Background image support
 * Simplified asset management
 * Text rendering

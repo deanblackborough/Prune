@@ -191,24 +191,22 @@ namespace prune {
         continue;
       }
 
+      const RectF solid = object.bounds();
+
       if (delta_x > 0.0f) {
-        player.transform.x =
-            object.transform.x - static_cast<float>(player.size.width);
+        player.transform.x = solid.x - static_cast<float>(player.size.width);
         player.motion.velocity.x = 0.0f;
       } else if (delta_x < 0.0f) {
-        player.transform.x =
-            object.transform.x + static_cast<float>(object.size.width);
+        player.transform.x = solid.x + solid.width;
         player.motion.velocity.x = 0.0f;
       }
 
       if (delta_y > 0.0f) {
-        player.transform.y =
-            object.transform.y - static_cast<float>(player.size.height);
+        player.transform.y = solid.y - static_cast<float>(player.size.height);
         player.motion.velocity.y = 0.0f;
         grounded = true;
       } else if (delta_y < 0.0f) {
-        player.transform.y =
-            object.transform.y + static_cast<float>(object.size.height);
+        player.transform.y = solid.y + solid.height;
         player.motion.velocity.y = 0.0f;
       }
     }
