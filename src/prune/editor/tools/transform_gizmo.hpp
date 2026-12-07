@@ -1,6 +1,8 @@
 #pragma once
 
 #include <array>
+#include <cmath>
+#include <numbers>
 
 #include <SDL2/SDL.h>
 
@@ -9,6 +11,8 @@ namespace prune::editor::tools::transform_gizmo {
   constexpr int k_outline_padding = 2;
   constexpr int k_move_handle_size = 12;
   constexpr int k_scale_handle_size = 8;
+  constexpr int k_rotate_handle_size = 10;
+  constexpr int k_rotate_handle_offset = 20;
 
   enum class ScaleHandle {
     None = 0,
@@ -83,6 +87,31 @@ namespace prune::editor::tools::transform_gizmo {
     }
 
     return SDL_Rect{};
+  }
+
+  [[nodiscard]] inline SDL_Rect
+  rotate_handle_rect(const SDL_Rect& selected_outline) noexcept {
+    const int center_x = selected_outline.x + (selected_outline.w / 2);
+    const int center_y = selected_outline.y - k_rotate_handle_offset;
+
+    return SDL_Rect{center_x - (k_rotate_handle_size / 2),
+                    center_y - (k_rotate_handle_size / 2), k_rotate_handle_size,
+                    k_rotate_handle_size};
+  }
+
+  [[nodiscard]] inline float
+  rotation_drag_delta_degrees(float center_x, float center_y, float start_x,
+                              float start_y, float current_x,
+                              float current_y) noexcept {
+    const float start_angle =
+        std::atan2(start_y - center_y, start_x - center_x);
+    const float current_angle =
+        std::atan2(current_y - center_y, current_x - center_x);
+
+    const float delta_degrees =
+        (current_angle - start_angle) * (180.0f / std::numbers::pi_v<float>);
+
+    return std::fmod(delta_degrees + 540.0f, 360.0f) - 180.0f;
   }
 
   [[nodiscard]] inline bool contains_point(const SDL_Rect& rect, int x,

@@ -51,7 +51,7 @@ namespace prune {
     void draw_selected_gizmo(SDL_Renderer* renderer,
                              const SDL_Rect& selected_outline,
                              EditorTool current_tool, bool movable,
-                             bool scalable) const;
+                             bool scalable, bool rotatable) const;
     void draw_selected_outline(SDL_Renderer* renderer, const Scene& scene,
                                const SceneState& state,
                                const SceneCamera& camera,

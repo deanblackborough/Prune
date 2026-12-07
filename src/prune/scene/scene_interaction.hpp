@@ -47,6 +47,9 @@ namespace prune {
     scale_handle_from_scale_tool_at_screen(Scene& scene, SceneState& state,
                                            const SceneCamera& camera,
                                            int screen_x, int screen_y) noexcept;
+    [[nodiscard]] bool rotate_handle_hit_from_rotate_tool_at_screen(
+        Scene& scene, SceneState& state, const SceneCamera& camera,
+        int screen_x, int screen_y) noexcept;
     [[nodiscard]] std::vector<GameObjectId>
     movable_objects_from_drag_start_at_screen(Scene& scene, SceneState& state,
                                               const SceneCamera& camera,
@@ -75,6 +78,11 @@ namespace prune {
     apply_scale_drag(GameObject& object, const GameObject& start,
                      editor::tools::transform_gizmo::ScaleHandle handle,
                      float delta_x, float delta_y) noexcept;
+
+    static void
+    apply_rotate_drag(GameObject& object, const GameObject& start,
+                      const Transform& start_mouse_world,
+                      const Transform& current_mouse_world) noexcept;
 
     bool m_viewport_pan_active = false;
     Camera m_viewport_pan_start{};

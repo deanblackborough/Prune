@@ -4,6 +4,7 @@ add_executable(PruneTests
     editor_command_history_tests.cpp
     authoring_contract_tests.cpp
     game_object_bounds_tests.cpp
+    transform_gizmo_tests.cpp
 )
 
 target_link_libraries(PruneTests PRIVATE

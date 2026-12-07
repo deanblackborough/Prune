@@ -2,7 +2,7 @@
 
 namespace prune {
 
-  enum class EditorTool { Select = 0, Move, Scale };
+  enum class EditorTool { Select = 0, Move, Scale, Rotate };
 
   [[nodiscard]] inline constexpr const char*
   editor_tool_label(EditorTool tool) noexcept {
@@ -13,6 +13,8 @@ namespace prune {
       return "Move";
     case EditorTool::Scale:
       return "Scale";
+    case EditorTool::Rotate:
+      return "Rotate";
     }
 
     return "Unknown";
@@ -26,6 +28,11 @@ namespace prune {
   [[nodiscard]] inline constexpr bool
   editor_tool_allows_scale(EditorTool tool) noexcept {
     return tool == EditorTool::Scale;
+  }
+
+  [[nodiscard]] inline constexpr bool
+  editor_tool_allows_rotate(EditorTool tool) noexcept {
+    return tool == EditorTool::Rotate;
   }
 
 } // namespace prune

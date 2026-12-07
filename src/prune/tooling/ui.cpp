@@ -52,7 +52,7 @@ namespace prune {
           scene.scene_creation_actions();
 
       const float editor_tools_width =
-          (k_tool_button_min_width * 3.0f) + (style.ItemSpacing.x * 2.0f);
+          (k_tool_button_min_width * 4.0f) + (style.ItemSpacing.x * 3.0f);
       const float runtime_tools_width =
           (k_tool_button_min_width * 2.0f) + style.ItemSpacing.x;
 
@@ -214,6 +214,8 @@ namespace prune {
       draw_editor_tool_button(scene, EditorTool::Move);
       ImGui::SameLine();
       draw_editor_tool_button(scene, EditorTool::Scale);
+      ImGui::SameLine();
+      draw_editor_tool_button(scene, EditorTool::Rotate);
 
       if (layout.has_selection_actions) {
         ImGui::Separator();

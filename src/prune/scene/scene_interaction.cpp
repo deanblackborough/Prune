@@ -167,6 +167,19 @@ namespace prune {
           }
           break;
 
+        case DragMode::RotateObject:
+          if (GameObject* object = state.world.objects.get_by_id(
+                  state.editor.drag_state.object_id)) {
+            const GameObject& before = state.editor.drag_state.object_start;
+
+            if (before.transform.rotation_degrees !=
+                object->transform.rotation_degrees) {
+              scene.record_editor_command(make_object_change(
+                  "Rotate object", before, *object, "Mouse drag"));
+            }
+          }
+          break;
+
         case DragMode::None:
           break;
         }
@@ -210,6 +223,16 @@ namespace prune {
         }
         break;
 
+      case DragMode::RotateObject:
+        if (GameObject* object = state.world.objects.get_by_id(
+                state.editor.drag_state.object_id);
+            object && scene.object_is_rotatable(*object)) {
+          apply_rotate_drag(*object, state.editor.drag_state.object_start,
+                            state.editor.drag_state.mouse_start_world,
+                            mouse_world);
+        }
+        break;
+
       case DragMode::None:
         break;
       }
@@ -246,6 +269,24 @@ namespace prune {
       state.editor.drag_state.mouse_start_world = camera.screen_to_world(
           state.editor.viewport, input.mouse_x(), input.mouse_y());
       state.editor.drag_state.scale_handle = scale_handle;
+      return;
+    }
+
+    if (rotate_handle_hit_from_rotate_tool_at_screen(
+            scene, state, camera, input.mouse_x(), input.mouse_y())) {
+      GameObject* selected =
+          state.editor.selection.selected_object(state.world.objects);
+      if (!selected || !scene.object_is_rotatable(*selected)) {
+        return;
+      }
+
+      state.editor.drag_state = {};
+      state.editor.drag_state.active = true;
+      state.editor.drag_state.mode = DragMode::RotateObject;
+      state.editor.drag_state.object_id = selected->identity.id;
+      state.editor.drag_state.object_start = *selected;
+      state.editor.drag_state.mouse_start_world = camera.screen_to_world(
+          state.editor.viewport, input.mouse_x(), input.mouse_y());
       return;
     }
 
@@ -467,6 +508,40 @@ namespace prune {
         selected_outline, local_mouse_x, local_mouse_y);
   }
 
+  bool SceneInteraction::rotate_handle_hit_from_rotate_tool_at_screen(
+      Scene& scene, SceneState& state, const SceneCamera& camera, int screen_x,
+      int screen_y) noexcept {
+    if (!editor_tool_allows_rotate(state.editor.editor_tool)) {
+      return false;
+    }
+
+    if (!state.editor.scene_options.highlight_selected ||
+        state.editor.selection.selected_count() != 1) {
+      return false;
+    }
+
+    GameObject* selected =
+        state.editor.selection.selected_object(state.world.objects);
+    if (!selected || !scene.object_is_rotatable(*selected)) {
+      return false;
+    }
+
+    const SDL_Rect object_rect =
+        camera.world_to_screen_rect(selected->bounds());
+    if (!rect_visible(state.editor.viewport, object_rect)) {
+      return false;
+    }
+
+    const int local_mouse_x = screen_x - state.editor.viewport.screen_x;
+    const int local_mouse_y = screen_y - state.editor.viewport.screen_y;
+
+    const SDL_Rect selected_outline =
+        editor::tools::transform_gizmo::selected_outline_rect(object_rect);
+    return editor::tools::transform_gizmo::contains_point(
+        editor::tools::transform_gizmo::rotate_handle_rect(selected_outline),
+        local_mouse_x, local_mouse_y);
+  }
+
   std::vector<GameObjectId>
   SceneInteraction::movable_objects_from_drag_start_at_screen(
       Scene& scene, SceneState& state, const SceneCamera& camera, int screen_x,
@@ -480,7 +555,8 @@ namespace prune {
       }
     }
 
-    if (editor_tool_allows_scale(state.editor.editor_tool)) {
+    if (editor_tool_allows_scale(state.editor.editor_tool) ||
+        editor_tool_allows_rotate(state.editor.editor_tool)) {
       return {};
     }
 
@@ -702,6 +778,26 @@ namespace prune {
     object.transform.y = gizmo::scale_handle_resizes_top(handle)
                              ? start_bottom - static_cast<float>(height)
                              : start_top;
+  }
+
+  void SceneInteraction::apply_rotate_drag(
+      GameObject& object, const GameObject& start,
+      const Transform& start_mouse_world,
+      const Transform& current_mouse_world) noexcept {
+    namespace gizmo = editor::tools::transform_gizmo;
+
+    const float center_x =
+        start.transform.x + (static_cast<float>(start.size.width) * 0.5f);
+    const float center_y =
+        start.transform.y + (static_cast<float>(start.size.height) * 0.5f);
+
+    object.transform.rotation_degrees =
+        start.transform.rotation_degrees +
+        gizmo::rotation_drag_delta_degrees(center_x, center_y,
+                                           start_mouse_world.x,
+                                           start_mouse_world.y,
+                                           current_mouse_world.x,
+                                           current_mouse_world.y);
   }
 
 } // namespace prune

@@ -304,7 +304,7 @@ namespace prune {
   void SceneRenderer::draw_selected_gizmo(SDL_Renderer* renderer,
                                           const SDL_Rect& selected_outline,
                                           EditorTool current_tool, bool movable,
-                                          bool scalable) const {
+                                          bool scalable, bool rotatable) const {
     SDL_SetRenderDrawColor(renderer, 174, 99, 242, 190);
     SDL_RenderDrawRect(renderer, &selected_outline);
 
@@ -321,6 +321,20 @@ namespace prune {
                                                               handle);
         SDL_RenderFillRect(renderer, &scale_handle);
       }
+
+      return;
+    }
+
+    if (current_tool == EditorTool::Rotate) {
+      if (!rotatable) {
+        return;
+      }
+
+      const SDL_Rect rotate_handle =
+          editor::tools::transform_gizmo::rotate_handle_rect(selected_outline);
+
+      SDL_SetRenderDrawColor(renderer, 236, 205, 255, 255);
+      SDL_RenderFillRect(renderer, &rotate_handle);
 
       return;
     }
@@ -366,7 +380,9 @@ namespace prune {
         state.editor.selection.selected_count() == 1;
     draw_selected_gizmo(renderer, selected_outline, state.editor.editor_tool,
                         show_object_handle && scene.object_is_movable(object),
-                        show_object_handle && scene.object_is_scalable(object));
+                        show_object_handle && scene.object_is_scalable(object),
+                        show_object_handle &&
+                            scene.object_is_rotatable(object));
   }
 
   void SceneRenderer::draw_multi_selection_bounds(
@@ -386,7 +402,8 @@ namespace prune {
     SDL_SetRenderDrawColor(renderer, 120, 190, 255, 230);
     SDL_RenderDrawRect(renderer, &outline);
 
-    if (state.editor.editor_tool == EditorTool::Scale) {
+    if (state.editor.editor_tool == EditorTool::Scale ||
+        state.editor.editor_tool == EditorTool::Rotate) {
       return;
     }
 
