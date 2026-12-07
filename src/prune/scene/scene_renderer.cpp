@@ -355,7 +355,7 @@ namespace prune {
                                             const SceneState& state,
                                             const SceneCamera& camera,
                                             const GameObject& object) const {
-    const SDL_Rect object_rect = camera.world_to_screen_rect(object);
+    const SDL_Rect object_rect = camera.world_to_screen_rect(object.bounds());
     if (!is_rect_visible(state.editor.viewport, object_rect)) {
       return;
     }
@@ -433,7 +433,8 @@ namespace prune {
         continue;
       }
 
-      const SDL_Rect object_rect = camera.world_to_screen_rect(*object);
+      const SDL_Rect object_rect =
+          camera.world_to_screen_rect(object->bounds());
       if (!is_rect_visible(state.editor.viewport, object_rect)) {
         continue;
       }

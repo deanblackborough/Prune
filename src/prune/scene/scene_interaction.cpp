@@ -452,7 +452,8 @@ namespace prune {
       return editor::tools::transform_gizmo::ScaleHandle::None;
     }
 
-    const SDL_Rect object_rect = camera.world_to_screen_rect(*selected);
+    const SDL_Rect object_rect =
+        camera.world_to_screen_rect(selected->bounds());
     if (!rect_visible(state.editor.viewport, object_rect)) {
       return editor::tools::transform_gizmo::ScaleHandle::None;
     }
@@ -569,7 +570,8 @@ namespace prune {
       return movable_ids;
     }
 
-    const SDL_Rect object_rect = camera.world_to_screen_rect(*selected);
+    const SDL_Rect object_rect =
+        camera.world_to_screen_rect(selected->bounds());
     const SDL_Rect selected_outline =
         editor::tools::transform_gizmo::selected_outline_rect(object_rect);
     const SDL_Rect move_handle =
@@ -599,7 +601,8 @@ namespace prune {
         continue;
       }
 
-      const SDL_Rect object_rect = camera.world_to_screen_rect(*object);
+      const SDL_Rect object_rect =
+          camera.world_to_screen_rect(object->bounds());
       if (!rect_visible(state.editor.viewport, object_rect)) {
         continue;
       }
