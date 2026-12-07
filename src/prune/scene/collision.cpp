@@ -96,18 +96,17 @@ namespace prune::collision {
     const float centre_dx = rect_a.centre_x - rect_b.centre_x;
     const float centre_dy = rect_a.centre_y - rect_b.centre_y;
 
-    const std::array<Axis, 4> axes{
-        Axis{rect_a.axis_x, rect_a.axis_y}, Axis{-rect_a.axis_y, rect_a.axis_x},
-        Axis{rect_b.axis_x, rect_b.axis_y},
-        Axis{-rect_b.axis_y, rect_b.axis_x}};
+    const std::array<Axis, 4> axes{Axis{rect_a.axis_x, rect_a.axis_y},
+                                   Axis{-rect_a.axis_y, rect_a.axis_x},
+                                   Axis{rect_b.axis_x, rect_b.axis_y},
+                                   Axis{-rect_b.axis_y, rect_b.axis_x}};
 
     std::optional<Penetration> smallest;
 
     for (const Axis& axis : axes) {
       const float distance = (centre_dx * axis.x) + (centre_dy * axis.y);
       const float overlap = projected_radius(rect_a, axis) +
-                            projected_radius(rect_b, axis) -
-                            std::abs(distance);
+                            projected_radius(rect_b, axis) - std::abs(distance);
 
       if (overlap <= 0.0f) {
         return std::nullopt;

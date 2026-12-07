@@ -36,12 +36,12 @@ TEST_CASE("A quarter turn of the mouse about the center is 90 degrees",
           "[editor][gizmo]") {
   using Catch::Matchers::WithinAbs;
 
-  CHECK_THAT(gizmo::rotation_drag_delta_degrees(0.0f, 0.0f, 10.0f, 0.0f, 0.0f,
-                                                10.0f),
-             WithinAbs(90.0, k_tolerance));
-  CHECK_THAT(gizmo::rotation_drag_delta_degrees(0.0f, 0.0f, 10.0f, 0.0f, 0.0f,
-                                                -10.0f),
-             WithinAbs(-90.0, k_tolerance));
+  CHECK_THAT(
+      gizmo::rotation_drag_delta_degrees(0.0f, 0.0f, 10.0f, 0.0f, 0.0f, 10.0f),
+      WithinAbs(90.0, k_tolerance));
+  CHECK_THAT(
+      gizmo::rotation_drag_delta_degrees(0.0f, 0.0f, 10.0f, 0.0f, 0.0f, -10.0f),
+      WithinAbs(-90.0, k_tolerance));
 }
 
 TEST_CASE("The rotation delta ignores how far the mouse is from the center",

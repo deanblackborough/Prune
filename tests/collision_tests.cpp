@@ -46,10 +46,10 @@ TEST_CASE("A rotated platform overlaps only where its visible shape is",
   const auto inside_bounding_box_only = make_box(248.0f, 188.0f, 4, 4);
   const auto inside_shape = make_box(178.0f, 214.0f, 4, 4);
 
-  CHECK_FALSE(prune::collision::is_overlapping(inside_bounding_box_only,
-                                               platform));
-  CHECK_FALSE(prune::collision::is_overlapping(platform,
-                                               inside_bounding_box_only));
+  CHECK_FALSE(
+      prune::collision::is_overlapping(inside_bounding_box_only, platform));
+  CHECK_FALSE(
+      prune::collision::is_overlapping(platform, inside_bounding_box_only));
   CHECK(prune::collision::is_overlapping(inside_shape, platform));
   CHECK(prune::collision::is_overlapping(platform, inside_shape));
 }
@@ -74,8 +74,8 @@ TEST_CASE("Penetration of two unrotated boxes is along the shallow axis",
           "[collision]") {
   using Catch::Matchers::WithinAbs;
 
-  const auto hit = prune::collision::penetration(
-      make_box(0.0f, 0.0f, 16, 16), make_box(12.0f, 0.0f, 16, 16));
+  const auto hit = prune::collision::penetration(make_box(0.0f, 0.0f, 16, 16),
+                                                 make_box(12.0f, 0.0f, 16, 16));
 
   REQUIRE(hit.has_value());
   CHECK_THAT(hit->normal_x, WithinAbs(-1.0, k_tolerance));

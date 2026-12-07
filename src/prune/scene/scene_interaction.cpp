@@ -793,11 +793,9 @@ namespace prune {
 
     object.transform.rotation_degrees =
         start.transform.rotation_degrees +
-        gizmo::rotation_drag_delta_degrees(center_x, center_y,
-                                           start_mouse_world.x,
-                                           start_mouse_world.y,
-                                           current_mouse_world.x,
-                                           current_mouse_world.y);
+        gizmo::rotation_drag_delta_degrees(
+            center_x, center_y, start_mouse_world.x, start_mouse_world.y,
+            current_mouse_world.x, current_mouse_world.y);
   }
 
 } // namespace prune

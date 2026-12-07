@@ -342,7 +342,8 @@ namespace prune {
     REQUIRE(scene.undo_editor_command());
     live = scene.get_object_manager().get_by_id(id);
     REQUIRE(live != nullptr);
-    CHECK(live->transform.rotation_degrees == before.transform.rotation_degrees);
+    CHECK(live->transform.rotation_degrees ==
+          before.transform.rotation_degrees);
 
     REQUIRE(scene.redo_editor_command());
 

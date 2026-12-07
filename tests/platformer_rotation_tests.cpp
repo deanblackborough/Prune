@@ -70,8 +70,8 @@ namespace {
                                const prune::GameObject& platform) {
     const float radians = platform.transform.rotation_degrees *
                           (std::numbers::pi_v<float> / 180.0f);
-    const float centre_x = platform.transform.x +
-                           (static_cast<float>(platform.size.width) * 0.5f);
+    const float centre_x =
+        platform.transform.x + (static_cast<float>(platform.size.width) * 0.5f);
     const float centre_y = platform.transform.y +
                            (static_cast<float>(platform.size.height) * 0.5f);
     const float corner_x = player.transform.x;
