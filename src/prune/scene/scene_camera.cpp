@@ -93,15 +93,20 @@ namespace prune {
 
   SDL_Rect
   SceneCamera::world_to_screen_rect(const GameObject& object) const noexcept {
+    return world_to_screen_rect(RectF{object.transform.x, object.transform.y,
+                                      static_cast<float>(object.size.width),
+                                      static_cast<float>(object.size.height)});
+  }
+
+  SDL_Rect
+  SceneCamera::world_to_screen_rect(const RectF& world_rect) const noexcept {
     const Camera& camera = active();
     const float zoom = std::max(camera.zoom, 0.01f);
 
     return SDL_Rect{
-        static_cast<int>(std::round((object.transform.x - camera.x) * zoom)),
-        static_cast<int>(std::round((object.transform.y - camera.y) * zoom)),
-        static_cast<int>(
-            std::round(static_cast<float>(object.size.width) * zoom)),
-        static_cast<int>(
-            std::round(static_cast<float>(object.size.height) * zoom))};
+        static_cast<int>(std::round((world_rect.x - camera.x) * zoom)),
+        static_cast<int>(std::round((world_rect.y - camera.y) * zoom)),
+        static_cast<int>(std::round(world_rect.width * zoom)),
+        static_cast<int>(std::round(world_rect.height * zoom))};
   }
 } // namespace prune

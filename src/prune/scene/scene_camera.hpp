@@ -58,6 +58,8 @@ namespace prune {
                                             int screen_y) const noexcept;
     [[nodiscard]] SDL_Rect
     world_to_screen_rect(const GameObject& object) const noexcept;
+    [[nodiscard]] SDL_Rect
+    world_to_screen_rect(const RectF& world_rect) const noexcept;
 
   private:
     CameraState m_state;
