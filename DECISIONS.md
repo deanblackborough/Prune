@@ -1187,3 +1187,27 @@ A card game remained personally interesting, but it would pull Prune toward UI l
 ### Status
 
 Resolved. Artillery was added as the third scene type. A card-game slice remains a possible future direction when non-world and UI-heavy scene types become a deliberate focus.
+
+---
+
+## Fixed-region editor layout
+
+### Decision
+
+Lay the editor out as fixed regions computed from the window's work area, instead of floating windows the user arranges: a tool rail on the left, the scene viewport, a right sidebar with the Outliner above a tabbed Inspector (an Object tab and a scene-owned tab), and a status bar. Reset/Play/Stop sit centred in the main menu bar. Options, Command History, Stats, and Controls stay floating windows opened from the menus.
+
+Saturated purple is reserved for what is active, primary, or selected (the active tool, Play, the selected row, the active tab). Panel chrome and section headers use the quieter frame colour.
+
+### Why
+
+Floating windows positioned with `ImGuiCond_FirstUseEver` meant the layout constants applied once per machine and then drifted through `imgui.ini`. The tool palette was drawn into the viewport and sized by hand, so every new tool or action made it taller and covered more of the scene.
+
+Stock Dear ImGui has no docking, and Prune does not want plugins or a heavier styling system. Fixed regions are the natural fit, and `EditorLayout` already owned the positioning.
+
+Scene editors still own their tuning content, but they no longer own a window: `draw_scene_tools` draws into the scene tab. This keeps the "scene types own their own tools" rule without every scene panel fighting for space in the right column.
+
+Creation actions live behind one "+ Add" popup, so long or numerous scene-defined actions do not change the layout.
+
+### Status
+
+Resolved. Trade-offs accepted: panels cannot be rearranged, and the Outliner and Inspector share the sidebar's height (about a third and two thirds). Room to grow without a layout change: more Inspector tabs or sections (behaviours, events), scene-wide settings in the scene tab, and a collapsible bottom drawer under the viewport for assets when an asset browser exists.

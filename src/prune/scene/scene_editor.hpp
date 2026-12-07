@@ -30,7 +30,7 @@ namespace prune {
     SceneEditor(const SceneEditor&) = delete;
     SceneEditor& operator=(const SceneEditor&) = delete;
 
-    virtual void draw_scene_tools(Scene& scene, bool& open) = 0;
+    virtual void draw_scene_tools(Scene& scene) = 0;
     virtual void draw_scene_inspector(Scene& scene, GameObject& selected) = 0;
     virtual void draw_viewport_overlays(Scene& scene) = 0;
 

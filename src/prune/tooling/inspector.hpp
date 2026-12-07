@@ -14,10 +14,12 @@ namespace prune {
 
   class Inspector {
   public:
-    void draw(Scene& scene, const Camera& camera);
+    void draw_editing(Scene& scene);
+    void draw_details(Scene& scene, const Camera& camera);
 
   private:
     void draw_selected(Scene& scene);
+    void draw_selected_actions(Scene& scene);
     void draw_scene_meaning(Scene& scene);
     void draw_properties(Scene& scene, GameObjectManager& objects,
                          EditorSelection& selection);

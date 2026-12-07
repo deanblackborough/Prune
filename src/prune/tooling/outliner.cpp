@@ -11,81 +11,74 @@ namespace prune {
 
   void Outliner::draw(GameObjectManager& objects, EditorSelection& selection,
                       const Scene& scene) {
-    ImGui::PushStyleColor(ImGuiCol_Button,
-                          ImVec4(0.4f, 0.2f, 0.6f, 1.0f)); // Normal state
-    ImGui::PushStyleColor(ImGuiCol_ButtonHovered,
-                          ImVec4(0.5f, 0.3f, 0.7f, 1.0f)); // Hover state
-    ImGui::PushStyleColor(ImGuiCol_ButtonActive,
-                          ImVec4(0.3f, 0.1f, 0.5f, 1.0f));
-
-    ImGui::PopStyleColor(3);
-
-    ImGui::Separator();
-
     ImGui::SetNextItemWidth(-1.0f);
     ImGui::InputTextWithHint("##object_search", "Search objects...",
                              m_object_search.data(), m_object_search.size());
 
-    constexpr int visible_rows = 5;
-    const float row_height = ImGui::GetTextLineHeightWithSpacing();
-    const float list_height = row_height * static_cast<float>(visible_rows) +
-                              ImGui::GetStyle().FramePadding.y * 2.0f;
+    if (ImGui::BeginChild("object_list", ImVec2(0.0f, 0.0f),
+                          ImGuiChildFlags_Borders) &&
+        ImGui::BeginTable("##objects", 2)) {
+      ImGui::TableSetupColumn("Name", ImGuiTableColumnFlags_WidthStretch, 0.6f);
+      ImGui::TableSetupColumn("Concept", ImGuiTableColumnFlags_WidthStretch,
+                              0.4f);
 
-    if (ImGui::BeginChild("object_list", ImVec2(0.0f, list_height),
-                          ImGuiChildFlags_Borders)) {
       const std::string_view filter = m_object_search.data();
 
       for (const auto& object : objects.objects()) {
-        const std::string label = object_label(object, scene);
         const ObjectConcept object_concept = scene.object_concept_for(object);
+        const std::string detail = object_detail(object, object_concept);
 
-        if (!filter.empty() && !contains_case_insensitive(label, filter) &&
-            !contains_case_insensitive(object.identity.name, filter)) {
+        if (!filter.empty() &&
+            !contains_case_insensitive(object.identity.name, filter) &&
+            !contains_case_insensitive(detail, filter)) {
           continue;
         }
 
+        const bool selectable =
+            object_concept.selectable && object.editor.selectable;
         const bool is_selected = selection.is_selected(object.identity.id);
 
-        if (!object_concept.selectable || !object.editor.selectable) {
-          ImGui::BeginDisabled();
-          ImGui::Selectable(label.c_str(), is_selected);
-          ImGui::EndDisabled();
-          continue;
-        }
+        ImGui::PushID(static_cast<int>(object.identity.id));
+        ImGui::TableNextRow();
 
-        if (ImGui::Selectable(label.c_str(), is_selected)) {
-          const ImGuiIO& io = ImGui::GetIO();
-          const bool shift_down = io.KeyShift;
+        ImGui::TableSetColumnIndex(0);
+        ImGui::BeginDisabled(!selectable);
+        const bool clicked =
+            ImGui::Selectable(object.identity.name.c_str(), is_selected,
+                              ImGuiSelectableFlags_SpanAllColumns);
+        ImGui::EndDisabled();
 
-          if (shift_down) {
+        ImGui::TableSetColumnIndex(1);
+        ImGui::TextDisabled("%s", detail.c_str());
+        ImGui::PopID();
+
+        if (clicked) {
+          if (ImGui::GetIO().KeyShift) {
             selection.toggle_selected(objects, object.identity.id);
           } else {
             selection.select(objects, object.identity.id);
           }
         }
       }
+
+      ImGui::EndTable();
     }
     ImGui::EndChild();
   }
 
-  std::string Outliner::object_label(const GameObject& object,
-                                     const Scene& scene) {
-    std::string label = "[";
-    const ObjectConcept object_concept = scene.object_concept_for(object);
-
-    label += object_concept.label;
-    label += "] ";
-    label += object.identity.name;
+  std::string Outliner::object_detail(const GameObject& object,
+                                      const ObjectConcept& object_concept) {
+    std::string detail(object_concept.label);
 
     if (object_concept.runtime_only) {
-      label += " (runtime)";
+      detail += " (runtime)";
     }
 
     if (!object.lifecycle.active) {
-      label += " (inactive)";
+      detail += " (inactive)";
     }
 
-    return label;
+    return detail;
   }
 
   bool Outliner::contains_case_insensitive(std::string_view text,

@@ -119,7 +119,7 @@ Prune currently has:
 - Handle-based scaling for single authored objects, with minimum-size constraints
 - Handle-based rotation for single authored objects, plus a Rotation field in the inspector; rotated objects collide as oriented rectangles (the platformer lets the player walk up gentle rotated slopes), while picking and outlines still use the axis-aligned bounding box
 - Runtime object protection by default
-- Outliner and generic inspector panels
+- Fixed-region editor layout: a tool rail, the scene viewport, a sidebar with the Outliner above a tabbed Object/Scene Inspector, a status bar, and Reset/Play/Stop centred in the menu bar
 - Scene-specific inspector sections
 - Scene-aware object concepts (scene roles) for selection, editability, movement, runtime-only objects, and collision meaning
 - YAML scene save/load

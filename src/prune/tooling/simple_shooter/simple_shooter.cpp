@@ -63,7 +63,7 @@ namespace prune {
       }
     }
 
-    if (tooling::imgui::layout::collapsing_header("Slice Rules")) {
+    if (tooling::imgui::layout::collapsing_header("Slice Rules", false)) {
       ImGui::TextWrapped("One player, one projectile type, one enemy type, "
                          "authored wall objects, and one enemy spawn marker.");
       ImGui::BulletText("Player movement is blocked by solid walls.");

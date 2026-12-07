@@ -28,6 +28,7 @@ namespace prune::tooling {
     style.IndentSpacing = 18.0f;
     style.ScrollbarSize = 8.0f;
     style.GrabMinSize = 10.0f;
+    style.SeparatorTextBorderSize = 1.0f;
 
     ImVec4* colors = style.Colors;
 
@@ -69,7 +70,7 @@ namespace prune::tooling {
     colors[ImGuiCol_SliderGrab] = purple;
     colors[ImGuiCol_SliderGrabActive] = purple_hot;
 
-    colors[ImGuiCol_Button] = purple_dim;
+    colors[ImGuiCol_Button] = panel_light;
     colors[ImGuiCol_ButtonHovered] = purple;
     colors[ImGuiCol_ButtonActive] = purple_hot;
 
@@ -90,6 +91,7 @@ namespace prune::tooling {
     colors[ImGuiCol_TabActive] = purple_dim;
     colors[ImGuiCol_TabUnfocused] = panel;
     colors[ImGuiCol_TabUnfocusedActive] = panel_light;
+    colors[ImGuiCol_TabSelectedOverline] = purple_hot;
 
     colors[ImGuiCol_NavHighlight] = purple_hot;
   }

@@ -31,6 +31,16 @@ namespace prune {
 
   private:
     void save_scene(Scene& scene);
+    void draw_menu_bar(Scene& scene, bool& new_scene_requested,
+                       SceneType& new_scene_type, bool& load_scene_requested,
+                       bool& audio_enabled, bool audio_available);
+    void draw_transport(Scene& scene);
+    void draw_tool_rail(Scene& scene);
+    void draw_outliner(Scene& scene);
+    void draw_inspector(Scene& scene, SceneEditor& scene_editor);
+    void draw_object_tab(Scene& scene, SceneEditor& scene_editor);
+    void draw_status_bar(Scene& scene);
+    void draw_floating_windows(Scene& scene);
     void draw_scene_viewport(Scene& scene, SceneEditor& scene_editor,
                              SDL_Renderer* renderer);
     void ensure_scene_render_target(SDL_Renderer* renderer, int width,
@@ -41,8 +51,6 @@ namespace prune {
     SDL_Texture* m_scene_render_target = nullptr;
     int m_scene_render_target_width = 0;
     int m_scene_render_target_height = 0;
-
-    bool m_show_scene_viewport = true;
 
     Outliner m_outliner;
     Inspector m_inspector;
@@ -60,12 +68,9 @@ namespace prune {
     bool m_file_status_is_error = false;
 
     bool m_show_view_grid_options = false;
-    bool m_show_outliner = true;
-    bool m_show_inspector = true;
     bool m_show_controls = false;
     bool m_show_stats = false;
     bool m_show_command_history = false;
-    bool m_show_scene_tools = true;
     bool m_show_imgui_demo = false;
   };
 } // namespace prune
