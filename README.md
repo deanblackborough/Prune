@@ -117,7 +117,7 @@ Prune currently has:
 - Selected-object outlines and transform handles
 - Handle-based movement for authored movable objects
 - Handle-based scaling for single authored objects, with minimum-size constraints
-- Handle-based rotation for single authored objects, plus a Rotation field in the inspector; rotated objects are picked and collide as their axis-aligned bounding box
+- Handle-based rotation for single authored objects, plus a Rotation field in the inspector; rotated objects collide as oriented rectangles (the platformer lets the player walk up gentle rotated slopes), while picking and outlines still use the axis-aligned bounding box
 - Runtime object protection by default
 - Outliner and generic inspector panels
 - Scene-specific inspector sections

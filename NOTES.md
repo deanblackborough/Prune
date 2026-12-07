@@ -19,9 +19,10 @@ exists — are recorded in [DECISIONS.md](DECISIONS.md), not here. This file is 
 
 ## Next up
 
-Feature work has resumed, and the rotate tool is the first feature to land (see "Rotation is a
-rotated bounding box, not oriented collision" in [DECISIONS.md](DECISIONS.md)). Roughly in this
-order, since each later item leans on something earlier:
+Feature work has resumed, and the rotate tool is the first feature to land (see "Rotated objects
+collide as oriented rectangles; picking and outlines use the bounding box" in
+[DECISIONS.md](DECISIONS.md)). Roughly in this order, since each later item leans on something
+earlier:
 
 1. Background image support
 2. Text rendering

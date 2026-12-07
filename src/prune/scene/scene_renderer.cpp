@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <vector>
 
@@ -6,10 +7,37 @@
 
 #include "prune/editor/tools/transform_gizmo.hpp"
 #include "prune/resources/sprites.hpp"
+#include "prune/scene/collision.hpp"
 #include "prune/scene/scene.hpp"
 #include "prune/scene/scene_renderer.hpp"
 
 namespace prune {
+
+  namespace {
+
+    void draw_oriented_outline(SDL_Renderer* renderer,
+                               const SceneCamera& scene_camera,
+                               const GameObject& object) {
+      const Camera& camera = scene_camera.active();
+      const float zoom = std::max(camera.zoom, 0.01f);
+
+      std::array<SDL_Point, 5> points{};
+      const std::array<collision::Point, 4> corners =
+          collision::corners(object);
+
+      for (std::size_t i = 0; i < corners.size(); ++i) {
+        points[i] = SDL_Point{
+            static_cast<int>(std::round((corners[i].x - camera.x) * zoom)),
+            static_cast<int>(std::round((corners[i].y - camera.y) * zoom))};
+      }
+
+      points[4] = points[0];
+
+      SDL_RenderDrawLines(renderer, points.data(),
+                          static_cast<int>(points.size()));
+    }
+
+  } // namespace
 
   SceneRenderer::~SceneRenderer() { clear_cached_textures(); }
 
@@ -287,7 +315,11 @@ namespace prune {
         SDL_SetRenderDrawColor(renderer, 110, 180, 255, 170);
       }
 
-      SDL_RenderDrawRect(renderer, &rect);
+      if (collision::is_rotated(object)) {
+        draw_oriented_outline(renderer, camera, object);
+      } else {
+        SDL_RenderDrawRect(renderer, &rect);
+      }
     }
 
     if (overlays.show_runtime_markers &&

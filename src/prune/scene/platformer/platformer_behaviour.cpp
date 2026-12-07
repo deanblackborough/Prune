@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <cmath>
 
 #include <SDL2/SDL.h>
 
@@ -19,6 +20,41 @@ namespace prune {
     [[nodiscard]] bool
     is_active_platformer_hazard(const GameObject& object) noexcept {
       return object.lifecycle.active && platformer_concepts::is_hazard(object);
+    }
+
+    constexpr float k_min_floor_normal_y = 0.7f;
+
+    void resolve_against_rotated_solid(GameObject& player,
+                                       const GameObject& solid,
+                                       bool& grounded) noexcept {
+      const std::optional<collision::Penetration> hit =
+          collision::penetration(player, solid);
+      if (!hit) {
+        return;
+      }
+
+      if (hit->normal_y <= -k_min_floor_normal_y) {
+        player.transform.y -= hit->depth / -hit->normal_y;
+        if (player.motion.velocity.y > 0.0f) {
+          player.motion.velocity.y = 0.0f;
+        }
+        grounded = true;
+        return;
+      }
+
+      if (hit->normal_y >= k_min_floor_normal_y) {
+        player.transform.y += hit->depth / hit->normal_y;
+        if (player.motion.velocity.y < 0.0f) {
+          player.motion.velocity.y = 0.0f;
+        }
+        return;
+      }
+
+      const float direction = hit->normal_x < 0.0f ? -1.0f : 1.0f;
+      player.transform.x += direction * hit->depth / std::abs(hit->normal_x);
+      if (direction * player.motion.velocity.x < 0.0f) {
+        player.motion.velocity.x = 0.0f;
+      }
     }
 
   } // namespace
@@ -188,6 +224,11 @@ namespace prune {
       }
 
       if (!collision::are_active_overlapping(player, object)) {
+        continue;
+      }
+
+      if (collision::is_rotated(object)) {
+        resolve_against_rotated_solid(player, object, grounded);
         continue;
       }
 
