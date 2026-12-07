@@ -541,8 +541,8 @@ not a type.
 - Consumers `std::visit` (or `std::get_if`) the payload instead of switching on a type tag.
 - History labels describe the operation for the UI; they do not drive replay. "Change colour"
   and "Move" are both an `ObjectChange`.
-- Rotation and other per-object edits are expected to land as a label plus reuse of
-  `ObjectChange`, not a new payload type.
+- Rotation landed as a label plus reuse of `ObjectChange`, not a new payload type, and other
+  per-object edits are expected to follow the same route.
 
 ### Revisit when
 
@@ -745,32 +745,6 @@ The separate authored runtime-reset baseline is not an accumulating history: it 
 
 ---
 
-## Scale before rotate
-
-### Decision
-
-Keep Scale as the current final transform tool and defer Rotate until Prune's rendering, collision, persistence, and editor rules can support it coherently.
-
-### Why
-
-Scale fits the current object model: authored objects already have width, height, bounds, and inspector fields.
-
-Rotation cuts across rendering, picking, collision, bounds, serialization, inspector behaviour, and gizmo math. Prune is still largely rectangle/AABB based, so rotation should wait until those assumptions are explicit.
-
-### Consequences
-
-- Select, Move, and Scale are the current generic editor tool modes.
-- Rotation remains planned but deliberately later.
-- Future rotation work should start by documenting what rotates visually and what rotates physically.
-
-### Revisit when
-
-- The object model can represent rotation explicitly.
-- Rendering, picking, and collision rules for rotated objects are agreed.
-- Rotation can participate in inspector editing and undo/redo consistently.
-
----
-
 ## Defer grouped inspector edit actions
 
 ### Decision
@@ -808,7 +782,7 @@ Selection, movement, and scaling have different interaction rules. Explicit mode
 
 ### Consequences
 
-- Select, Move, and Scale are explicit modes.
+- Select, Move, Scale, and Rotate are explicit modes.
 - The active tool is transient editor state and is not saved into scene files.
 - New tools need their own interaction rules and undo labels before being added.
 
@@ -816,7 +790,6 @@ Selection, movement, and scaling have different interaction rules. Explicit mode
 
 - A scene-specific tool needs to coexist with the generic modes.
 - Tool shortcuts or temporary tool overrides are introduced.
-- Rotate is ready to become a supported editor mode.
 
 ---
 
@@ -859,6 +832,56 @@ Keeping runtime objects always-on-top preserves the authored/runtime split (see 
 - Reordering many objects at once becomes a common workflow.
 - Per-frame draw-list sorting shows up in profiling.
 - Outliner drag-and-drop ordering is added.
+
+---
+
+## Rotated objects collide as oriented rectangles; picking and outlines use the bounding box
+
+### Decision
+
+Authored objects carry an explicit `transform.rotation_degrees` (default `0`, in degrees, no clamp and no normalisation). Rotation is applied to rendering and collision, while picking and selection outlines deliberately stay on the axis-aligned bounding box.
+
+- **Collision uses the oriented rectangle.** `collision::penetration` runs a separating-axis test between two rectangles (an unrotated rectangle is just rotation `0`) and returns a push-out normal and depth. `is_overlapping`, `resolve_against_solids`, and the platformer's player movement use it whenever either object is rotated. Pairs where neither object is rotated keep the original axis-aligned code, unchanged.
+- **`GameObject::bounds()` stays the axis-aligned bounding box** of the rotated rectangle. On-screen culling, picking, the selection outline, and the Move, Scale, and Rotate handles use it.
+- **The platformer applies one slope rule to rotated solids.** A face whose normal points mostly up (`normal_y <= -0.7`, roughly 45° or flatter) is a floor: the player is lifted straight up out of it, so they can walk up the slope and stand on it without creeping down. A face pointing mostly down is a ceiling and pushes the player down. Anything steeper is a wall and pushes the player out horizontally.
+
+- Objects rotate about the centre of their unrotated rectangle.
+- Rectangle and sprite objects rotate through one mechanism: both are drawn as textures through `SDL_RenderCopyEx`, with rectangles drawn from a cached 1x1 white texture tinted to the object's colour.
+- Rotate is an explicit fourth tool mode with a single handle above the selection outline. It is single-object only.
+- Rotation is also editable as a Rotation field in the inspector's Transform section.
+- Every rotation edit is an `ObjectChange` command with a label, so it participates in dirty state, undo/redo, and the authored baseline like any other property edit.
+
+### Why
+
+"Scale before rotate" said rotation had to wait until it was agreed what rotates visually and what rotates physically. The options were:
+
+- **Visual only.** Rejected. A rotated platform whose hitbox stays frozen in its unrotated place makes collision feel broken, and clicking the visible shape would select the wrong thing.
+- **Rotated bounding box.** Shipped first, because one change in `bounds()` made picking, collision, outlines, and debug overlays follow rotation without touching any of them. It did not survive the platformer: a long platform rotated 10° gets a box much taller than the visible bar, so the player stood on an invisible flat surface and hit invisible walls. It also exposed that the platformer snapped the player to the unrotated rectangle's edges instead of going through the shared collision code.
+- **Full oriented-rectangle collision.** Chosen once the bounding box proved unusable, and kept deliberately crude: one separating-axis routine, one slope rule, no swept collision and no physics library. Picking and outlines were left on the bounding box to keep the change small.
+
+Degrees are stored (not radians) because `SDL_RenderCopyEx` consumes degrees, so no conversion is needed at the one place that uses the value. There is no clamp or normalisation on write, matching the z-index decision, so a dragged value can pass 360 or go below 0 and nothing needs to care.
+
+### Consequences
+
+- Collision matches the visible shape, so a platform rotated 10° can be walked on and jumped off along its visible surface.
+- With no rotated object involved every collision path is the original axis-aligned code, so unrotated objects behave exactly as before.
+- Picking, the selection outline, the handles, and on-screen culling still use the bounding box, so there are three shapes: the visible rectangle, the larger outline, and the collision shape. Clicking the empty corner of a rotated platform can still select it. The collision debug overlay draws the real rotated outline.
+- Slope handling is a single threshold rule, not a character controller. Steep rotated platforms act as walls, and walking down a steep slope can leave the player briefly airborne.
+- There is no swept collision, so a fast mover can still tunnel through a rotated solid, as with unrotated ones.
+- Scale handles sit on the corners of the bounding box, not the visible corners of the rotated shape. Scaling a rotated object precisely is not solved.
+- The rotate handle measures the change in angle from where it was grabbed (not an absolute angle), normalised so the object does not snap when the mouse crosses the ±180° seam. Repeated drags can accumulate past ±360 because nothing normalises the stored value.
+- Rotation serialises under `transform.rotation_degrees` and is read as optional (missing means `0`), so older scene files load unchanged.
+- There is no angle snapping, and rotation is single-object only, matching Scale and "Defer grouped inspector edit actions".
+- The placeholder box drawn for a missing sprite still draws unrotated.
+
+### Revisit when
+
+- Picking and outlines should follow the rotated shape, which needs point-in-rectangle picking.
+- Platformer movement needs more than the threshold slope rule, for example moving platforms, sliding down steep slopes, or step-ups.
+- Fast movers tunnel through rotated solids.
+- Angle snapping is wanted; it belongs with the cross-cutting grid snapping work, not as a one-off on Rotate.
+- Grouped or multi-object rotation is wanted, which also needs grouped inspector edits.
+- Scale needs to work properly on an already-rotated object.
 
 ---
 
@@ -1127,7 +1150,25 @@ Movement is the most common edit operation and the simplest useful proof of view
 
 ### Status
 
-Resolved. Move handles were introduced first; explicit Move and Scale modes and undo/redo integration were added afterwards.
+Resolved. Move handles were introduced first; explicit Move, Scale, and Rotate modes and undo/redo integration were added afterwards.
+
+---
+
+## Scale before rotate
+
+### Decision
+
+Keep Scale as the current final transform tool and defer Rotate until Prune's rendering, collision, persistence, and editor rules can support it coherently.
+
+### Why
+
+Scale fits the current object model: authored objects already have width, height, bounds, and inspector fields.
+
+Rotation cuts across rendering, picking, collision, bounds, serialization, inspector behaviour, and gizmo math. Prune is still largely rectangle/AABB based, so rotation should wait until those assumptions are explicit.
+
+### Status
+
+Resolved. The object model now carries `transform.rotation_degrees`, the rendering, picking, and collision rules were agreed (oriented-rectangle collision, bounding-box picking and outlines), and rotation participates in the inspector and undo/redo through `ObjectChange`. See "Rotated objects collide as oriented rectangles; picking and outlines use the bounding box".
 
 ---
 

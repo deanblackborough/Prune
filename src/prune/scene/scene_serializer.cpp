@@ -131,6 +131,7 @@ namespace prune {
 
       node["transform"]["x"] = object.transform.x;
       node["transform"]["y"] = object.transform.y;
+      node["transform"]["rotation_degrees"] = object.transform.rotation_degrees;
 
       node["size"]["width"] = object.size.width;
       node["size"]["height"] = object.size.height;
@@ -365,6 +366,11 @@ namespace prune {
         error = "Object transform is incomplete.";
         return false;
       }
+
+      object.transform.rotation_degrees =
+          transform["rotation_degrees"]
+              ? transform["rotation_degrees"].as<float>()
+              : 0.0f;
 
       if (!load_object_size_from_node(node, object, error)) {
         return false;

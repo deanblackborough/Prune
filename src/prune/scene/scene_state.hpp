@@ -44,7 +44,7 @@ namespace prune {
     DebugOverlayOptions debug_overlays{};
   };
 
-  enum class DragMode { None = 0, MoveObjects, ScaleObject };
+  enum class DragMode { None = 0, MoveObjects, ScaleObject, RotateObject };
 
   struct DragObjectStart {
     GameObjectId object_id = k_invalid_game_object_id;

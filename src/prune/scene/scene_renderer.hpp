@@ -39,7 +39,7 @@ namespace prune {
                      const SceneCamera& camera, const GameObject& object);
     void draw_rectangle_object(SDL_Renderer* renderer, const SceneState& state,
                                const SceneCamera& camera,
-                               const GameObject& object) const;
+                               const GameObject& object);
     void draw_sprite_object(SDL_Renderer* renderer, const SceneState& state,
                             const SceneCamera& camera,
                             const GameObject& object);
@@ -51,7 +51,7 @@ namespace prune {
     void draw_selected_gizmo(SDL_Renderer* renderer,
                              const SDL_Rect& selected_outline,
                              EditorTool current_tool, bool movable,
-                             bool scalable) const;
+                             bool scalable, bool rotatable) const;
     void draw_selected_outline(SDL_Renderer* renderer, const Scene& scene,
                                const SceneState& state,
                                const SceneCamera& camera,
@@ -68,7 +68,9 @@ namespace prune {
 
     [[nodiscard]] SDL_Texture* sprite_texture(SDL_Renderer* renderer,
                                               const std::string& sprite_key);
+    [[nodiscard]] SDL_Texture* rectangle_texture(SDL_Renderer* renderer);
 
     std::unordered_map<std::string, SDL_Texture*> m_sprite_textures;
+    SDL_Texture* m_rectangle_texture = nullptr;
   };
 } // namespace prune

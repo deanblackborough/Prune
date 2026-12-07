@@ -1,4 +1,5 @@
 #include <cstdio>
+#include <fstream>
 #include <string>
 #include <string_view>
 
@@ -322,6 +323,85 @@ namespace prune {
     CHECK(loaded_object->render.z_index == before.render.z_index);
   }
 
+  TEST_CASE("rotation change, undo, redo, save, load", "[authoring]") {
+    GridOptions grid_options{};
+    AuthoringTestScene scene(grid_options);
+    scene.new_scene();
+    scene.on_enter();
+
+    const GameObjectId id = create_authored_object(scene, "Box", 10.0f, 20.0f);
+
+    GameObject* live = scene.get_object_manager().get_by_id(id);
+    REQUIRE(live != nullptr);
+
+    const GameObject before = *live;
+    live->transform.rotation_degrees = 37.5f;
+    const GameObject after = *live;
+    scene.record_editor_command(make_object_change("rotation", before, after));
+
+    REQUIRE(scene.undo_editor_command());
+    live = scene.get_object_manager().get_by_id(id);
+    REQUIRE(live != nullptr);
+    CHECK(live->transform.rotation_degrees ==
+          before.transform.rotation_degrees);
+
+    REQUIRE(scene.redo_editor_command());
+
+    TempFile save_file("rotation");
+    std::string error;
+    REQUIRE(scene.save_to_file(save_file.path, error));
+
+    AuthoringTestScene loaded(grid_options);
+    REQUIRE(loaded.load_from_file(save_file.path, error));
+
+    const GameObject* loaded_object = loaded.get_object_manager().get_by_id(id);
+    REQUIRE(loaded_object != nullptr);
+    CHECK(loaded_object->transform.rotation_degrees ==
+          after.transform.rotation_degrees);
+  }
+
+  TEST_CASE("a scene file without rotation_degrees loads at zero rotation",
+            "[authoring]") {
+    GridOptions grid_options{};
+    AuthoringTestScene scene(grid_options);
+    scene.new_scene();
+    scene.on_enter();
+
+    const GameObjectId id = create_authored_object(scene, "Box", 10.0f, 20.0f);
+
+    GameObject* live = scene.get_object_manager().get_by_id(id);
+    REQUIRE(live != nullptr);
+
+    const GameObject before = *live;
+    live->transform.rotation_degrees = 37.5f;
+    const GameObject after = *live;
+    scene.record_editor_command(make_object_change("rotation", before, after));
+
+    TempFile save_file("rotation_legacy");
+    std::string error;
+    REQUIRE(scene.save_to_file(save_file.path, error));
+
+    YAML::Node root = YAML::LoadFile(save_file.path);
+    REQUIRE(root["objects"].size() == 1);
+    for (auto object_node : root["objects"]) {
+      REQUIRE(object_node["transform"]["rotation_degrees"]);
+      object_node["transform"].remove("rotation_degrees");
+    }
+    YAML::Emitter emitter;
+    emitter << root;
+    {
+      std::ofstream out(save_file.path, std::ios::trunc);
+      out << emitter.c_str();
+    }
+
+    AuthoringTestScene loaded(grid_options);
+    REQUIRE(loaded.load_from_file(save_file.path, error));
+
+    const GameObject* loaded_object = loaded.get_object_manager().get_by_id(id);
+    REQUIRE(loaded_object != nullptr);
+    CHECK(loaded_object->transform.rotation_degrees == 0.0f);
+  }
+
   TEST_CASE("scene setting change marks dirty, undo, redo, save, load",
             "[authoring]") {
     GridOptions grid_options{};
@@ -409,7 +489,8 @@ namespace prune {
     scene.new_scene();
     scene.on_enter();
 
-    create_authored_object(scene, "Box", 10.0f, 20.0f);
+    [[maybe_unused]] const GameObjectId id =
+        create_authored_object(scene, "Box", 10.0f, 20.0f);
 
     TempFile save_file("direct_load_baseline");
     std::string error;

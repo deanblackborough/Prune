@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <vector>
 
@@ -6,10 +7,37 @@
 
 #include "prune/editor/tools/transform_gizmo.hpp"
 #include "prune/resources/sprites.hpp"
+#include "prune/scene/collision.hpp"
 #include "prune/scene/scene.hpp"
 #include "prune/scene/scene_renderer.hpp"
 
 namespace prune {
+
+  namespace {
+
+    void draw_oriented_outline(SDL_Renderer* renderer,
+                               const SceneCamera& scene_camera,
+                               const GameObject& object) {
+      const Camera& camera = scene_camera.active();
+      const float zoom = std::max(camera.zoom, 0.01f);
+
+      std::array<SDL_Point, 5> points{};
+      const std::array<collision::Point, 4> corners =
+          collision::corners(object);
+
+      for (std::size_t i = 0; i < corners.size(); ++i) {
+        points[i] = SDL_Point{
+            static_cast<int>(std::round((corners[i].x - camera.x) * zoom)),
+            static_cast<int>(std::round((corners[i].y - camera.y) * zoom))};
+      }
+
+      points[4] = points[0];
+
+      SDL_RenderDrawLines(renderer, points.data(),
+                          static_cast<int>(points.size()));
+    }
+
+  } // namespace
 
   SceneRenderer::~SceneRenderer() { clear_cached_textures(); }
 
@@ -21,6 +49,11 @@ namespace prune {
     }
 
     m_sprite_textures.clear();
+
+    if (m_rectangle_texture) {
+      SDL_DestroyTexture(m_rectangle_texture);
+      m_rectangle_texture = nullptr;
+    }
   }
 
   bool SceneRenderer::is_rect_visible(const SceneViewport& viewport,
@@ -149,28 +182,42 @@ namespace prune {
   void SceneRenderer::draw_rectangle_object(SDL_Renderer* renderer,
                                             const SceneState& state,
                                             const SceneCamera& camera,
-                                            const GameObject& object) const {
-    SDL_Rect rect = camera.world_to_screen_rect(object);
+                                            const GameObject& object) {
+    const SDL_Rect rect = camera.world_to_screen_rect(object);
 
-    if (!is_rect_visible(state.editor.viewport, rect)) {
+    if (!is_rect_visible(state.editor.viewport,
+                         camera.world_to_screen_rect(object.bounds()))) {
       return;
     }
 
-    SDL_SetRenderDrawColor(
-        renderer, static_cast<Uint8>(object.render.rectangle.color[0] * 255.0f),
-        static_cast<Uint8>(object.render.rectangle.color[1] * 255.0f),
-        static_cast<Uint8>(object.render.rectangle.color[2] * 255.0f), 255);
+    const Uint8 red =
+        static_cast<Uint8>(object.render.rectangle.color[0] * 255.0f);
+    const Uint8 green =
+        static_cast<Uint8>(object.render.rectangle.color[1] * 255.0f);
+    const Uint8 blue =
+        static_cast<Uint8>(object.render.rectangle.color[2] * 255.0f);
 
-    SDL_RenderFillRect(renderer, &rect);
+    SDL_Texture* texture = rectangle_texture(renderer);
+
+    if (texture) {
+      SDL_SetTextureColorMod(texture, red, green, blue);
+      SDL_RenderCopyEx(renderer, texture, nullptr, &rect,
+                       object.transform.rotation_degrees, nullptr,
+                       SDL_FLIP_NONE);
+    } else {
+      SDL_SetRenderDrawColor(renderer, red, green, blue, 255);
+      SDL_RenderFillRect(renderer, &rect);
+    }
   }
 
   void SceneRenderer::draw_sprite_object(SDL_Renderer* renderer,
                                          const SceneState& state,
                                          const SceneCamera& camera,
                                          const GameObject& object) {
-    SDL_Rect rect = camera.world_to_screen_rect(object);
+    const SDL_Rect rect = camera.world_to_screen_rect(object);
 
-    if (!is_rect_visible(state.editor.viewport, rect)) {
+    if (!is_rect_visible(state.editor.viewport,
+                         camera.world_to_screen_rect(object.bounds()))) {
       return;
     }
 
@@ -180,7 +227,8 @@ namespace prune {
     if (texture) {
       const SDL_RendererFlip flip =
           object.render.sprite.flip_x ? SDL_FLIP_HORIZONTAL : SDL_FLIP_NONE;
-      SDL_RenderCopyEx(renderer, texture, nullptr, &rect, 0.0, nullptr, flip);
+      SDL_RenderCopyEx(renderer, texture, nullptr, &rect,
+                       object.transform.rotation_degrees, nullptr, flip);
     } else {
       draw_sprite_fallback(renderer, rect);
     }
@@ -254,7 +302,7 @@ namespace prune {
       return;
     }
 
-    const SDL_Rect rect = camera.world_to_screen_rect(object);
+    const SDL_Rect rect = camera.world_to_screen_rect(object.bounds());
 
     if (!is_rect_visible(state.editor.viewport, rect)) {
       return;
@@ -267,7 +315,11 @@ namespace prune {
         SDL_SetRenderDrawColor(renderer, 110, 180, 255, 170);
       }
 
-      SDL_RenderDrawRect(renderer, &rect);
+      if (collision::is_rotated(object)) {
+        draw_oriented_outline(renderer, camera, object);
+      } else {
+        SDL_RenderDrawRect(renderer, &rect);
+      }
     }
 
     if (overlays.show_runtime_markers &&
@@ -284,7 +336,7 @@ namespace prune {
   void SceneRenderer::draw_selected_gizmo(SDL_Renderer* renderer,
                                           const SDL_Rect& selected_outline,
                                           EditorTool current_tool, bool movable,
-                                          bool scalable) const {
+                                          bool scalable, bool rotatable) const {
     SDL_SetRenderDrawColor(renderer, 174, 99, 242, 190);
     SDL_RenderDrawRect(renderer, &selected_outline);
 
@@ -301,6 +353,20 @@ namespace prune {
                                                               handle);
         SDL_RenderFillRect(renderer, &scale_handle);
       }
+
+      return;
+    }
+
+    if (current_tool == EditorTool::Rotate) {
+      if (!rotatable) {
+        return;
+      }
+
+      const SDL_Rect rotate_handle =
+          editor::tools::transform_gizmo::rotate_handle_rect(selected_outline);
+
+      SDL_SetRenderDrawColor(renderer, 236, 205, 255, 255);
+      SDL_RenderFillRect(renderer, &rotate_handle);
 
       return;
     }
@@ -335,7 +401,7 @@ namespace prune {
                                             const SceneState& state,
                                             const SceneCamera& camera,
                                             const GameObject& object) const {
-    const SDL_Rect object_rect = camera.world_to_screen_rect(object);
+    const SDL_Rect object_rect = camera.world_to_screen_rect(object.bounds());
     if (!is_rect_visible(state.editor.viewport, object_rect)) {
       return;
     }
@@ -346,7 +412,9 @@ namespace prune {
         state.editor.selection.selected_count() == 1;
     draw_selected_gizmo(renderer, selected_outline, state.editor.editor_tool,
                         show_object_handle && scene.object_is_movable(object),
-                        show_object_handle && scene.object_is_scalable(object));
+                        show_object_handle && scene.object_is_scalable(object),
+                        show_object_handle &&
+                            scene.object_is_rotatable(object));
   }
 
   void SceneRenderer::draw_multi_selection_bounds(
@@ -366,7 +434,8 @@ namespace prune {
     SDL_SetRenderDrawColor(renderer, 120, 190, 255, 230);
     SDL_RenderDrawRect(renderer, &outline);
 
-    if (state.editor.editor_tool == EditorTool::Scale) {
+    if (state.editor.editor_tool == EditorTool::Scale ||
+        state.editor.editor_tool == EditorTool::Rotate) {
       return;
     }
 
@@ -413,7 +482,8 @@ namespace prune {
         continue;
       }
 
-      const SDL_Rect object_rect = camera.world_to_screen_rect(*object);
+      const SDL_Rect object_rect =
+          camera.world_to_screen_rect(object->bounds());
       if (!is_rect_visible(state.editor.viewport, object_rect)) {
         continue;
       }
@@ -466,6 +536,26 @@ namespace prune {
     m_sprite_textures.emplace(sprite_key, texture);
 
     return texture;
+  }
+
+  SDL_Texture* SceneRenderer::rectangle_texture(SDL_Renderer* renderer) {
+    if (m_rectangle_texture) {
+      return m_rectangle_texture;
+    }
+
+    SDL_Texture* texture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA8888,
+                                             SDL_TEXTUREACCESS_STATIC, 1, 1);
+
+    if (!texture) {
+      return nullptr;
+    }
+
+    const Uint32 white = 0xFFFFFFFFu;
+    SDL_UpdateTexture(texture, nullptr, &white, sizeof(white));
+
+    m_rectangle_texture = texture;
+
+    return m_rectangle_texture;
   }
 
 } // namespace prune

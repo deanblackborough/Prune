@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <cmath>
 
 #include <SDL2/SDL.h>
 
@@ -19,6 +20,41 @@ namespace prune {
     [[nodiscard]] bool
     is_active_platformer_hazard(const GameObject& object) noexcept {
       return object.lifecycle.active && platformer_concepts::is_hazard(object);
+    }
+
+    constexpr float k_min_floor_normal_y = 0.7f;
+
+    void resolve_against_rotated_solid(GameObject& player,
+                                       const GameObject& solid,
+                                       bool& grounded) noexcept {
+      const std::optional<collision::Penetration> hit =
+          collision::penetration(player, solid);
+      if (!hit) {
+        return;
+      }
+
+      if (hit->normal_y <= -k_min_floor_normal_y) {
+        player.transform.y -= hit->depth / -hit->normal_y;
+        if (player.motion.velocity.y > 0.0f) {
+          player.motion.velocity.y = 0.0f;
+        }
+        grounded = true;
+        return;
+      }
+
+      if (hit->normal_y >= k_min_floor_normal_y) {
+        player.transform.y += hit->depth / hit->normal_y;
+        if (player.motion.velocity.y < 0.0f) {
+          player.motion.velocity.y = 0.0f;
+        }
+        return;
+      }
+
+      const float direction = hit->normal_x < 0.0f ? -1.0f : 1.0f;
+      player.transform.x += direction * hit->depth / std::abs(hit->normal_x);
+      if (direction * player.motion.velocity.x < 0.0f) {
+        player.motion.velocity.x = 0.0f;
+      }
     }
 
   } // namespace
@@ -191,24 +227,27 @@ namespace prune {
         continue;
       }
 
+      if (collision::is_rotated(object)) {
+        resolve_against_rotated_solid(player, object, grounded);
+        continue;
+      }
+
+      const RectF solid = object.bounds();
+
       if (delta_x > 0.0f) {
-        player.transform.x =
-            object.transform.x - static_cast<float>(player.size.width);
+        player.transform.x = solid.x - static_cast<float>(player.size.width);
         player.motion.velocity.x = 0.0f;
       } else if (delta_x < 0.0f) {
-        player.transform.x =
-            object.transform.x + static_cast<float>(object.size.width);
+        player.transform.x = solid.x + solid.width;
         player.motion.velocity.x = 0.0f;
       }
 
       if (delta_y > 0.0f) {
-        player.transform.y =
-            object.transform.y - static_cast<float>(player.size.height);
+        player.transform.y = solid.y - static_cast<float>(player.size.height);
         player.motion.velocity.y = 0.0f;
         grounded = true;
       } else if (delta_y < 0.0f) {
-        player.transform.y =
-            object.transform.y + static_cast<float>(object.size.height);
+        player.transform.y = solid.y + solid.height;
         player.motion.velocity.y = 0.0f;
       }
     }
