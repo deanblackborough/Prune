@@ -404,11 +404,12 @@ namespace prune {
 
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding,
                         tooling::EditorLayout::status_bar_padding());
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowMinSize, ImVec2(0.0f, 0.0f));
     const bool visible = ImGui::Begin(
         "##status_bar", nullptr,
         tooling::EditorLayout::fixed_panel_flags() |
             ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
-    ImGui::PopStyleVar();
+    ImGui::PopStyleVar(2);
 
     if (visible) {
       if (m_file_status.empty()) {
