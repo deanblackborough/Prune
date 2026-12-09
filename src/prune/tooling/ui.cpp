@@ -23,12 +23,36 @@ namespace prune {
     constexpr float k_transport_button_width = 56.0f;
     constexpr const char* k_scene_window_name = "Scene";
     constexpr float k_status_text_gap = 16.0f;
+    constexpr float k_tooltip_wrap_chars = 35.0f;
     constexpr float k_active_border_thickness = 2.0f;
     constexpr float k_active_border_inset = k_active_border_thickness * 0.5f;
 
     constexpr std::array<EditorTool, 4> k_editor_tools{
         EditorTool::Select, EditorTool::Move, EditorTool::Scale,
         EditorTool::Rotate};
+
+    [[nodiscard]] std::string elide_to_width(const std::string& text,
+                                             const float max_width) {
+      if (ImGui::CalcTextSize(text.c_str()).x <= max_width) {
+        return text;
+      }
+
+      constexpr const char* k_ellipsis = "...";
+      const float limit = max_width - ImGui::CalcTextSize(k_ellipsis).x;
+
+      std::size_t length = text.size();
+      while (length > 0 &&
+             ImGui::CalcTextSize(text.c_str(), text.c_str() + length).x >
+                 limit) {
+        --length;
+        while (length > 0 &&
+               (static_cast<unsigned char>(text[length]) & 0xC0) == 0x80) {
+          --length;
+        }
+      }
+
+      return text.substr(0, length) + k_ellipsis;
+    }
 
     [[nodiscard]] bool highlighted_button(const char* label, const ImVec2& size,
                                           const bool highlighted) {
@@ -418,15 +442,6 @@ namespace prune {
     ImGui::PopStyleVar(2);
 
     if (visible) {
-      if (m_file_status.empty()) {
-        ImGui::TextDisabled("Ready");
-      } else if (m_file_status_is_error) {
-        ImGui::TextColored(ImVec4(0.90f, 0.35f, 0.40f, 1.0f), "%s",
-                           m_file_status.c_str());
-      } else {
-        ImGui::TextDisabled("%s", m_file_status.c_str());
-      }
-
       std::string summary = std::format("{} selected, {} objects",
                                         scene.selection().selected_count(),
                                         scene.get_object_manager().count());
@@ -442,6 +457,27 @@ namespace prune {
       const float summary_x = ImGui::GetWindowWidth() -
                               ImGui::CalcTextSize(summary.c_str()).x -
                               ImGui::GetStyle().WindowPadding.x;
+
+      const std::string message =
+          m_file_status.empty() ? std::string("Ready") : m_file_status;
+      const std::string shown =
+          elide_to_width(message, std::max(summary_x - k_status_text_gap -
+                                               ImGui::GetCursorPosX(),
+                                           0.0f));
+
+      if (!m_file_status.empty() && m_file_status_is_error) {
+        ImGui::TextColored(ImVec4(0.90f, 0.35f, 0.40f, 1.0f), "%s",
+                           shown.c_str());
+      } else {
+        ImGui::TextDisabled("%s", shown.c_str());
+      }
+
+      if (shown != message && ImGui::BeginItemTooltip()) {
+        ImGui::PushTextWrapPos(ImGui::GetFontSize() * k_tooltip_wrap_chars);
+        ImGui::TextUnformatted(message.c_str());
+        ImGui::PopTextWrapPos();
+        ImGui::EndTooltip();
+      }
 
       ImGui::SameLine();
       ImGui::SetCursorPosX(
