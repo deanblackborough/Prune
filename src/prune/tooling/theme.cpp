@@ -4,6 +4,15 @@
 
 namespace prune::tooling {
 
+  namespace {
+    constexpr ImVec4 k_viewport_active_border =
+        ImVec4(0.200f, 0.720f, 0.580f, 1.0f);
+  } // namespace
+
+  std::uint32_t viewport_active_border_colour() {
+    return ImGui::ColorConvertFloat4ToU32(k_viewport_active_border);
+  }
+
   void apply_editor_theme(EditorTheme theme) {
     switch (theme) {
     case EditorTheme::PrunePurple:

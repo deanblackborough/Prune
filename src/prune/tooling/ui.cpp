@@ -13,6 +13,7 @@
 #include "prune/scene/scene_editor_factory.hpp"
 #include "prune/tooling/editor_layout.hpp"
 #include "prune/tooling/imgui/shortcut.hpp"
+#include "prune/tooling/theme.hpp"
 #include "prune/tooling/ui.hpp"
 
 namespace prune {
@@ -20,7 +21,10 @@ namespace prune {
   namespace {
 
     constexpr float k_transport_button_width = 56.0f;
+    constexpr const char* k_scene_window_name = "Scene";
     constexpr float k_status_text_gap = 16.0f;
+    constexpr float k_active_border_thickness = 2.0f;
+    constexpr float k_active_border_inset = k_active_border_thickness * 0.5f;
 
     constexpr std::array<EditorTool, 4> k_editor_tools{
         EditorTool::Select, EditorTool::Move, EditorTool::Scale,
@@ -213,12 +217,14 @@ namespace prune {
 
     if (ImGui::Button("Reset", button_size)) {
       scene.reset_runtime();
+      ImGui::SetWindowFocus(k_scene_window_name);
     }
 
     const bool show_play = scene.runtime_stopped() || scene.runtime_paused();
     if (highlighted_button(show_play ? "Play" : "Pause", button_size, true)) {
       if (show_play) {
         scene.play_runtime();
+        ImGui::SetWindowFocus(k_scene_window_name);
       } else {
         scene.pause_runtime();
       }
@@ -544,7 +550,7 @@ namespace prune {
 
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.0f, 0.0f));
     const bool visible = ImGui::Begin(
-        "Scene", nullptr,
+        k_scene_window_name, nullptr,
         tooling::EditorLayout::fixed_panel_flags() |
             ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
     ImGui::PopStyleVar();
@@ -590,6 +596,15 @@ namespace prune {
 
       scene.set_viewport(viewport);
       scene_editor.draw_viewport_overlays(scene);
+
+      if (viewport.keyboard_input_enabled) {
+        draw_list->AddRect(ImVec2(viewport_pos.x + k_active_border_inset,
+                                  viewport_pos.y + k_active_border_inset),
+                           ImVec2(viewport_max.x - k_active_border_inset,
+                                  viewport_max.y - k_active_border_inset),
+                           tooling::viewport_active_border_colour(), 0.0f, 0,
+                           k_active_border_thickness);
+      }
     } else {
       ImGui::Dummy(viewport_size);
       ImGui::TextUnformatted("Failed to create scene render target.");
