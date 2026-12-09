@@ -32,7 +32,7 @@ namespace prune::tooling {
     style.WindowPadding = ImVec2(8.0f, 8.0f);
     style.FramePadding = ImVec2(4.0f, 2.0f);
     style.FrameBorderSize = 1.0f;
-    style.ItemSpacing = ImVec2(4.0f, 2.0f);
+    style.ItemSpacing = ImVec2(4.0f, 4.0f);
     style.ItemInnerSpacing = ImVec2(3.0f, 2.0f);
     style.IndentSpacing = 18.0f;
     style.ScrollbarSize = 8.0f;
