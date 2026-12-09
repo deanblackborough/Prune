@@ -47,6 +47,7 @@ namespace prune {
       void set_setting_value_live(float value) noexcept {
         m_setting_value = value;
       }
+      void frame_on_next_viewport() noexcept { request_camera_framing(); }
 
       [[nodiscard]] static YAML::Node settings_snapshot(float value) {
         YAML::Node node;
@@ -57,6 +58,7 @@ namespace prune {
     protected:
       void update_runtime(WorldState&, float, const Input&, bool) override {}
       void restart_runtime() override {}
+      void establish_game_camera() override { frame_editor_camera(); }
 
       void save_scene_data(YAML::Node& root) const override {
         root["authoring_test"]["value"] = m_setting_value;
@@ -508,6 +510,51 @@ namespace prune {
 
     loaded.stop_runtime();
     CHECK(loaded.get_object_manager().count() == 1);
+  }
+
+  TEST_CASE("camera framing waits for a stage with area and fits rotated "
+            "bounds",
+            "[authoring][camera]") {
+    GridOptions grid_options{};
+    AuthoringTestScene scene(grid_options);
+    scene.new_scene();
+    scene.on_enter();
+
+    const GameObjectId id = create_authored_object(scene, "Beam", 0.0f, 176.0f);
+    GameObject* beam = scene.get_object_manager().get_by_id(id);
+    REQUIRE(beam != nullptr);
+    beam->size.width = 400;
+    beam->size.height = 16;
+    beam->transform.rotation_degrees = 90.0f;
+
+    const WorldSceneContext context = scene.world_scene_context();
+    REQUIRE(context.available());
+    const Camera before = context.camera->editor();
+
+    scene.frame_on_next_viewport();
+    scene.set_viewport({});
+    CHECK(context.camera->editor().zoom == before.zoom);
+    CHECK(context.camera->editor().x == before.x);
+
+    SceneViewport stage{};
+    stage.width = 1000;
+    stage.height = 650;
+    scene.set_viewport(stage);
+
+    const Camera& framed = context.camera->editor();
+    const RectF bounds = beam->bounds();
+    const float visible_width = static_cast<float>(stage.width) / framed.zoom;
+    const float visible_height = static_cast<float>(stage.height) / framed.zoom;
+
+    CHECK(framed.x <= bounds.x);
+    CHECK(framed.y <= bounds.y);
+    CHECK(framed.x + visible_width >= bounds.x + bounds.width);
+    CHECK(framed.y + visible_height >= bounds.y + bounds.height);
+
+    const float panned_x = framed.x + 50.0f;
+    context.camera->editor().x = panned_x;
+    scene.set_viewport(stage);
+    CHECK(context.camera->editor().x == panned_x);
   }
 
 } // namespace prune

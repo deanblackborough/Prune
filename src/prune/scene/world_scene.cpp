@@ -233,18 +233,18 @@ namespace prune {
       return;
     }
 
-    float min_x = objects.front().transform.x;
-    float min_y = objects.front().transform.y;
-    float max_x = min_x;
-    float max_y = min_y;
+    const RectF first = objects.front().bounds();
+    float min_x = first.x;
+    float min_y = first.y;
+    float max_x = first.x + first.width;
+    float max_y = first.y + first.height;
 
     for (const GameObject& object : objects) {
-      min_x = std::min(min_x, object.transform.x);
-      min_y = std::min(min_y, object.transform.y);
-      max_x = std::max(max_x, object.transform.x +
-                                  static_cast<float>(object.size.width));
-      max_y = std::max(max_y, object.transform.y +
-                                  static_cast<float>(object.size.height));
+      const RectF bounds = object.bounds();
+      min_x = std::min(min_x, bounds.x);
+      min_y = std::min(min_y, bounds.y);
+      max_x = std::max(max_x, bounds.x + bounds.width);
+      max_y = std::max(max_y, bounds.y + bounds.height);
     }
 
     const float view_width = static_cast<float>(viewport.width);
