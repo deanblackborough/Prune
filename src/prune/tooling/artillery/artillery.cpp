@@ -126,7 +126,7 @@ namespace prune {
       }
     }
 
-    if (tooling::imgui::layout::collapsing_header("Slice Rules")) {
+    if (tooling::imgui::layout::collapsing_header("Slice Rules", false)) {
       ImGui::TextWrapped(
           "Two shared controls drive the active tank. Angle and power are "
           "stored per player. Firing creates a runtime projectile; terrain and "

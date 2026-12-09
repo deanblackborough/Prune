@@ -7,7 +7,6 @@
 #include "prune/scene/artillery/artillery_editor.hpp"
 #include "prune/scene/artillery/artillery_scene.hpp"
 #include "prune/scene/scene_editor.hpp"
-#include "prune/tooling/editor_layout.hpp"
 #include "prune/tooling/imgui/layout.hpp"
 #include "prune/tooling/imgui/property_table.hpp"
 
@@ -25,20 +24,10 @@ namespace prune {
 
   } // namespace
 
-  void ArtilleryEditor::draw_scene_tools(Scene& scene, bool& open) {
+  void ArtilleryEditor::draw_scene_tools(Scene& scene) {
     auto& artillery_scene = checked_scene_cast<ArtilleryScene>(scene);
 
-    tooling::EditorLayout::scene_panel();
-
-    if (ImGui::Begin("Artillery", &open)) {
-      draw_debug_tools(scene);
-
-      ImGui::Separator();
-
-      m_artillery_tools.draw(scene, artillery_scene.artillery_state());
-    }
-
-    ImGui::End();
+    m_artillery_tools.draw(scene, artillery_scene.artillery_state());
   }
 
   void ArtilleryEditor::draw_scene_inspector(Scene& scene,

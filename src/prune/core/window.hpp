@@ -7,8 +7,10 @@ namespace prune {
 
   struct WindowConfig {
     std::string title = "Prune";
-    int width = 1600;
+    int width = 1440;
     int height = 900;
+    int min_width = 1280;
+    int min_height = 720;
     bool fullscreen = false;
     bool resizable = true;
     bool vsync = true;

@@ -121,15 +121,13 @@ namespace prune {
     m_state.editor.selection.select(m_state.world.objects,
                                     m_platformer_state.player_id);
 
-    establish_game_camera();
+    request_camera_framing();
   }
 
   void PlatformerScene::establish_game_camera() {
     m_camera.game().zoom = 3.0f;
-    m_camera.editor().zoom = 3.0f;
     m_camera.update_game_camera(m_state.editor.viewport, player_object());
-    m_camera.editor().x = m_camera.game().x;
-    m_camera.editor().y = m_camera.game().y;
+    frame_editor_camera();
   }
 
   void PlatformerScene::new_scene() { restore_defaults(); }

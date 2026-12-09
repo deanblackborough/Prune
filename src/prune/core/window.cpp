@@ -28,6 +28,8 @@ namespace prune {
                                SDL_GetError());
     }
 
+    SDL_SetWindowMinimumSize(m_window, config.min_width, config.min_height);
+
     Uint32 renderer_flags = SDL_RENDERER_ACCELERATED;
 
     if (config.vsync) {

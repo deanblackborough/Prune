@@ -183,11 +183,12 @@ namespace prune {
     m_state.editor.selection.select(m_state.world.objects,
                                     m_simple_shooter_state.player_id);
 
-    establish_game_camera();
+    request_camera_framing();
   }
 
   void SimpleShooterScene::establish_game_camera() {
     m_camera.update_game_camera(m_state.editor.viewport, player_object());
+    frame_editor_camera();
   }
 
   void SimpleShooterScene::new_scene() { restore_defaults(); }

@@ -1,14 +1,23 @@
 #include "prune/scene/world_scene.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <fstream>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "prune/scene/collision.hpp"
 #include "prune/scene/scene_serializer.hpp"
 
 namespace prune {
+
+  namespace {
+    constexpr float k_framing_fill = 0.9f;
+    constexpr float k_min_framing_zoom = 0.01f;
+    constexpr float k_min_stepped_framing_zoom = 1.0f;
+    constexpr float k_max_framing_zoom = 3.0f;
+  } // namespace
 
   WorldScene::WorldScene(GridOptions& grid_options) noexcept
       : m_grid_options(&grid_options) {}
@@ -177,7 +186,7 @@ namespace prune {
 
       sanitize_loaded_selection();
       m_camera.reset();
-      establish_game_camera();
+      request_camera_framing();
 
       return true;
     } catch (const YAML::Exception& ex) {
@@ -210,6 +219,50 @@ namespace prune {
 
   void WorldScene::set_viewport(const SceneViewport& viewport) noexcept {
     m_state.editor.viewport = viewport;
+
+    if (m_camera_framing_pending && viewport.has_area()) {
+      m_camera_framing_pending = false;
+      establish_game_camera();
+    }
+  }
+
+  void WorldScene::frame_editor_camera() noexcept {
+    const SceneViewport& viewport = m_state.editor.viewport;
+    const std::vector<GameObject>& objects = m_state.world.objects.objects();
+
+    if (objects.empty() || !viewport.has_area()) {
+      return;
+    }
+
+    const RectF first = objects.front().bounds();
+    float min_x = first.x;
+    float min_y = first.y;
+    float max_x = first.x + first.width;
+    float max_y = first.y + first.height;
+
+    for (const GameObject& object : objects) {
+      const RectF bounds = object.bounds();
+      min_x = std::min(min_x, bounds.x);
+      min_y = std::min(min_y, bounds.y);
+      max_x = std::max(max_x, bounds.x + bounds.width);
+      max_y = std::max(max_y, bounds.y + bounds.height);
+    }
+
+    const float view_width = static_cast<float>(viewport.width);
+    const float view_height = static_cast<float>(viewport.height);
+    const float fit =
+        std::min(view_width * k_framing_fill / std::max(max_x - min_x, 1.0f),
+                 view_height * k_framing_fill / std::max(max_y - min_y, 1.0f));
+
+    float zoom = std::min(fit, k_max_framing_zoom);
+    if (zoom >= k_min_stepped_framing_zoom) {
+      zoom = std::floor(zoom * 2.0f) / 2.0f;
+    }
+
+    Camera& camera = m_camera.editor();
+    camera.zoom = std::max(zoom, k_min_framing_zoom);
+    camera.x = ((min_x + max_x) * 0.5f) - (view_width / (camera.zoom * 2.0f));
+    camera.y = ((min_y + max_y) * 0.5f) - (view_height / (camera.zoom * 2.0f));
   }
 
   GameObjectManager& WorldScene::get_object_manager() {

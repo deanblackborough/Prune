@@ -7,7 +7,6 @@
 #include "prune/scene/simple_shooter/simple_shooter_concepts.hpp"
 #include "prune/scene/simple_shooter/simple_shooter_editor.hpp"
 #include "prune/scene/simple_shooter/simple_shooter_scene.hpp"
-#include "prune/tooling/editor_layout.hpp"
 #include "prune/tooling/imgui/layout.hpp"
 #include "prune/tooling/imgui/property_table.hpp"
 
@@ -36,20 +35,10 @@ namespace prune {
 
   } // namespace
 
-  void SimpleShooterEditor::draw_scene_tools(Scene& scene, bool& open) {
+  void SimpleShooterEditor::draw_scene_tools(Scene& scene) {
     auto& shooter_scene = checked_scene_cast<SimpleShooterScene>(scene);
 
-    tooling::EditorLayout::scene_panel();
-
-    if (ImGui::Begin("Simple Shooter", &open)) {
-      draw_debug_tools(scene);
-
-      ImGui::Separator();
-
-      m_simple_shooter_tools.draw(scene, shooter_scene.simple_shooter_state());
-    }
-
-    ImGui::End();
+    m_simple_shooter_tools.draw(scene, shooter_scene.simple_shooter_state());
   }
 
   void SimpleShooterEditor::draw_scene_inspector(Scene& scene,
@@ -116,8 +105,8 @@ namespace prune {
       tooling::imgui::property_table::text(
           "Tracked Spawn",
           bool_label(selected.identity.id == state.enemy_spawn_id));
-      tooling::imgui::property_table::text("Used By",
-                                           "Enemy respawn/reset loop");
+      tooling::imgui::property_table::text_wrapped("Used By",
+                                                   "Enemy respawn/reset loop");
       tooling::imgui::property_table::text(
           "Enemy Object Id", std::to_string(state.enemy_id).c_str());
     } else {

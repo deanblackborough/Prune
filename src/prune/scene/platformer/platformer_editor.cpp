@@ -7,7 +7,6 @@
 #include "prune/scene/platformer/platformer_editor.hpp"
 #include "prune/scene/platformer/platformer_scene.hpp"
 #include "prune/scene/scene_editor.hpp"
-#include "prune/tooling/editor_layout.hpp"
 #include "prune/tooling/imgui/layout.hpp"
 #include "prune/tooling/imgui/property_table.hpp"
 
@@ -21,20 +20,10 @@ namespace prune {
 
   } // namespace
 
-  void PlatformerEditor::draw_scene_tools(Scene& scene, bool& open) {
+  void PlatformerEditor::draw_scene_tools(Scene& scene) {
     auto& platformer_scene = checked_scene_cast<PlatformerScene>(scene);
 
-    tooling::EditorLayout::scene_panel();
-
-    if (ImGui::Begin("Platformer", &open)) {
-      draw_debug_tools(scene);
-
-      ImGui::Separator();
-
-      m_platformer_tools.draw(scene, platformer_scene.platformer_state());
-    }
-
-    ImGui::End();
+    m_platformer_tools.draw(scene, platformer_scene.platformer_state());
   }
 
   void PlatformerEditor::draw_scene_inspector(Scene& scene,
@@ -76,7 +65,8 @@ namespace prune {
       tooling::imgui::property_table::text(
           "Tracked Reset Marker",
           bool_label(selected.identity.id == state.player_start_id));
-      tooling::imgui::property_table::text("Used By", "Hazard and fall reset");
+      tooling::imgui::property_table::text_wrapped("Used By",
+                                                   "Hazard and fall reset");
       tooling::imgui::property_table::text(
           "Player Object Id", std::to_string(state.player_id).c_str());
     } else if (kind == platformer_concepts::ObjectKind::Platform) {

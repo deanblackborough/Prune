@@ -4,6 +4,15 @@
 
 namespace prune::tooling {
 
+  namespace {
+    constexpr ImVec4 k_viewport_active_border =
+        ImVec4(0.200f, 0.720f, 0.580f, 1.0f);
+  } // namespace
+
+  std::uint32_t viewport_active_border_colour() {
+    return ImGui::ColorConvertFloat4ToU32(k_viewport_active_border);
+  }
+
   void apply_editor_theme(EditorTheme theme) {
     switch (theme) {
     case EditorTheme::PrunePurple:
@@ -23,11 +32,12 @@ namespace prune::tooling {
     style.WindowPadding = ImVec2(8.0f, 8.0f);
     style.FramePadding = ImVec2(4.0f, 2.0f);
     style.FrameBorderSize = 1.0f;
-    style.ItemSpacing = ImVec2(4.0f, 2.0f);
+    style.ItemSpacing = ImVec2(4.0f, 4.0f);
     style.ItemInnerSpacing = ImVec2(3.0f, 2.0f);
     style.IndentSpacing = 18.0f;
     style.ScrollbarSize = 8.0f;
     style.GrabMinSize = 10.0f;
+    style.SeparatorTextBorderSize = 1.0f;
 
     ImVec4* colors = style.Colors;
 
@@ -69,7 +79,7 @@ namespace prune::tooling {
     colors[ImGuiCol_SliderGrab] = purple;
     colors[ImGuiCol_SliderGrabActive] = purple_hot;
 
-    colors[ImGuiCol_Button] = purple_dim;
+    colors[ImGuiCol_Button] = panel_light;
     colors[ImGuiCol_ButtonHovered] = purple;
     colors[ImGuiCol_ButtonActive] = purple_hot;
 
@@ -90,6 +100,7 @@ namespace prune::tooling {
     colors[ImGuiCol_TabActive] = purple_dim;
     colors[ImGuiCol_TabUnfocused] = panel;
     colors[ImGuiCol_TabUnfocusedActive] = panel_light;
+    colors[ImGuiCol_TabSelectedOverline] = purple_hot;
 
     colors[ImGuiCol_NavHighlight] = purple_hot;
   }

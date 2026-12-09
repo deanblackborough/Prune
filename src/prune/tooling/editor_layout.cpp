@@ -8,11 +8,22 @@ namespace prune::tooling {
 
   namespace {
 
-    constexpr float k_margin = 5.0f;
+    constexpr float k_gap = 4.0f;
 
-    constexpr float k_outliner_height = 170.0f;
-    constexpr float k_scene_panel_height = 275.0f;
-    constexpr float k_min_inspector_height = 260.0f;
+    constexpr float k_rail_width = 112.0f;
+
+    constexpr float k_outliner_share = 0.34f;
+    constexpr float k_min_outliner_height = 180.0f;
+    constexpr float k_max_outliner_height = 340.0f;
+    constexpr float k_min_inspector_height = 200.0f;
+
+    constexpr float k_status_padding_x = 8.0f;
+    constexpr float k_status_padding_y = 3.0f;
+
+    constexpr float k_scene_min_width = 320.0f;
+    constexpr float k_scene_min_height = 240.0f;
+
+    constexpr float k_floating_inset = 12.0f;
 
     constexpr float k_stats_width = 300.0f;
     constexpr float k_stats_height = 320.0f;
@@ -26,122 +37,117 @@ namespace prune::tooling {
     constexpr float k_controls_width = 377.0f;
     constexpr float k_controls_height = 215.0f;
 
-    constexpr float k_scene_min_width = 320.0f;
-    constexpr float k_scene_min_height = 240.0f;
-
-    [[nodiscard]] float right_panel_width(const float work_width) {
-      return std::clamp(work_width * 0.27f, 360.0f, 420.0f);
-    }
+    struct Rect {
+      ImVec2 pos;
+      ImVec2 size;
+    };
 
     struct LayoutMetrics {
-      ImVec2 work_pos;
-      ImVec2 work_size;
-
-      float top_y;
-      float right_x;
-      float right_width;
-
-      float outliner_y;
-      float scene_panel_y;
-      float inspector_y;
-      float inspector_height;
+      Rect rail;
+      Rect viewport;
+      Rect outliner;
+      Rect inspector;
+      Rect status;
     };
+
+    [[nodiscard]] float sidebar_width(const float work_width) {
+      return std::clamp(work_width * 0.24f, 320.0f, 380.0f);
+    }
 
     [[nodiscard]] LayoutMetrics metrics() {
       const ImGuiViewport* viewport = ImGui::GetMainViewport();
 
-      const ImVec2 work_pos = viewport->WorkPos;
-      const ImVec2 work_size = viewport->WorkSize;
+      const float left = viewport->WorkPos.x + k_gap;
+      const float top = viewport->WorkPos.y + k_gap;
+      const float width = std::max(0.0f, viewport->WorkSize.x - (k_gap * 2.0f));
+      const float height =
+          std::max(0.0f, viewport->WorkSize.y - (k_gap * 2.0f));
 
-      const float top_y = work_pos.y;
-      const float right_width = right_panel_width(work_size.x);
+      const float status_height =
+          ImGui::GetTextLineHeight() + (k_status_padding_y * 2.0f);
+      const float panels_height =
+          std::max(k_scene_min_height, height - status_height - k_gap);
 
-      const float right_x =
-          work_pos.x + std::max(k_margin, work_size.x - right_width - k_margin);
+      const float sidebar_w = sidebar_width(viewport->WorkSize.x);
+      const float sidebar_x = left + std::max(0.0f, width - sidebar_w);
 
-      const float outliner_y = top_y;
-      const float scene_panel_y = outliner_y + k_outliner_height + k_margin;
-      const float inspector_y = scene_panel_y + k_scene_panel_height + k_margin;
+      const float viewport_x = left + k_rail_width + k_gap;
+      const float viewport_w =
+          std::max(k_scene_min_width, sidebar_x - k_gap - viewport_x);
 
-      const float inspector_height =
-          std::max(k_min_inspector_height,
-                   (work_pos.y + work_size.y) - inspector_y - k_margin);
+      const float outliner_h =
+          std::clamp(panels_height * k_outliner_share, k_min_outliner_height,
+                     k_max_outliner_height);
+      const float inspector_h =
+          std::max(k_min_inspector_height, panels_height - outliner_h - k_gap);
 
-      return LayoutMetrics{work_pos,      work_size,   top_y,
-                           right_x,       right_width, outliner_y,
-                           scene_panel_y, inspector_y, inspector_height};
+      LayoutMetrics layout{};
+      layout.rail = {ImVec2(left, top), ImVec2(k_rail_width, panels_height)};
+      layout.viewport = {ImVec2(viewport_x, top),
+                         ImVec2(viewport_w, panels_height)};
+      layout.outliner = {ImVec2(sidebar_x, top), ImVec2(sidebar_w, outliner_h)};
+      layout.inspector = {ImVec2(sidebar_x, top + outliner_h + k_gap),
+                          ImVec2(sidebar_w, inspector_h)};
+      layout.status = {ImVec2(left, top + panels_height + k_gap),
+                       ImVec2(width, status_height)};
+
+      return layout;
     }
 
-    [[nodiscard]] ImVec2 centered_position() {
-      return ImGui::GetMainViewport()->GetCenter();
+    void set_fixed_window(const Rect& rect) {
+      ImGui::SetNextWindowPos(rect.pos, ImGuiCond_Always);
+      ImGui::SetNextWindowSize(rect.size, ImGuiCond_Always);
     }
 
     void set_window_default(const ImVec2 position, const ImVec2 size) {
       ImGui::SetNextWindowPos(position, ImGuiCond_FirstUseEver);
       ImGui::SetNextWindowSize(size, ImGuiCond_FirstUseEver);
-      // ImGui::SetNextWindowPos(position, ImGuiCond_Always);
-      // ImGui::SetNextWindowSize(size, ImGuiCond_Always);
     }
 
     void set_centered_window_default(const ImVec2 size) {
-      ImGui::SetNextWindowPos(centered_position(), ImGuiCond_FirstUseEver,
-                              ImVec2(0.5f, 0.5f));
+      ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(),
+                              ImGuiCond_FirstUseEver, ImVec2(0.5f, 0.5f));
 
       ImGui::SetNextWindowSize(size, ImGuiCond_FirstUseEver);
     }
 
   } // namespace
 
-  void EditorLayout::scene_viewport() {
-    const LayoutMetrics layout = metrics();
-
-    const float scene_x = layout.work_pos.x + k_margin;
-    const float scene_y = layout.top_y;
-
-    const float scene_width =
-        std::max(k_scene_min_width, layout.right_x - scene_x - k_margin);
-
-    const float scene_height =
-        std::max(k_scene_min_height, layout.work_size.y - k_margin);
-
-    set_window_default(ImVec2(scene_x, scene_y),
-                       ImVec2(scene_width, scene_height));
+  ImGuiWindowFlags EditorLayout::fixed_panel_flags() {
+    return ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize |
+           ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoCollapse |
+           ImGuiWindowFlags_NoSavedSettings |
+           ImGuiWindowFlags_NoBringToFrontOnFocus;
   }
 
-  void EditorLayout::outliner() {
-    const LayoutMetrics layout = metrics();
-
-    set_window_default(ImVec2(layout.right_x, layout.outliner_y),
-                       ImVec2(layout.right_width, k_outliner_height));
+  ImVec2 EditorLayout::status_bar_padding() {
+    return ImVec2(k_status_padding_x, k_status_padding_y);
   }
 
-  void EditorLayout::scene_panel() {
-    const LayoutMetrics layout = metrics();
+  void EditorLayout::tool_rail() { set_fixed_window(metrics().rail); }
 
-    set_window_default(ImVec2(layout.right_x, layout.scene_panel_y),
-                       ImVec2(layout.right_width, k_scene_panel_height));
-  }
+  void EditorLayout::scene_viewport() { set_fixed_window(metrics().viewport); }
 
-  void EditorLayout::inspector() {
-    const LayoutMetrics layout = metrics();
+  void EditorLayout::outliner() { set_fixed_window(metrics().outliner); }
 
-    set_window_default(ImVec2(layout.right_x, layout.inspector_y),
-                       ImVec2(layout.right_width, layout.inspector_height));
-  }
+  void EditorLayout::inspector() { set_fixed_window(metrics().inspector); }
+
+  void EditorLayout::status_bar() { set_fixed_window(metrics().status); }
 
   void EditorLayout::stats() {
-    const LayoutMetrics layout = metrics();
+    const ImVec2 origin = metrics().viewport.pos;
 
     set_window_default(
-        ImVec2(layout.work_pos.x + 10.0f, layout.work_pos.y + 34.0f),
+        ImVec2(origin.x + k_floating_inset, origin.y + k_floating_inset),
         ImVec2(k_stats_width, k_stats_height));
   }
 
   void EditorLayout::command_history() {
-    const LayoutMetrics layout = metrics();
+    const ImVec2 origin = metrics().viewport.pos;
 
     set_window_default(
-        ImVec2(layout.work_pos.x + 10.0f, layout.work_pos.y + 360.0f),
+        ImVec2(origin.x + k_floating_inset,
+               origin.y + k_floating_inset + k_stats_height + k_gap),
         ImVec2(k_command_history_width, k_command_history_height));
   }
 

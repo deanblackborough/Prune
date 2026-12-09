@@ -67,7 +67,7 @@ namespace prune {
       }
     }
 
-    if (tooling::imgui::layout::collapsing_header("Slice Rules")) {
+    if (tooling::imgui::layout::collapsing_header("Slice Rules", false)) {
       ImGui::TextWrapped("One player, one player start marker, authored "
                          "platform objects, and authored hazard triggers.");
       ImGui::BulletText("A/D moves horizontally.");

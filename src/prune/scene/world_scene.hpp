@@ -110,6 +110,8 @@ namespace prune {
     }
     virtual void render_overlay(SDL_Renderer*) {}
     virtual void establish_game_camera() {}
+    void request_camera_framing() noexcept { m_camera_framing_pending = true; }
+    void frame_editor_camera() noexcept;
 
     SceneState m_state;
     GridOptions* const m_grid_options;
@@ -125,6 +127,7 @@ namespace prune {
     SceneInteraction m_interaction;
     AuthoredStore m_authored_store;
     bool m_stopped = true;
+    bool m_camera_framing_pending = false;
     std::size_t m_last_sanitized_removal_generation = 0;
   };
 } // namespace prune

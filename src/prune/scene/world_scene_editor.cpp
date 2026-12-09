@@ -5,8 +5,6 @@
 #include "imgui.h"
 
 #include "prune/scene/scene.hpp"
-#include "prune/tooling/imgui/layout.hpp"
-#include "prune/tooling/imgui/property_table.hpp"
 
 namespace prune {
 
@@ -51,27 +49,6 @@ namespace prune {
       draw_list->AddText(ImVec2(pos.x + 1.0f, pos.y + 1.0f),
                          label_shadow_colour, label.c_str());
       draw_list->AddText(pos, label_colour, label.c_str());
-    }
-  }
-
-  void WorldSceneEditor::draw_debug_tools(Scene& scene) {
-    if (!tooling::imgui::layout::collapsing_header("Debug")) {
-      return;
-    }
-
-    DebugOverlayOptions& overlays = scene.get_scene_options().debug_overlays;
-
-    if (tooling::imgui::property_table::begin("Debug")) {
-      tooling::imgui::property_table::checkbox("Collision bounds",
-                                               "###collision_bounds",
-                                               overlays.show_collision_bounds);
-      tooling::imgui::property_table::checkbox("Runtime object markers",
-                                               "###runtime_markers",
-                                               overlays.show_runtime_markers);
-      tooling::imgui::property_table::checkbox("Scene role labels",
-                                               "###scene_role_labels",
-                                               overlays.show_role_labels);
-      tooling::imgui::property_table::end();
     }
   }
 

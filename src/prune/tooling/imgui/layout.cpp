@@ -3,9 +3,20 @@
 namespace prune::tooling::imgui::layout {
 
   bool collapsing_header(const char* label, bool default_open) {
-    ImGuiTreeNodeFlags flags =
+    const ImGuiTreeNodeFlags flags =
         default_open ? ImGuiTreeNodeFlags_DefaultOpen : 0;
-    return ImGui::CollapsingHeader(label, flags);
+
+    ImGui::PushStyleColor(ImGuiCol_Header,
+                          ImGui::GetStyleColorVec4(ImGuiCol_FrameBg));
+    ImGui::PushStyleColor(ImGuiCol_HeaderHovered,
+                          ImGui::GetStyleColorVec4(ImGuiCol_FrameBgHovered));
+    ImGui::PushStyleColor(ImGuiCol_HeaderActive,
+                          ImGui::GetStyleColorVec4(ImGuiCol_FrameBgActive));
+
+    const bool open = ImGui::CollapsingHeader(label, flags);
+
+    ImGui::PopStyleColor(3);
+    return open;
   }
 
   void separator() { ImGui::Separator(); }

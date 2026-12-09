@@ -49,8 +49,8 @@ namespace prune {
         "CTRL+Arrow keys move the selected object or selected objects");
     tooling::imgui::layout::text_wrapped("Hold Shift for larger movements");
     tooling::imgui::layout::text_wrapped(
-        "The Selected tool palette actions clone or delete the selected "
-        "editable object");
+        "The Clone and Delete buttons in the Inspector clone or delete the "
+        "selected editable object");
     tooling::imgui::layout::text_wrapped(
         "Delete or Backspace deletes selected deletable objects");
     tooling::imgui::layout::text_wrapped(
@@ -61,8 +61,8 @@ namespace prune {
     tooling::imgui::layout::text_wrapped(
         "Empty viewport click clears the selection set");
     tooling::imgui::layout::text_wrapped(
-        "Use the Select/Move/Scale tool buttons in the top right of the "
-        "viewport to change tool mode");
+        "Use the Select/Move/Scale/Rotate buttons in the tool rail on the left "
+        "to change tool mode");
     tooling::imgui::layout::text_wrapped(
         "Select tool: left click selects, Shift+Left click toggles selection, "
         "and selection handles move selected objects");

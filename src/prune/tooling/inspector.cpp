@@ -11,13 +11,19 @@ namespace prune {
 
   using tooling::editor::tracked_property_table::TrackedField;
 
-  void Inspector::draw(Scene& scene, const Camera& camera) {
+  void Inspector::draw_editing(Scene& scene) {
     GameObjectManager& objects = scene.get_object_manager();
     EditorSelection& selection = scene.selection();
 
     draw_selected(scene);
-    draw_scene_meaning(scene);
     draw_properties(scene, objects, selection);
+  }
+
+  void Inspector::draw_details(Scene& scene, const Camera& camera) {
+    GameObjectManager& objects = scene.get_object_manager();
+    EditorSelection& selection = scene.selection();
+
+    draw_scene_meaning(scene);
     draw_computed(objects, selection, camera);
     draw_flags(scene, objects, selection);
   }
@@ -34,46 +40,67 @@ namespace prune {
     const bool can_edit = scene.object_is_editable(*selected);
     const bool can_rename = selected->editor.renameable && can_edit;
 
-    if (tooling::imgui::layout::collapsing_header("Selected")) {
-      if (tooling::imgui::property_table::begin("Selected")) {
+    if (tooling::imgui::property_table::begin("##selected")) {
+      if (!can_rename) {
+        tooling::imgui::property_table::text("Name",
+                                             selected->identity.name.c_str());
+      } else {
+        sync_rename_buffer(selected);
 
-        tooling::imgui::property_table::text(
-            "Id", std::to_string(selected->identity.id).c_str());
+        tooling::imgui::property_table::input_text(
+            "Name", "##name", m_rename_buffer.data(), m_rename_buffer.size());
 
-        if (selection.selected_count() > 1) {
-          tooling::imgui::property_table::text(
-              "Selection", (std::to_string(selection.selected_count()) +
-                            " objects, editing active")
-                               .c_str());
-        }
+        if (ImGui::IsItemDeactivatedAfterEdit()) {
+          const GameObject before = *selected;
+          selected->identity.name = objects.make_unique_name(
+              m_rename_buffer.data(), selected->identity.id);
 
-        if (!can_rename) {
-          tooling::imgui::property_table::text("Name",
-                                               selected->identity.name.c_str());
-        } else {
-          sync_rename_buffer(selected);
-
-          tooling::imgui::property_table::input_text(
-              "Name", "##name", m_rename_buffer.data(), m_rename_buffer.size());
-
-          if (ImGui::IsItemDeactivatedAfterEdit()) {
-            const GameObject before = *selected;
-            selected->identity.name = objects.make_unique_name(
-                m_rename_buffer.data(), selected->identity.id);
-
-            if (before.identity.name != selected->identity.name) {
-              scene.record_editor_command(make_object_change(
-                  "Rename object", before, *selected, selected->identity.name));
-            }
-
-            std::snprintf(m_rename_buffer.data(), m_rename_buffer.size(), "%s",
-                          selected->identity.name.c_str());
+          if (before.identity.name != selected->identity.name) {
+            scene.record_editor_command(make_object_change(
+                "Rename object", before, *selected, selected->identity.name));
           }
-        }
 
-        tooling::imgui::property_table::end();
+          std::snprintf(m_rename_buffer.data(), m_rename_buffer.size(), "%s",
+                        selected->identity.name.c_str());
+        }
       }
+
+      tooling::imgui::property_table::text(
+          "Id", std::to_string(selected->identity.id).c_str());
+
+      if (selection.selected_count() > 1) {
+        tooling::imgui::property_table::text_wrapped(
+            "Selection", (std::to_string(selection.selected_count()) +
+                          " objects, editing active")
+                             .c_str());
+      }
+
+      tooling::imgui::property_table::end();
     }
+
+    draw_selected_actions(scene);
+  }
+
+  void Inspector::draw_selected_actions(Scene& scene) {
+    const SelectedObjectActionAvailability actions =
+        selected_object_action_availability(scene);
+    const WorldSceneContext context = scene.world_scene_context();
+
+    ImGui::BeginDisabled(!actions.can_clone_active || !context.available());
+    if (ImGui::Button("Clone")) {
+      clone_active_selected_object(scene, *context.grid_options);
+    }
+    ImGui::EndDisabled();
+
+    ImGui::SameLine();
+
+    ImGui::BeginDisabled(!actions.can_delete_selection);
+    if (ImGui::Button("Delete")) {
+      delete_selected_objects(scene);
+    }
+    ImGui::EndDisabled();
+
+    ImGui::Spacing();
   }
 
   void Inspector::draw_scene_meaning(Scene& scene) {
@@ -83,7 +110,7 @@ namespace prune {
       return;
     }
 
-    if (tooling::imgui::layout::collapsing_header("Scene Meaning")) {
+    if (tooling::imgui::layout::collapsing_header("Scene Meaning", false)) {
       if (tooling::imgui::property_table::begin("##scene_meaning")) {
         const ObjectConcept object_concept =
             scene.object_concept_for(*selected);
