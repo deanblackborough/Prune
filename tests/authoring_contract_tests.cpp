@@ -112,6 +112,20 @@ namespace prune {
       return id;
     }
 
+    [[nodiscard]] Camera frame_in_stage(AuthoringTestScene& scene, int width,
+                                        int height) {
+      scene.frame_on_next_viewport();
+
+      SceneViewport stage{};
+      stage.width = width;
+      stage.height = height;
+      scene.set_viewport(stage);
+
+      const WorldSceneContext context = scene.world_scene_context();
+      REQUIRE(context.available());
+      return context.camera->editor();
+    }
+
     struct TempFile {
       std::string path;
 
@@ -555,6 +569,52 @@ namespace prune {
     context.camera->editor().x = panned_x;
     scene.set_viewport(stage);
     CHECK(context.camera->editor().x == panned_x);
+  }
+
+  TEST_CASE("camera framing zooms out far enough to show a wide scene",
+            "[authoring][camera]") {
+    GridOptions grid_options{};
+    AuthoringTestScene scene(grid_options);
+    scene.new_scene();
+    scene.on_enter();
+
+    const GameObjectId near_id =
+        create_authored_object(scene, "Near", 0.0f, 0.0f);
+    const GameObjectId far_id =
+        create_authored_object(scene, "Far", 2000.0f, 0.0f);
+
+    const Camera framed = frame_in_stage(scene, 828, 600);
+
+    CHECK(framed.zoom > 0.0f);
+    CHECK(framed.zoom < 0.5f);
+
+    const float visible_width = 828.0f / framed.zoom;
+    for (const GameObjectId id : {near_id, far_id}) {
+      const GameObject* object = scene.get_object_manager().get_by_id(id);
+      REQUIRE(object != nullptr);
+      const RectF bounds = object->bounds();
+      CHECK(framed.x <= bounds.x);
+      CHECK(framed.x + visible_width >= bounds.x + bounds.width);
+    }
+  }
+
+  TEST_CASE("camera framing keeps half-step zoom for compact scenes",
+            "[authoring][camera]") {
+    GridOptions grid_options{};
+    AuthoringTestScene scene(grid_options);
+    scene.new_scene();
+    scene.on_enter();
+
+    const GameObjectId id =
+        create_authored_object(scene, "Floor", 0.0f, 176.0f);
+    GameObject* floor = scene.get_object_manager().get_by_id(id);
+    REQUIRE(floor != nullptr);
+    floor->size.width = 400;
+    floor->size.height = 16;
+
+    const Camera framed = frame_in_stage(scene, 1000, 650);
+
+    CHECK(framed.zoom == 2.0f);
   }
 
 } // namespace prune

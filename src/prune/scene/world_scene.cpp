@@ -14,7 +14,8 @@ namespace prune {
 
   namespace {
     constexpr float k_framing_fill = 0.9f;
-    constexpr float k_min_framing_zoom = 1.0f;
+    constexpr float k_min_framing_zoom = 0.01f;
+    constexpr float k_min_stepped_framing_zoom = 1.0f;
     constexpr float k_max_framing_zoom = 3.0f;
   } // namespace
 
@@ -253,9 +254,13 @@ namespace prune {
         std::min(view_width * k_framing_fill / std::max(max_x - min_x, 1.0f),
                  view_height * k_framing_fill / std::max(max_y - min_y, 1.0f));
 
+    float zoom = std::min(fit, k_max_framing_zoom);
+    if (zoom >= k_min_stepped_framing_zoom) {
+      zoom = std::floor(zoom * 2.0f) / 2.0f;
+    }
+
     Camera& camera = m_camera.editor();
-    camera.zoom = std::clamp(std::floor(fit * 2.0f) / 2.0f, k_min_framing_zoom,
-                             k_max_framing_zoom);
+    camera.zoom = std::max(zoom, k_min_framing_zoom);
     camera.x = ((min_x + max_x) * 0.5f) - (view_width / (camera.zoom * 2.0f));
     camera.y = ((min_y + max_y) * 0.5f) - (view_height / (camera.zoom * 2.0f));
   }
