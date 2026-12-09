@@ -249,13 +249,13 @@ namespace prune {
 
     const float view_width = static_cast<float>(viewport.width);
     const float view_height = static_cast<float>(viewport.height);
-    const float fit = std::min(
-        view_width * k_framing_fill / std::max(max_x - min_x, 1.0f),
-        view_height * k_framing_fill / std::max(max_y - min_y, 1.0f));
+    const float fit =
+        std::min(view_width * k_framing_fill / std::max(max_x - min_x, 1.0f),
+                 view_height * k_framing_fill / std::max(max_y - min_y, 1.0f));
 
     Camera& camera = m_camera.editor();
-    camera.zoom = std::clamp(std::floor(fit * 2.0f) / 2.0f,
-                             k_min_framing_zoom, k_max_framing_zoom);
+    camera.zoom = std::clamp(std::floor(fit * 2.0f) / 2.0f, k_min_framing_zoom,
+                             k_max_framing_zoom);
     camera.x = ((min_x + max_x) * 0.5f) - (view_width / (camera.zoom * 2.0f));
     camera.y = ((min_y + max_y) * 0.5f) - (view_height / (camera.zoom * 2.0f));
   }

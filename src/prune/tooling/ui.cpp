@@ -404,11 +404,10 @@ namespace prune {
 
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding,
                         tooling::EditorLayout::status_bar_padding());
-    const bool visible =
-        ImGui::Begin("##status_bar", nullptr,
-                     tooling::EditorLayout::fixed_panel_flags() |
-                         ImGuiWindowFlags_NoScrollbar |
-                         ImGuiWindowFlags_NoScrollWithMouse);
+    const bool visible = ImGui::Begin(
+        "##status_bar", nullptr,
+        tooling::EditorLayout::fixed_panel_flags() |
+            ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
     ImGui::PopStyleVar();
 
     if (visible) {
@@ -421,9 +420,9 @@ namespace prune {
         ImGui::TextDisabled("%s", m_file_status.c_str());
       }
 
-      std::string summary = std::format(
-          "{} selected, {} objects", scene.selection().selected_count(),
-          scene.get_object_manager().count());
+      std::string summary = std::format("{} selected, {} objects",
+                                        scene.selection().selected_count(),
+                                        scene.get_object_manager().count());
 
       const WorldSceneContext context = scene.world_scene_context();
       if (context.available()) {
@@ -543,11 +542,10 @@ namespace prune {
     tooling::EditorLayout::scene_viewport();
 
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.0f, 0.0f));
-    const bool visible =
-        ImGui::Begin("Scene", nullptr,
-                     tooling::EditorLayout::fixed_panel_flags() |
-                         ImGuiWindowFlags_NoScrollbar |
-                         ImGuiWindowFlags_NoScrollWithMouse);
+    const bool visible = ImGui::Begin(
+        "Scene", nullptr,
+        tooling::EditorLayout::fixed_panel_flags() |
+            ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
     ImGui::PopStyleVar();
 
     if (!visible) {
@@ -581,10 +579,9 @@ namespace prune {
                                 viewport_pos.y + viewport_size.y};
 
       ImGui::InvisibleButton("##scene_viewport_input", viewport_size);
-      viewport.hovered =
-          ImGui::IsItemHovered(
-              ImGuiHoveredFlags_AllowWhenBlockedByActiveItem) &&
-          ImGui::IsMouseHoveringRect(viewport_pos, viewport_max);
+      viewport.hovered = ImGui::IsItemHovered(
+                             ImGuiHoveredFlags_AllowWhenBlockedByActiveItem) &&
+                         ImGui::IsMouseHoveringRect(viewport_pos, viewport_max);
 
       ImDrawList* draw_list = ImGui::GetWindowDrawList();
       draw_list->AddImage(reinterpret_cast<ImTextureID>(m_scene_render_target),
