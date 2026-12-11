@@ -72,6 +72,7 @@ add_library(prune_runtime STATIC
         src/prune/scene/world_scene.cpp
         src/prune/scene/scene_interaction.cpp
         src/prune/scene/scene_serializer.cpp
+        src/prune/scene/background_layout.cpp
 
         src/prune/scene/simple_shooter/simple_shooter_scene.cpp
         src/prune/scene/simple_shooter/simple_shooter_factory.cpp

@@ -32,6 +32,8 @@ namespace prune {
     [[nodiscard]] static SDL_Rect expanded_rect(const SDL_Rect& rect,
                                                 int amount) noexcept;
 
+    void draw_background(SDL_Renderer* renderer, const Scene& scene,
+                         const SceneState& state, const SceneCamera& camera);
     void draw_grid(SDL_Renderer* renderer, const SceneViewport& viewport,
                    const SceneCamera& camera,
                    const GridOptions& grid_options) const;
@@ -69,8 +71,13 @@ namespace prune {
     [[nodiscard]] SDL_Texture* sprite_texture(SDL_Renderer* renderer,
                                               const std::string& sprite_key);
     [[nodiscard]] SDL_Texture* rectangle_texture(SDL_Renderer* renderer);
+    [[nodiscard]] SDL_Texture* background_texture(SDL_Renderer* renderer,
+                                                  const std::string& key);
+    void release_background_texture() noexcept;
 
     std::unordered_map<std::string, SDL_Texture*> m_sprite_textures;
     SDL_Texture* m_rectangle_texture = nullptr;
+    std::string m_background_key;
+    SDL_Texture* m_background_texture = nullptr;
   };
 } // namespace prune

@@ -1,7 +1,7 @@
 # Background image support: first-pass plan
 
-Status: slice 1 (data, registry, persistence) is built; slices 2 to 6 are not started. This is item 1 of
-"Next up" in [NOTES.md](../NOTES.md).
+Status: slices 1 (data, registry, persistence) and 2 (rendering) are built; slices 3 to 6 are not
+started. This is item 1 of "Next up" in [NOTES.md](../NOTES.md).
 
 ## Goal
 
@@ -111,7 +111,21 @@ entries (no asset management yet), and the controls are image, repeat X/Y, scale
    * Add `show_background_while_editing` (default true) to `SceneOptions`; not serialized.
    * Unit tests for the layout maths: top-left anchoring on the offset, repeat on one axis and on
      both, culling of off-screen tiles, fractional zoom with no gaps or overlaps, and the tile cap.
-   * Until the UI exists, check it by hand-editing a scene `.yml`.
+   * Until the UI exists, check it by hand-editing a scene `.yml`: save the scene from the editor, set
+     `background.image_key` (and optionally `repeat_x`, `repeat_y`, `scale`, `offset_x`, `offset_y`,
+     `smooth`), then Load.
+   * Built: `layout_background_tiles` takes the image size, the active `Camera`, the viewport size
+     and the `SceneBackground`, and returns `SDL_Rect`s in row-major order. The visible tile range is
+     exact, so a tile that only touches the viewport edge is not returned. The cap
+     (`k_max_background_tiles`, 2048) applies to the tiles the viewport spans, per axis and in total,
+     and the layout returns nothing when it is exceeded. Non-finite or non-positive input returns
+     nothing, and screen coordinates are clamped so extreme offsets cannot overflow an `int`.
+   * Built: the texture slot is also released when the image key is cleared, so choosing None frees the
+     64 MB, while hiding the background through the editing toggle keeps it cached.
+   * Verified with a throwaway headless program (SDL dummy video driver, software renderer, not
+     committed): off while Stopped with the toggle off, on while playing and paused, and the image's
+     top-left pixel lands exactly on the offset. The GPU renderer, fractional zoom on screen and Smooth
+     seams are still for the click-through.
 
 3. **Undo and dirty tracking**
    * `BackgroundChange` payload and `make_background_change` in `editor_command.{hpp,cpp}`; handle it in

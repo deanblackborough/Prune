@@ -42,6 +42,7 @@ namespace prune {
 
   struct SceneOptions {
     bool highlight_selected = true;
+    bool show_background_while_editing = true;
     DebugOverlayOptions debug_overlays{};
   };
 
