@@ -26,14 +26,32 @@ anchored to the world by their top-left corner"). Roughly in this order, since e
 on something earlier:
 
 1. Text rendering
-2. Behaviour toggles for authored objects — unblocked by explicit object concept identity.
-3. Authored event management and event-driven reactions
-4. Scene layering, rendering, and collision
-5. Grouping
-6. Prefabs/templates
-7. Asset browser
-8. Playable export (native and WebAssembly) — architecturally unblocked now that
+2. Animated sprites — sprite sheets with named clips (idle, run, jump, fall), a per-object
+   playback frame, and the platformer picking the clip from state it already computes. The
+   platformer tracks `motion.facing`, but drawing only honours the authored `flip_x`, so the player
+   does not mirror when running left; the runtime flip has to come from facing without touching the
+   authored value, and that gap closes here. Needs the authored vs. runtime field ownership step
+   (see "Carried over" below) first, because the current frame and timer are runtime data.
+   Clips must exist before events can trigger them (item 4), and animation is the biggest
+   visible payoff for the sample scenes.
+3. Behaviour toggles for authored objects — unblocked by explicit object concept identity.
+4. Authored event management and event-driven reactions
+5. Scene layering, rendering, and collision
+6. Grouping
+7. Prefabs/templates
+8. Asset browser
+9. Playable export (native and WebAssembly) — architecturally unblocked now that
    `prune_runtime` has no editor/ImGui dependency.
+
+Platformer collectibles are not a numbered item. They are a platformer slice feature built on
+the same pattern as hazards (an authored, non-solid object with a concept, a factory entry and an
+overlap test, like `touches_hazard`), so they need no engine work. A bare version is possible
+now: overlap deactivates the pickup in the live world, a counter in the platformer's runtime
+state increments, and a scene event plays a sound. Reset and Stop bring pickups back because the
+live world is rebuilt from the authored store. The finished version waits on three items above:
+a visible "Coins: 3" needs text rendering, a spinning coin needs animated sprites, and
+author-configurable reactions need authored events. Build the full version with "Polished sample
+scenes" rather than twice.
 
 ## Carried over, feature-triggered
 
@@ -50,9 +68,11 @@ because they only make sense once the feature that needs them actually exists:
 * **`GameObject` authored vs. runtime field ownership.** `GameObject` mixes authored data
   (`transform`, `size`, `render`, `collision`) and transient runtime data (`motion.velocity`,
   `motion.facing`, `lifecycle.remaining`) in one struct. Make that ownership explicit before
-  Behaviour toggles, Authored events, Grouping, or Prefabs (above) build relationships on top of
-  it. Do not pre-emptively redesign `GameObject` or reach for an ECS. Trigger: starting any one
-  of those four.
+  Animated sprites, Behaviour toggles, Authored events, Grouping, or Prefabs (above) build
+  relationships or new per-object state on top of it. Animation is the first of these to add
+  runtime state that must not be saved, undone, or captured in the authored baseline (the current
+  frame and timer). Do not pre-emptively redesign `GameObject` or reach for an ECS. Trigger:
+  starting any one of those five.
 
 ## Build, portability, and CI
 
@@ -91,10 +111,12 @@ Pending:
 * Simplified asset management
 * Text rendering
 * Behaviour toggles for authored objects
-* Polished sample scenes
+* Polished sample scenes (the platformer's collectibles and a coin counter belong here once text
+  rendering and animated sprites exist; see "Next up")
 * Authored event management and event-driven reactions (configure the existing audio path, spawn objects, play animation, screen effects, etc.)
 * Asset browser
-* Animated sprites/facing support
+* Animated sprites/facing support (promoted to item 2 of "Next up"; per-scene clip tables can start
+  as hard-coded entries like the backgrounds table, without waiting for the asset browser)
 * Scene file versioning
 * Grid snapping support on all tools and UI option, not in settings
 * Object locking and protection (see "Carried over" above before starting this)
