@@ -19,20 +19,20 @@ exists — are recorded in [DECISIONS.md](DECISIONS.md), not here. This file is 
 
 ## Next up
 
-Feature work has resumed, and the rotate tool is the first feature to land (see "Rotated objects
-collide as oriented rectangles; picking and outlines use the bounding box" in
-[DECISIONS.md](DECISIONS.md)). Roughly in this order, since each later item leans on something
-earlier:
+Feature work has resumed. The rotate tool landed first (see "Rotated objects collide as oriented
+rectangles; picking and outlines use the bounding box" in [DECISIONS.md](DECISIONS.md)), and
+background image support is the second (see "Scene backgrounds are scene-wide authored data,
+anchored to the world by their top-left corner"). Roughly in this order, since each later item leans
+on something earlier:
 
-1. Background image support
-2. Text rendering
-3. Behaviour toggles for authored objects — unblocked by explicit object concept identity.
-4. Authored event management and event-driven reactions
-5. Scene layering, rendering, and collision
-6. Grouping
-7. Prefabs/templates
-8. Asset browser
-9. Playable export (native and WebAssembly) — architecturally unblocked now that
+1. Text rendering
+2. Behaviour toggles for authored objects — unblocked by explicit object concept identity.
+3. Authored event management and event-driven reactions
+4. Scene layering, rendering, and collision
+5. Grouping
+6. Prefabs/templates
+7. Asset browser
+8. Playable export (native and WebAssembly) — architecturally unblocked now that
    `prune_runtime` has no editor/ImGui dependency.
 
 ## Carried over, feature-triggered
@@ -86,7 +86,8 @@ Pending:
 
 ## Medium term, in no particular order
 
-* Background image support
+* Background extras: a background colour, a parallax scroll factor, and telling the user when a
+  background image failed to load (the image itself has landed)
 * Simplified asset management
 * Text rendering
 * Behaviour toggles for authored objects
@@ -104,7 +105,8 @@ Pending:
 
 * Grouping (see "Carried over" above before starting this)
 * Input mapping and rebinding
-* Scene settings panel for background, music, and other scene-wide options
+* Scene settings panel for background colour, music, and other scene-wide options (the Background
+  image section in the Scene tab is the seed of it and would fold in)
 * Game UI panels
 * Pathfinding support
 * Full audio mixer

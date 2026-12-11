@@ -523,7 +523,8 @@ diverged state to reconcile, because editing never targets live state directly.
 ### Decision
 
 `EditorCommand` holds a `std::variant` of small payload structs (`ObjectChange`, `ObjectCreate`,
-`ObjectDelete`, `ObjectsChange`, `ObjectsDelete`, `ViewportChange`, `SceneSettingsChange`), not an
+`ObjectDelete`, `ObjectsChange`, `ObjectsDelete`, `ViewportChange`, `SceneSettingsChange`,
+`BackgroundChange`), not an
 `EditorCommandType` enum plus a bag of `std::optional`/`std::vector` fields whose validity
 depended on the enum value.
 
@@ -543,6 +544,9 @@ not a type.
   and "Move" are both an `ObjectChange`.
 - Rotation landed as a label plus reuse of `ObjectChange`, not a new payload type, and other
   per-object edits are expected to follow the same route.
+- The scene background did get its own payload, `BackgroundChange`: it is scene-wide rather than
+  per-object, and `SceneSettingsChange` would have needed every scene type to implement a
+  snapshot hook for it (see "Scene backgrounds are scene-wide authored data").
 
 ### Revisit when
 
@@ -882,6 +886,57 @@ Degrees are stored (not radians) because `SDL_RenderCopyEx` consumes degrees, so
 - Angle snapping is wanted; it belongs with the cross-cutting grid snapping work, not as a one-off on Rotate.
 - Grouped or multi-object rotation is wanted, which also needs grouped inspector edits.
 - Scale needs to work properly on an already-rotated object.
+
+---
+
+## Scene backgrounds are scene-wide authored data, anchored to the world by their top-left corner
+
+### Decision
+
+A scene has at most one background image. It is a `SceneBackground` struct held on `SceneState` next to `world` and `editor` (not inside either), saved under its own `background:` key. It is not a `GameObject`.
+
+- **World-anchored.** The image lives in world space and scrolls and zooms with the camera, in both the editor and play. Scale and offset are in world units (scale `1.0` draws the image's pixels as world units), so the result does not depend on window size, and a large image can paint a whole level with objects lining up against the art.
+- **Top-left anchor.** The offset is the world position of the image's top-left corner, the same convention as an object's `transform.x/y`. With repeat on, the tiling is anchored so one tile's top-left sits on the offset and tiles extend in both directions.
+- **The controls are image, repeat X, repeat Y, scale, offset and smooth.** Smooth is off by default (nearest filtering, matching the pixel-art sprites); on uses linear filtering for painted or high-resolution art.
+- **Images come from their own `backgrounds` table** (key, path, label), separate from the sprite table, so a large image never appears in the object sprite picker. An unknown key in a scene file is a load error, as it is for sprites.
+- **Edits are a typed `BackgroundChange {before, after}` command**, recorded when an edit commits, so the background takes part in dirty state and undo/redo. It can only be edited while the scene is Stopped.
+- **Hiding it while editing is a session-only view option** (`SceneOptions::show_background_while_editing`). It is not saved and not undoable. Playing and pausing always show the background.
+
+### Why
+
+The background is not an object, so it is not a `GameObject`. It is never selected, moved, scaled, collided with or listed in the Outliner, and there is only ever one. Making it an object would mean opting it out of all of that, and every behaviour that walks the object list would need to know to skip it. It also sits at the start of the "scene settings panel" idea: scene-wide authored data with its own save key, which is where colour and music will go later.
+
+It sits beside `world` and `editor` rather than inside them because it belongs to neither. `WorldState` is what scene behaviour may see and change, and a behaviour has no business editing the background. `EditorSceneState` is session state that is never saved, and the background is saved.
+
+World-anchored beat screen-anchored because the point is art that lines up with the level. A screen-anchored image would slide against the objects whenever the camera moved, and its result would depend on the window size. Parallax would sit between the two, but it is a bigger idea and was left out.
+
+Top-left beat centre because everything else in the engine positions from the top-left. With a centre anchor, a 4000x4000 level image at offset (0, 0) covers -2000 to 2000, so lining its corner up with the world origin means typing 2000, and that number changes with the image size. With a top-left anchor the offset behaves exactly like an object's position.
+
+A typed `BackgroundChange` was chosen over `SceneSettingsChange` because `SceneSettingsChange` carries a YAML snapshot that every scene type has to apply through its own `apply_scene_settings_snapshot` hook. The background lives on the shared `WorldScene` state, so one payload handled in one place works for all scene types. This follows "`EditorCommand` carries typed payloads, not a type enum plus optional fields".
+
+The hide toggle is a view option rather than authored data because it answers "do I want to see this while I work", not "what does this scene look like". An author who hides the art to see the grid should not dirty the scene or find that choice in an undo list.
+
+### Consequences
+
+- Every scene type gets a background with no scene-specific code. The one exception is that each scene type's `reset_runtime_state()` clears it for "New scene", alongside the options it already resets.
+- The `background:` section is always written on save and is optional on load. Loading validates it: an unknown image key and non-finite numbers are errors, and scale is clamped to 0.05 to 16. Save files are not a compatibility contract yet (see "Save compatibility decision"), so none of this has a migration story.
+- Loading a scene now takes only `highlight_selected` from the file's `options:` section. Session view options (the debug overlays and the background toggle) survive a load instead of resetting to defaults. This changes the old behaviour for the debug overlays too.
+- The background always draws first, beneath the grid and every object, whatever their `z_index`. Layering it against objects belongs with "Scene layering, rendering, and collision".
+- The tiling is a pure function in `prune_runtime` that returns the destination rectangles for the visible tiles. Tile edges come from rounded boundaries, so fractional zoom leaves no gaps. It culls tiles that are off screen but does not clip the ones that overlap the edge, because SDL clips to the render target and clipping would mean adjusting source rectangles, which can shift pixels under nearest filtering. A cap of 2048 visible tiles stops tiny tiles at low zoom from issuing thousands of draws; over the cap nothing is drawn.
+- One texture is cached at a time. A 4000x4000 RGBA texture is about 64 MB, so switching images or choosing None frees it. A failed load is remembered, so a missing file is not retried every frame, and draws nothing without saying so.
+- The background is not held in the authored store. That store holds objects, and the background is never changed while a scene is running, so there is nothing to restore on Stop.
+- With Smooth and repeat both on, SDL draws each tile as a separate copy, so linear filtering can show faint seams between tiles. Nearest filtering is unaffected.
+- A freshly chosen image has its top-left corner on the world origin, so it is off screen if the scene is framed somewhere else.
+- Left out on purpose: background colour (outside the image you see the existing clear colour), parallax, asset management, and reporting a failed image load in the UI.
+
+### Revisit when
+
+- Parallax, several backgrounds, or backgrounds layered with objects are wanted. That is the "Scene layering, rendering, and collision" work.
+- The scene settings panel is built, at which point the Background section probably folds into it alongside colour and music.
+- Behaviours or authored events need to change the background at runtime, which would mean it moves into `WorldState`.
+- An asset browser replaces the hard-coded `backgrounds` table.
+- Level-sized images hit a GPU texture limit, or the one-off decode hitch when an image is first shown becomes noticeable.
+- The Smooth seams matter in practice.
 
 ---
 

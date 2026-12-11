@@ -1,8 +1,10 @@
 # Background image support: first-pass plan
 
-Status: slices 1 (data, registry, persistence), 2 (rendering), 3 (undo and dirty tracking) and 4
-(inspector UI) are built; slices 5 and 6 are not started. This is item 1 of "Next up" in
-[NOTES.md](../NOTES.md).
+Status: complete. All six slices are built: data, registry and persistence; rendering; undo and dirty
+tracking; the inspector UI; the toggle; and the docs. The lasting rationale lives in
+[DECISIONS.md](../DECISIONS.md) ("Scene backgrounds are scene-wide authored data, anchored to the
+world by their top-left corner"); this file is the implementation record. It was item 1 of "Next up"
+in [NOTES.md](../NOTES.md).
 
 ## Goal
 
@@ -182,11 +184,26 @@ entries (no asset management yet), and the controls are image, repeat X/Y, scale
 5. **Toggle**
    * Checkbox bound to `show_background_while_editing` in the Overlays block in `ui.cpp`. The rail's
      bottom block height is hard-coded as `* 3.0f` for Overlays (`ui.cpp:326`) and becomes `* 4.0f`.
+   * Built: labelled "Image", first in the Overlays block (nearest the grid controls), with the
+     tooltip "Background image while editing". Measured with the real font and theme, the rail leaves
+     73 px for a label: "Image" is 35 px and "Background" would be 70 px, so the longer label fits
+     with about 3 px to spare on this Mac. "Image" was kept for margin on other platforms and DPI
+     settings; changing it is a one-word edit.
+   * Verified with a throwaway headless program that runs the real `Ui` at the 1280x720 minimum window
+     size (not committed): the four overlay checkboxes sit inside the rail with nothing overlapping
+     the grid block, clicking Image toggles only the background flag, Bounds still toggles only its own
+     overlay, and the tooltip shows.
 
 6. **Docs**
    * DECISIONS.md entry: scene-wide authored data rather than a `GameObject`, world-anchored with a
      top-left anchor matching object positions, typed command.
    * Update NOTES.md "Next up" and the README note on scene-wide configuration.
+   * Built: the DECISIONS.md entry sits after the rotation entry under "Tooling decisions", and the
+     typed-payloads entry now lists `BackgroundChange`. NOTES.md drops background image from "Next up"
+     and "Medium term", adds a "Background extras" item (colour, parallax, load-failure reporting) and
+     reframes the long-term scene settings panel around colour and music. The README gains a "Where
+     we are now" bullet and splits the "scene-wide configuration" checklist item into a ticked
+     background image and an open one for colour and music.
    * `tests/CMakeLists.txt` gains the layout test file (step 2); `CMakeLists.txt` gains the new
      sources: `backgrounds.cpp` and `background_layout.cpp` in `prune_runtime`, `background_panel.cpp`
      in `prune_editor`.
