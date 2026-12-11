@@ -1,6 +1,7 @@
 # Background image support: first-pass plan
 
-Status: planned, not started. This is item 1 of "Next up" in [NOTES.md](../NOTES.md).
+Status: slice 1 (data, registry, persistence) is built; slices 2 to 6 are not started. This is item 1 of
+"Next up" in [NOTES.md](../NOTES.md).
 
 ## Goal
 
@@ -12,27 +13,34 @@ entries (no asset management yet), and the controls are image, repeat X/Y, scale
 * **Anchoring: world-anchored.** The image sits in world space and scrolls and zooms with the camera
   in both the editor and play. Scale and offset are in world units, so the result does not depend on
   window size, and a 4000x4000 image can paint a whole level with objects lining up against the art.
-* **Data: scene-wide, not a `GameObject`.** A `SceneBackground` struct held on `SceneState` and saved
-  under its own `background:` key by `SceneSerializer`. It is the seed of the long-term "scene settings
-  panel" item.
+* **Data: scene-wide, not a `GameObject`.** A `SceneBackground` struct held as a third member of
+  `SceneState`, a sibling of `world` and `editor`. It is authored data, so it belongs in neither the
+  simulation state that behaviours can touch nor the editor session state. It is saved under its own
+  `background:` key by `SceneSerializer`, and is the seed of the long-term "scene settings panel" item.
   * `image_key`: empty means no background.
   * `repeat_x`, `repeat_y`: tile along that axis.
-  * `scale`: uniform; 1.0 is the image's native pixels as world units.
-  * `offset_x`, `offset_y`: the world position of the image's **centre**. With repeat on, the tiling is
-    anchored so one tile is centred here.
+  * `scale`: uniform; 1.0 is the image's native pixels as world units. Clamped to `k_min_scale` and
+    `k_max_scale`, constants in `scene_background.hpp` shared by the loader and the panel's drag
+    limits. Starting values 0.05 and 16.0.
+  * `offset_x`, `offset_y`: the world position of the image's **top-left corner**, the same convention
+    as an object's `transform.x/y`. The default (0, 0) puts the art's corner on the world origin. With
+    repeat on, the tiling is anchored so one tile's top-left sits here and tiles extend in both
+    directions.
   * `smooth`: off by default (nearest filtering, matching the pixel-art sprites). On uses linear
     filtering for painted or high-resolution art.
 * **Images: a separate `backgrounds` table**, same shape as `resources/sprites.cpp`, so a large image
   never appears in the object sprite picker. Two generated placeholders live in `assets/backgrounds/`:
   * a tileable 64x64 pattern;
-  * a 4000x4000 image with a centre cross and coloured quadrants so offset and scale are obvious
-    (committed only if it compresses small).
+  * a 4000x4000 image with coloured quadrants, a marked top-left corner and a centre cross so offset
+    and scale are obvious (committed only if it compresses small).
 * **Undo: a typed `BackgroundChange {before, after}` command payload**, not `SceneSettingsChange`
   (which needs every scene type to implement a snapshot hook). Matches the typed-commands decision.
 * **Hide toggle: a session-only view option**, `SceneOptions::show_background_while_editing`. Not
   saved, not undoable. When unchecked the background is hidden while the scene is Stopped (editing)
   and shown while playing or paused. The checkbox lives in the Overlays block at the bottom of the
   left rail, next to the grid controls (easy to move into the Grid block).
+* **Unknown `image_key` on load is a load error**, matching how sprites treat an unknown `sprite_key`.
+  Save files are not a compatibility contract yet (see "Save compatibility decision" in DECISIONS.md).
 
 ## Out of scope for this pass
 
@@ -45,65 +53,121 @@ entries (no asset management yet), and the controls are image, repeat X/Y, scale
 ## Plan
 
 1. **Data, registry and persistence**
-   * New `src/prune/scene/scene_background.hpp`.
+   * New `src/prune/scene/scene_background.hpp` (the struct and the scale limits).
    * New `src/prune/resources/backgrounds.{hpp,cpp}` (key, path, label) with `background_resources()`
      and `find_background_resource()`.
-   * Add `background` to `SceneState`.
-   * Save and load in `scene_serializer.cpp`. The section is optional on load. The loader validates:
-     finite offsets, scale finite and clamped to a sane range.
-   * Generate the placeholder PNGs into `assets/backgrounds/`; add the new sources to `CMakeLists.txt`
-     (explicit source lists).
-   * Tests: save/load round-trip, and a scene file with no `background` section loads as "none".
+   * Add `background` to `SceneState` as a sibling of `world` and `editor`.
+   * Save and load in `scene_serializer.cpp`. The section is optional on load, and the loader
+     **always assigns** `state.background`, to the default when the section is absent.
+     `WorldScene::load_from_file` starts from a copy of the live state, so without that reset a file
+     with no `background:` section would keep the previous scene's background. The loader validates:
+     known `image_key`, finite offsets, finite scale clamped to the shared limits.
+   * `load_from_node` currently assigns the whole `SceneOptions` from a default-constructed one
+     (`scene_serializer.cpp:494`), so every load would reset `show_background_while_editing` (and
+     already resets the debug overlays). Change it to assign only `highlight_selected`, so view
+     options survive a load. A small behaviour change for the overlays too.
+   * "New scene" must clear the background too. Each scene type's `reset_runtime_state()` resets
+     `scene_options` by hand, so each also gets `m_state.background = {}`. Without it a new scene
+     inherits the previous scene's background. Three copies of the same line, matching the existing
+     pattern.
+   * Generate the placeholder PNGs into `assets/backgrounds/`. The existing POST_BUILD
+     `copy_directory` picks up the folder, no CMake change for assets.
+   * CMake: `backgrounds.cpp` goes in `prune_runtime` (the serializer and `PruneTests` link only that
+     library).
+   * Tests: save/load round-trip; a scene file with no `background` section loads as "none", **with a
+     background set on the scene first** so the reset is actually exercised; an unknown `image_key`
+     fails to load and leaves the scene untouched; scale is clamped and non-finite numbers are
+     rejected; a load leaves session view options alone (checked with a debug overlay, since
+     `show_background_while_editing` arrives in slice 2); a new scene clears the background for each
+     of the three scene types.
+   * Built: the registry struct is `BackgroundResource` (not `Backgrounds`, as `Sprites` is), keys
+     `tile-pattern` and `alignment-test`. The scene always writes the `background:` section on save,
+     so the other fields persist when the image is None. The placeholder generator was a throwaway
+     script and is not in the repo; `alignment-test.png` is 142 KB.
 
 2. **Rendering**
-   * Pure tile-layout function in `src/prune/scene/background_layout.{hpp,cpp}`. Inputs: image size,
-     camera x/y/zoom, viewport size, background settings. Output: the tiles to draw, clipped to the
-     viewport. Tile edges come from rounded boundaries so fractional zoom leaves no seams. A tile cap
-     stops tiny tiles at low zoom from issuing thousands of draws.
+   * Pure tile-layout function in `src/prune/scene/background_layout.{hpp,cpp}`, in `prune_runtime`.
+     Inputs: image size, camera x/y/zoom, viewport size, background settings. Output: the destination
+     rects of the tiles that intersect the viewport.
+     * Anchored at the top-left offset. With repeat off on an axis there is a single tile on it.
+     * **Cull, don't clip.** The scene renders into a viewport-sized render target and SDL clips
+       overspill, so tiles keep their full, unclipped rects. Clipping would mean adjusting source
+       rects too, which can shift pixels under nearest filtering.
+     * Tile edges come from rounded boundaries (tile `i` runs from edge `i` to edge `i+1`) so
+       fractional zoom leaves no seams, rather than rounding each tile's position and size apart as
+       `world_to_screen_rect` does.
+     * A tile cap stops tiny tiles at low zoom from issuing thousands of draws. When the visible tile
+       count would exceed it, the layout returns no tiles. Starting value 2048, in
+       `background_layout.hpp`.
    * `SceneRenderer::draw_background`, called first in `render()` before `draw_grid`.
      * Single-slot texture cache: switching images frees the old texture (a 4000x4000 RGBA texture is
        about 64 MB).
-     * Set the scale mode from `smooth` each draw.
+     * **The slot remembers the key even when the load failed**, with a null texture, as the sprite
+       cache does. Otherwise a missing or broken file would re-run `IMG_LoadTexture` every frame.
+     * `clear_cached_textures()` (also called from the destructor) frees the slot.
+     * Set the scale mode from `smooth` each draw (`SDL_SetTextureScaleMode`; SDL is 2.32.10).
      * Visibility rule: draw when `image_key` is set and (the scene is not Stopped, or
        `show_background_while_editing`).
    * Add `show_background_while_editing` (default true) to `SceneOptions`; not serialized.
-   * Unit tests for the layout maths: centring on the offset, repeat on one axis and on both,
-     fractional zoom with no gaps, and the tile cap.
+   * Unit tests for the layout maths: top-left anchoring on the offset, repeat on one axis and on
+     both, culling of off-screen tiles, fractional zoom with no gaps or overlaps, and the tile cap.
    * Until the UI exists, check it by hand-editing a scene `.yml`.
 
 3. **Undo and dirty tracking**
    * `BackgroundChange` payload and `make_background_change` in `editor_command.{hpp,cpp}`; handle it in
-     `affected_ids` and the payload visitor (no-op for the authored store); apply it in
+     `affected_ids` (no ids; note the `static_assert` there) and the payload visitor in
+     `apply_object_payload` (no-op for the authored store); apply it in
      `WorldScene::apply_editor_command`.
+   * `apply_editor_command` only runs on undo and redo. On the first edit the UI mutates the live
+     struct and then calls `record_editor_command`, so tests do the same: mutate through the scene
+     context, then record.
    * Tests in `tests/authoring_contract_tests.cpp`: change, undo, redo, dirty state, save, load.
 
 4. **Inspector UI**
    * Add `SceneBackground*` to `WorldSceneContext` and `ConstWorldSceneContext`.
-   * New `src/prune/tooling/background_panel.{hpp,cpp}`: a "Background" section drawn by `Ui` in the
-     Scene tab for all scene types. Controls: image combo (None plus the table), Repeat X, Repeat Y,
-     Scale, Offset X/Y, Smooth.
-   * Disabled unless the scene is Stopped. One drag or edit produces one command, using the existing
-     `EditTracker<T>`.
+   * New `src/prune/tooling/background_panel.{hpp,cpp}` in `prune_editor`: a "Background" section with
+     the image combo (None plus the table), Repeat X, Repeat Y, Scale, Offset X/Y and Smooth.
+   * The Scene tab body is `scene_editor.draw_scene_tools(scene)`, which is per scene type, so
+     `Ui::draw_inspector` draws the Background section above that call. That is what makes it appear
+     for every scene type.
+   * Disabled unless the scene is Stopped, consistent with undo and redo, which are already gated on
+     that.
+   * Drag fields (Scale, Offset X/Y): one drag or edit produces one command, using the existing
+     `EditTracker<T>`. Discrete controls (the image combo, Repeat X/Y, Smooth) have no drag, so they
+     commit a command immediately on change.
 
 5. **Toggle**
    * Checkbox bound to `show_background_while_editing` in the Overlays block in `ui.cpp`. The rail's
-     bottom block height is hard-coded as `* 3.0f` for Overlays and becomes `* 4.0f`.
+     bottom block height is hard-coded as `* 3.0f` for Overlays (`ui.cpp:326`) and becomes `* 4.0f`.
 
 6. **Docs**
-   * DECISIONS.md entry: scene-wide authored data rather than a `GameObject`, world-anchored, typed
-     command.
+   * DECISIONS.md entry: scene-wide authored data rather than a `GameObject`, world-anchored with a
+     top-left anchor matching object positions, typed command.
    * Update NOTES.md "Next up" and the README note on scene-wide configuration.
+   * `tests/CMakeLists.txt` gains the layout test file (step 2); `CMakeLists.txt` gains the new
+     sources: `backgrounds.cpp` and `background_layout.cpp` in `prune_runtime`, `background_panel.cpp`
+     in `prune_editor`.
 
 ## Risks and open points
 
 * **Faint seams with Smooth + repeat.** SDL2 draws each tile as a separate copy, so linear filtering can
   show faint seams between tiles. Nearest (the default) is unaffected. Check on the click-through.
-* **Large images.** A GPU texture limit or a failed load draws nothing, silently.
-* **First placement.** A freshly picked image centres on the world origin, so it may be off-screen if
-  the scene is framed elsewhere. The alternative is centring on the editor view centre; decide when
-  building slice 4.
+* **Large images and extreme zoom.** A GPU texture limit or a failed load draws nothing, silently.
+  Unclipped tile rects get large at high scale and zoom (4000 px x scale 4 x zoom 3 is 48,000 px), which
+  should be fine for SDL but is worth checking by hand. The first draw of a 4000x4000 PNG decodes
+  synchronously, so expect one hitch when it is picked.
+* **First placement.** A freshly picked image puts its top-left corner on the world origin, exactly
+  where an object at (0, 0) would sit, so it is off-screen only if the scene is framed away from the
+  origin. The alternative is placing the corner at the editor view's top-left; decide when building
+  slice 4.
+* **Asset copy is POST_BUILD.** `assets/` is copied when `Prune` relinks, so replacing a placeholder
+  PNG by hand without touching code leaves the old copy in the build folder.
 * **Building and testing on this Mac.** The notes' build recipe is for Windows, and `cmake` and `ninja`
-  are not on PATH here. `cmake-build-debug` was configured with CLion's bundled cmake and ninja
-  (`~/Applications/CLion.app/Contents/bin/`); building with those is untried. Confirm in slice 1.
+  are not on PATH here. `cmake-build-debug` was never configured against vcpkg (`SDL2_DIR-NOTFOUND`),
+  so it cannot build as it stands. The likelier route is the `mac-debug-local` preset (it sets
+  `VCPKG_ROOT=/Users/dean/vcpkg`, and `out/build` already holds vcpkg-installed SDL 2.32.10) with
+  CLion's bundled cmake and ninja (`~/Applications/CLion.app/Contents/bin/`) on PATH. Confirmed in
+  slice 1: `cmake --build out/build/mac-debug-local` builds `Prune` and `PruneTests` with
+  `VCPKG_ROOT=/Users/dean/vcpkg` set, and `out/build/mac-debug-local/tests/PruneTests` runs the suite.
 * **UI verification.** The interactive paths (panel, toggle, camera behaviour) are tested by hand in
   the editor; unit tests cover persistence, command history and the tile maths.

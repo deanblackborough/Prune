@@ -152,6 +152,7 @@ namespace prune {
     m_camera.reset();
 
     m_state.editor.scene_options = {};
+    m_state.background = {};
     m_state.editor.drag_state = {};
     m_state.editor.editor_tool = EditorTool::Select;
     m_state.editor.editor_commands.clear();

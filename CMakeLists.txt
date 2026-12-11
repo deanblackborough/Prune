@@ -93,6 +93,7 @@ add_library(prune_runtime STATIC
         src/prune/scene/artillery/artillery_serializer.cpp
 
         src/prune/resources/sprites.cpp
+        src/prune/resources/backgrounds.cpp
 )
 
 target_include_directories(prune_runtime PUBLIC

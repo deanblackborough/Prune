@@ -5,9 +5,13 @@
 
 #include <yaml-cpp/yaml.h>
 
+#include <catch2/catch_template_test_macros.hpp>
 #include <catch2/catch_test_macros.hpp>
 
 #include "prune/editor/grid_options.hpp"
+#include "prune/scene/artillery/artillery_scene.hpp"
+#include "prune/scene/platformer/platformer_scene.hpp"
+#include "prune/scene/simple_shooter/simple_shooter_scene.hpp"
 #include "prune/scene/world_scene.hpp"
 
 namespace prune {
@@ -48,6 +52,9 @@ namespace prune {
         m_setting_value = value;
       }
       void frame_on_next_viewport() noexcept { request_camera_framing(); }
+      [[nodiscard]] SceneBackground& background() noexcept {
+        return m_state.background;
+      }
 
       [[nodiscard]] static YAML::Node settings_snapshot(float value) {
         YAML::Node node;
@@ -135,6 +142,41 @@ namespace prune {
 
       ~TempFile() { std::remove(path.c_str()); }
     };
+
+    template <typename Edit>
+    void edit_saved_scene(const std::string& path, Edit&& edit) {
+      YAML::Node root = YAML::LoadFile(path);
+      edit(root);
+
+      std::ofstream out(path, std::ios::trunc);
+      out << root;
+    }
+
+    [[nodiscard]] SceneBackground make_test_background() {
+      SceneBackground background;
+      background.image_key = "alignment-test";
+      background.repeat_x = true;
+      background.repeat_y = false;
+      background.scale = 2.5f;
+      background.offset_x = -128.0f;
+      background.offset_y = 64.5f;
+      background.smooth = true;
+      return background;
+    }
+
+    void save_with_test_background(const std::string& path) {
+      GridOptions grid_options{};
+      AuthoringTestScene scene(grid_options);
+      scene.new_scene();
+      scene.on_enter();
+
+      [[maybe_unused]] const GameObjectId id =
+          create_authored_object(scene, "Box", 0.0f, 0.0f);
+      scene.background() = make_test_background();
+
+      std::string error;
+      REQUIRE(scene.save_to_file(path, error));
+    }
 
   } // namespace
 
@@ -615,6 +657,141 @@ namespace prune {
     const Camera framed = frame_in_stage(scene, 1000, 650);
 
     CHECK(framed.zoom == 2.0f);
+  }
+
+  TEST_CASE("background settings round-trip through save and load",
+            "[authoring][background]") {
+    TempFile save_file("background_round_trip");
+    save_with_test_background(save_file.path);
+
+    GridOptions grid_options{};
+    AuthoringTestScene loaded(grid_options);
+    std::string error;
+    REQUIRE(loaded.load_from_file(save_file.path, error));
+
+    CHECK(loaded.background() == make_test_background());
+  }
+
+  TEST_CASE("a scene file without a background section loads as no background",
+            "[authoring][background]") {
+    TempFile save_file("background_missing_section");
+    save_with_test_background(save_file.path);
+    edit_saved_scene(save_file.path,
+                     [](YAML::Node& root) { root.remove("background"); });
+
+    GridOptions grid_options{};
+    AuthoringTestScene loaded(grid_options);
+    loaded.background() = make_test_background();
+
+    std::string error;
+    REQUIRE(loaded.load_from_file(save_file.path, error));
+
+    CHECK(loaded.background() == SceneBackground{});
+  }
+
+  TEST_CASE("an unknown background image key fails to load and leaves the "
+            "scene untouched",
+            "[authoring][background]") {
+    TempFile save_file("background_unknown_key");
+    save_with_test_background(save_file.path);
+    edit_saved_scene(save_file.path, [](YAML::Node& root) {
+      root["background"]["image_key"] = "no-such-image";
+    });
+
+    GridOptions grid_options{};
+    AuthoringTestScene loaded(grid_options);
+    loaded.background().scale = 4.0f;
+
+    std::string error;
+    CHECK_FALSE(loaded.load_from_file(save_file.path, error));
+    CHECK(error.find("background.image_key") != std::string::npos);
+    CHECK(loaded.background().scale == 4.0f);
+  }
+
+  TEST_CASE("background scale is clamped on load and non-finite numbers are "
+            "rejected",
+            "[authoring][background]") {
+    TempFile save_file("background_numbers");
+
+    const auto load_with = [&](const char* key, const char* value,
+                               SceneBackground& out, std::string& error) {
+      save_with_test_background(save_file.path);
+      edit_saved_scene(save_file.path, [&](YAML::Node& root) {
+        root["background"][key] = std::string(value);
+      });
+
+      GridOptions grid_options{};
+      AuthoringTestScene loaded(grid_options);
+      const bool ok = loaded.load_from_file(save_file.path, error);
+      out = loaded.background();
+      return ok;
+    };
+
+    SceneBackground background;
+    std::string error;
+
+    REQUIRE(load_with("scale", "1000", background, error));
+    CHECK(background.scale == k_max_background_scale);
+
+    REQUIRE(load_with("scale", "0.0001", background, error));
+    CHECK(background.scale == k_min_background_scale);
+
+    CHECK_FALSE(load_with("scale", ".nan", background, error));
+    CHECK(error.find("background.scale") != std::string::npos);
+
+    CHECK_FALSE(load_with("offset_x", ".inf", background, error));
+    CHECK(error.find("background.offset_x") != std::string::npos);
+
+    CHECK_FALSE(load_with("offset_y", "-.inf", background, error));
+    CHECK(error.find("background.offset_y") != std::string::npos);
+  }
+
+  TEST_CASE("loading a scene keeps session view options and reads "
+            "highlight_selected",
+            "[authoring][background]") {
+    GridOptions grid_options{};
+    AuthoringTestScene scene(grid_options);
+    scene.new_scene();
+    scene.on_enter();
+
+    [[maybe_unused]] const GameObjectId id =
+        create_authored_object(scene, "Box", 0.0f, 0.0f);
+    scene.get_scene_options().highlight_selected = false;
+
+    TempFile save_file("background_view_options");
+    std::string error;
+    REQUIRE(scene.save_to_file(save_file.path, error));
+
+    AuthoringTestScene loaded(grid_options);
+    loaded.get_scene_options().debug_overlays.show_collision_bounds = true;
+    REQUIRE(loaded.load_from_file(save_file.path, error));
+
+    CHECK_FALSE(loaded.get_scene_options().highlight_selected);
+    CHECK(loaded.get_scene_options().debug_overlays.show_collision_bounds);
+  }
+
+  TEMPLATE_TEST_CASE("a new scene clears the background",
+                     "[authoring][background]", PlatformerScene,
+                     ArtilleryScene, SimpleShooterScene) {
+    GridOptions grid_options{};
+    TestType scene(800, 600, grid_options);
+    scene.new_scene();
+    scene.on_enter();
+
+    TempFile save_file("background_new_scene");
+    std::string error;
+    REQUIRE(scene.save_to_file(save_file.path, error));
+    edit_saved_scene(save_file.path, [](YAML::Node& root) {
+      root["background"]["image_key"] = "tile-pattern";
+    });
+    REQUIRE(scene.load_from_file(save_file.path, error));
+
+    scene.new_scene();
+    REQUIRE(scene.save_to_file(save_file.path, error));
+
+    const YAML::Node saved = YAML::LoadFile(save_file.path);
+    REQUIRE(saved["background"]);
+    CHECK(saved["background"]["image_key"].as<std::string>().empty());
   }
 
 } // namespace prune
