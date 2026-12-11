@@ -125,6 +125,7 @@ add_library(prune_editor STATIC
         src/prune/tooling/inspector.cpp
         src/prune/tooling/command_history.cpp
         src/prune/tooling/sprite_picker.cpp
+        src/prune/tooling/background_panel.cpp
         src/prune/tooling/editor/tracked_property_table.cpp
         src/prune/tooling/editor/tracked_settings_table.cpp
         src/prune/tooling/controls.cpp

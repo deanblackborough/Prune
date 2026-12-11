@@ -20,6 +20,7 @@ namespace prune {
   struct WorldSceneContext {
     GridOptions* grid_options = nullptr;
     SceneCamera* camera = nullptr;
+    SceneBackground* background = nullptr;
 
     [[nodiscard]] bool available() const noexcept {
       return grid_options != nullptr && camera != nullptr;
@@ -29,6 +30,7 @@ namespace prune {
   struct ConstWorldSceneContext {
     const GridOptions* grid_options = nullptr;
     const SceneCamera* camera = nullptr;
+    const SceneBackground* background = nullptr;
 
     [[nodiscard]] bool available() const noexcept {
       return grid_options != nullptr && camera != nullptr;

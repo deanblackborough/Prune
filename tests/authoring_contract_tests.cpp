@@ -2,6 +2,7 @@
 #include <fstream>
 #include <string>
 #include <string_view>
+#include <utility>
 
 #include <yaml-cpp/yaml.h>
 
@@ -817,6 +818,36 @@ namespace prune {
     loaded_after_undo.background() = make_test_background();
     REQUIRE(loaded_after_undo.load_from_file(undo_save.path, error));
     CHECK(loaded_after_undo.background() == SceneBackground{});
+  }
+
+  TEST_CASE("the scene context exposes the live background for editing and "
+            "undo",
+            "[authoring][background]") {
+    GridOptions grid_options{};
+    AuthoringTestScene scene(grid_options);
+    scene.new_scene();
+    scene.on_enter();
+
+    const WorldSceneContext context = scene.world_scene_context();
+    REQUIRE(context.background != nullptr);
+    CHECK(context.background == &scene.background());
+
+    const ConstWorldSceneContext& const_context =
+        std::as_const(scene).world_scene_context();
+    CHECK(const_context.background == &scene.background());
+
+    const SceneBackground before = *context.background;
+    context.background->image_key = "tile-pattern";
+    context.background->offset_x = 12.0f;
+    scene.record_editor_command(make_background_change(
+        "Change background image", before, *context.background, "Tile pattern"));
+
+    REQUIRE(scene.undo_editor_command());
+    CHECK(*context.background == SceneBackground{});
+
+    REQUIRE(scene.redo_editor_command());
+    CHECK(context.background->image_key == "tile-pattern");
+    CHECK(context.background->offset_x == 12.0f);
   }
 
   TEST_CASE("background undo and redo interleave with object commands in "

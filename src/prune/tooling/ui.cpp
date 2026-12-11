@@ -403,6 +403,7 @@ namespace prune {
         if (show_object_tab) {
           draw_object_tab(scene, scene_editor);
         } else if (show_scene_tab) {
+          m_background_panel.draw(scene);
           scene_editor.draw_scene_tools(scene);
         }
       }

@@ -1,7 +1,8 @@
 # Background image support: first-pass plan
 
-Status: slices 1 (data, registry, persistence), 2 (rendering) and 3 (undo and dirty tracking) are
-built; slices 4 to 6 are not started. This is item 1 of "Next up" in [NOTES.md](../NOTES.md).
+Status: slices 1 (data, registry, persistence), 2 (rendering), 3 (undo and dirty tracking) and 4
+(inspector UI) are built; slices 5 and 6 are not started. This is item 1 of "Next up" in
+[NOTES.md](../NOTES.md).
 
 ## Goal
 
@@ -156,6 +157,27 @@ entries (no asset management yet), and the controls are image, repeat X/Y, scale
    * Drag fields (Scale, Offset X/Y): one drag or edit produces one command, using the existing
      `EditTracker<T>`. Discrete controls (the image combo, Repeat X/Y, Smooth) have no drag, so they
      commit a command immediately on change.
+   * Built: `BackgroundPanel` in `tooling/background_panel.{hpp,cpp}`, owned by `Ui` and drawn at the
+     top of the Scene tab, above the scene's own tools. One shared tracker serves all three drag
+     fields, as the settings tracker does. Details:
+     * Scale uses `ImGuiSliderFlags_AlwaysClamp` against the shared scale limits, so typed values are
+       clamped too. Offsets are unbounded, but a non-finite typed value (for example `1e999`) is
+       reverted, because a saved `.inf` would make the scene file fail to load.
+     * Everything is disabled unless the scene is Stopped, and everything except the image combo is
+       disabled while the image is None.
+     * An edit that is abandoned (the field disappears mid-drag) is committed on mouse release, as the
+       settings tracker does.
+     * Registry labels shortened to "Tile pattern" and "Alignment test"; the inspector is only
+       320 to 380 px wide, so the combo's value column is about 150 px.
+     * First placement: picking an image changes only the key, so its top-left corner sits on the
+       offset, which defaults to the world origin. Chosen over placing it at the editor view's
+       top-left because the three starter scenes are all framed around the origin and it adds no
+       extra state or surprising fractional offsets. Easy to change if the click-through disagrees.
+   * Tests: the scene context exposes the live background (a new authoring test). The panel itself
+     was checked with a throwaway headless ImGui program (not committed) that feeds mouse events:
+     image choice, checkboxes, whole drags recording exactly one command holding the pre-drag value,
+     clamping at both ends, undo of a drag, no change while running or with no image, and
+     click-without-editing a field then using another control not leaving a stale command.
 
 5. **Toggle**
    * Checkbox bound to `show_background_while_editing` in the Overlays block in `ui.cpp`. The rail's
@@ -179,8 +201,7 @@ entries (no asset management yet), and the controls are image, repeat X/Y, scale
   synchronously, so expect one hitch when it is picked.
 * **First placement.** A freshly picked image puts its top-left corner on the world origin, exactly
   where an object at (0, 0) would sit, so it is off-screen only if the scene is framed away from the
-  origin. The alternative is placing the corner at the editor view's top-left; decide when building
-  slice 4.
+  origin. Slice 4 kept this; the alternative is placing the corner at the editor view's top-left.
 * **Asset copy is POST_BUILD.** `assets/` is copied when `Prune` relinks, so replacing a placeholder
   PNG by hand without touching code leaves the old copy in the build folder.
 * **Building and testing on this Mac.** The notes' build recipe is for Windows, and `cmake` and `ninja`
