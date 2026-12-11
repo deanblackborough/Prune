@@ -142,6 +142,30 @@ TEST_CASE("make_scene_settings_change produces a SceneSettingsChange payload",
   CHECK(prune::affected_ids(command).empty());
 }
 
+TEST_CASE("make_background_change produces a BackgroundChange payload that "
+          "marks dirty and affects no objects",
+          "[editor][command-payload]") {
+  const prune::SceneBackground before{};
+  prune::SceneBackground after{};
+  after.image_key = "tile-pattern";
+  after.scale = 2.0f;
+
+  const prune::EditorCommand command =
+      prune::make_background_change("Change background", before, after, "x");
+
+  CHECK(command.label == "Change background");
+  CHECK(command.detail == "x");
+  CHECK(command.makes_dirty);
+  REQUIRE(std::holds_alternative<prune::BackgroundChange>(command.payload));
+
+  const auto& payload = std::get<prune::BackgroundChange>(command.payload);
+  CHECK(payload.before == before);
+  CHECK(payload.after == after);
+
+  CHECK(prune::affected_ids(command).empty());
+  CHECK(prune::affected_ids_summary(command).count == 0);
+}
+
 TEST_CASE("Recording an editor command makes it undoable",
           "[editor][command-history]") {
   prune::EditorCommandHistory history;

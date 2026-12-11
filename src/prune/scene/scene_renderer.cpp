@@ -6,7 +6,9 @@
 #include <SDL_image.h>
 
 #include "prune/editor/tools/transform_gizmo.hpp"
+#include "prune/resources/backgrounds.hpp"
 #include "prune/resources/sprites.hpp"
+#include "prune/scene/background_layout.hpp"
 #include "prune/scene/collision.hpp"
 #include "prune/scene/scene.hpp"
 #include "prune/scene/scene_renderer.hpp"
@@ -54,6 +56,17 @@ namespace prune {
       SDL_DestroyTexture(m_rectangle_texture);
       m_rectangle_texture = nullptr;
     }
+
+    release_background_texture();
+  }
+
+  void SceneRenderer::release_background_texture() noexcept {
+    if (m_background_texture) {
+      SDL_DestroyTexture(m_background_texture);
+      m_background_texture = nullptr;
+    }
+
+    m_background_key.clear();
   }
 
   bool SceneRenderer::is_rect_visible(const SceneViewport& viewport,
@@ -66,6 +79,46 @@ namespace prune {
                                         int amount) noexcept {
     return SDL_Rect{rect.x - amount, rect.y - amount, rect.w + amount * 2,
                     rect.h + amount * 2};
+  }
+
+  void SceneRenderer::draw_background(SDL_Renderer* renderer,
+                                      const Scene& scene,
+                                      const SceneState& state,
+                                      const SceneCamera& camera) {
+    const SceneBackground& background = state.background;
+
+    if (!background.has_image()) {
+      release_background_texture();
+      return;
+    }
+
+    if (scene.runtime_stopped() &&
+        !state.editor.scene_options.show_background_while_editing) {
+      return;
+    }
+
+    SDL_Texture* texture = background_texture(renderer, background.image_key);
+    if (!texture) {
+      return;
+    }
+
+    int image_width = 0;
+    int image_height = 0;
+    if (SDL_QueryTexture(texture, nullptr, nullptr, &image_width,
+                         &image_height) != 0) {
+      return;
+    }
+
+    SDL_SetTextureScaleMode(texture, background.smooth ? SDL_ScaleModeLinear
+                                                       : SDL_ScaleModeNearest);
+
+    const SceneViewport& viewport = state.editor.viewport;
+
+    for (const SDL_Rect& tile :
+         layout_background_tiles(image_width, image_height, camera.active(),
+                                 viewport.width, viewport.height, background)) {
+      SDL_RenderCopy(renderer, texture, nullptr, &tile);
+    }
   }
 
   void SceneRenderer::draw_grid(SDL_Renderer* renderer,
@@ -241,6 +294,7 @@ namespace prune {
       return;
     }
 
+    draw_background(renderer, scene, state, camera);
     draw_grid(renderer, state.editor.viewport, camera, grid_options);
 
     std::vector<const GameObject*> draw_order;
@@ -536,6 +590,25 @@ namespace prune {
     m_sprite_textures.emplace(sprite_key, texture);
 
     return texture;
+  }
+
+  SDL_Texture* SceneRenderer::background_texture(SDL_Renderer* renderer,
+                                                 const std::string& key) {
+    if (key == m_background_key) {
+      return m_background_texture;
+    }
+
+    release_background_texture();
+    m_background_key = key;
+
+    const BackgroundResource* resource = find_background_resource(key);
+    if (!resource) {
+      return nullptr;
+    }
+
+    m_background_texture = IMG_LoadTexture(renderer, resource->path.data());
+
+    return m_background_texture;
   }
 
   SDL_Texture* SceneRenderer::rectangle_texture(SDL_Renderer* renderer) {

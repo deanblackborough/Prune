@@ -7,6 +7,7 @@ add_executable(PruneTests
     transform_gizmo_tests.cpp
     platformer_rotation_tests.cpp
     collision_tests.cpp
+    background_layout_tests.cpp
 )
 
 target_link_libraries(PruneTests PRIVATE

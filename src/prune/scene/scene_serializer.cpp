@@ -1,8 +1,11 @@
+#include <algorithm>
+#include <cmath>
 #include <string>
 #include <utility>
 
 #include <yaml-cpp/yaml.h>
 
+#include "prune/resources/backgrounds.hpp"
 #include "prune/resources/sprites.hpp"
 #include "prune/scene/scene_serializer.hpp"
 
@@ -13,7 +16,8 @@ namespace prune {
     struct LoadedSceneState {
       GameObjectManager objects;
       GameObjectId selected_id = k_invalid_game_object_id;
-      SceneOptions scene_options{};
+      bool highlight_selected = true;
+      SceneBackground background{};
     };
 
     const char* to_string(GameObjectType type) noexcept {
@@ -112,6 +116,82 @@ namespace prune {
       }
 
       out = node[key].as<float>();
+      return true;
+    }
+
+    template <typename T>
+    void read_optional(const YAML::Node& node, const char* key, T& out) {
+      if (node[key]) {
+        out = node[key].as<T>();
+      }
+    }
+
+    bool read_optional_background_float(const YAML::Node& node, const char* key,
+                                        float& out, std::string& error) {
+      if (!node[key]) {
+        return true;
+      }
+
+      const float value = node[key].as<float>();
+
+      if (!std::isfinite(value)) {
+        error = std::string("background.") + key + " must be a finite number.";
+        return false;
+      }
+
+      out = value;
+      return true;
+    }
+
+    YAML::Node make_background_node(const SceneBackground& background) {
+      YAML::Node node;
+      node["image_key"] = background.image_key;
+      node["repeat_x"] = background.repeat_x;
+      node["repeat_y"] = background.repeat_y;
+      node["scale"] = background.scale;
+      node["offset_x"] = background.offset_x;
+      node["offset_y"] = background.offset_y;
+      node["smooth"] = background.smooth;
+      return node;
+    }
+
+    bool load_background_from_node(const YAML::Node& root, SceneBackground& out,
+                                   std::string& error) {
+      out = {};
+
+      const YAML::Node node = root["background"];
+      if (!node) {
+        return true;
+      }
+
+      if (!node.IsMap()) {
+        error = "background is not a map.";
+        return false;
+      }
+
+      read_optional(node, "image_key", out.image_key);
+
+      if (out.has_image() &&
+          find_background_resource(out.image_key) == nullptr) {
+        error = "background.image_key is not defined: " + out.image_key;
+        return false;
+      }
+
+      read_optional(node, "repeat_x", out.repeat_x);
+      read_optional(node, "repeat_y", out.repeat_y);
+      read_optional(node, "smooth", out.smooth);
+
+      if (!read_optional_background_float(node, "scale", out.scale, error) ||
+          !read_optional_background_float(node, "offset_x", out.offset_x,
+                                          error) ||
+          !read_optional_background_float(node, "offset_y", out.offset_y,
+                                          error)) {
+        return false;
+      }
+
+      out.scale =
+          std::clamp(out.scale, k_min_background_scale, k_max_background_scale);
+
       return true;
     }
 
@@ -407,6 +487,8 @@ namespace prune {
     root["options"]["highlight_selected"] =
         state.editor.scene_options.highlight_selected;
 
+    root["background"] = make_background_node(state.background);
+
     YAML::Node objects = YAML::Node(YAML::NodeType::Sequence);
 
     for (const auto& object : state.world.objects.objects()) {
@@ -442,8 +524,12 @@ namespace prune {
     }
 
     if (!read_required_bool(options, "highlight_selected",
-                            loaded.scene_options.highlight_selected)) {
+                            loaded.highlight_selected)) {
       error = "options.highlight_selected is missing.";
+      return false;
+    }
+
+    if (!load_background_from_node(root, loaded.background, error)) {
       return false;
     }
 
@@ -491,7 +577,8 @@ namespace prune {
     state.world.objects = std::move(loaded.objects);
     state.editor.selection.set_selected_id(state.world.objects,
                                            loaded.selected_id);
-    state.editor.scene_options = loaded.scene_options;
+    state.editor.scene_options.highlight_selected = loaded.highlight_selected;
+    state.background = std::move(loaded.background);
 
     return true;
   }

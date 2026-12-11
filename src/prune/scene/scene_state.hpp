@@ -8,6 +8,7 @@
 #include "prune/scene/editor_selection.hpp"
 #include "prune/scene/game_object.hpp"
 #include "prune/scene/game_object_manager.hpp"
+#include "prune/scene/scene_background.hpp"
 #include "prune/scene/scene_event.hpp"
 
 #include <vector>
@@ -41,6 +42,7 @@ namespace prune {
 
   struct SceneOptions {
     bool highlight_selected = true;
+    bool show_background_while_editing = true;
     DebugOverlayOptions debug_overlays{};
   };
 
@@ -87,6 +89,7 @@ namespace prune {
   struct SceneState {
     WorldState world;
     EditorSceneState editor;
+    SceneBackground background;
   };
 
 } // namespace prune

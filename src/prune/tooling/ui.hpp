@@ -6,6 +6,7 @@
 #include <SDL2/SDL.h>
 
 #include "prune/scene/scene_factory.hpp"
+#include "prune/tooling/background_panel.hpp"
 #include "prune/tooling/command_history.hpp"
 #include "prune/tooling/controls.hpp"
 #include "prune/tooling/inspector.hpp"
@@ -54,6 +55,7 @@ namespace prune {
 
     Outliner m_outliner;
     Inspector m_inspector;
+    BackgroundPanel m_background_panel;
     Controls m_controls;
     CommandHistoryPanel m_command_history;
     Stats m_stats;

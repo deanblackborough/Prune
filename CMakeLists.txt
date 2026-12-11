@@ -72,6 +72,7 @@ add_library(prune_runtime STATIC
         src/prune/scene/world_scene.cpp
         src/prune/scene/scene_interaction.cpp
         src/prune/scene/scene_serializer.cpp
+        src/prune/scene/background_layout.cpp
 
         src/prune/scene/simple_shooter/simple_shooter_scene.cpp
         src/prune/scene/simple_shooter/simple_shooter_factory.cpp
@@ -93,6 +94,7 @@ add_library(prune_runtime STATIC
         src/prune/scene/artillery/artillery_serializer.cpp
 
         src/prune/resources/sprites.cpp
+        src/prune/resources/backgrounds.cpp
 )
 
 target_include_directories(prune_runtime PUBLIC
@@ -123,6 +125,7 @@ add_library(prune_editor STATIC
         src/prune/tooling/inspector.cpp
         src/prune/tooling/command_history.cpp
         src/prune/tooling/sprite_picker.cpp
+        src/prune/tooling/background_panel.cpp
         src/prune/tooling/editor/tracked_property_table.cpp
         src/prune/tooling/editor/tracked_settings_table.cpp
         src/prune/tooling/controls.cpp

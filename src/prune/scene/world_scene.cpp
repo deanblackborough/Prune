@@ -352,11 +352,12 @@ namespace prune {
   }
 
   WorldSceneContext WorldScene::world_scene_context() noexcept {
-    return WorldSceneContext{m_grid_options, &m_camera};
+    return WorldSceneContext{m_grid_options, &m_camera, &m_state.background};
   }
 
   ConstWorldSceneContext WorldScene::world_scene_context() const noexcept {
-    return ConstWorldSceneContext{m_grid_options, &m_camera};
+    return ConstWorldSceneContext{m_grid_options, &m_camera,
+                                  &m_state.background};
   }
 
   namespace {
@@ -401,6 +402,13 @@ namespace prune {
             std::get_if<SceneSettingsChange>(&command.payload)) {
       apply_scene_settings_snapshot(use_after_state ? settings->after
                                                     : settings->before);
+      return;
+    }
+
+    if (const auto* background =
+            std::get_if<BackgroundChange>(&command.payload)) {
+      m_state.background =
+          use_after_state ? background->after : background->before;
       return;
     }
 

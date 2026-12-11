@@ -11,6 +11,7 @@
 
 #include "prune/core/overloaded.hpp"
 #include "prune/scene/game_object.hpp"
+#include "prune/scene/scene_background.hpp"
 #include "prune/scene/scene_camera.hpp"
 
 namespace prune {
@@ -51,9 +52,15 @@ namespace prune {
     YAML::Node after;
   };
 
+  struct BackgroundChange {
+    SceneBackground before;
+    SceneBackground after;
+  };
+
   using EditorCommandPayload =
       std::variant<ObjectChange, ObjectsChange, ObjectCreate, ObjectDelete,
-                   ObjectsDelete, ViewportChange, SceneSettingsChange>;
+                   ObjectsDelete, ViewportChange, SceneSettingsChange,
+                   BackgroundChange>;
 
   struct EditorCommand {
     std::string label;
@@ -131,6 +138,7 @@ namespace prune {
                    },
                    [](const ViewportChange&) {},
                    [](const SceneSettingsChange&) {},
+                   [](const BackgroundChange&) {},
                    [&](const ObjectChange& payload) {
                      ops.restore_one(use_after_state ? payload.after
                                                      : payload.before);
@@ -166,5 +174,10 @@ namespace prune {
   make_scene_settings_change(std::string_view label, const YAML::Node& before,
                              const YAML::Node& after,
                              std::string_view detail = {});
+
+  [[nodiscard]] EditorCommand
+  make_background_change(std::string_view label, const SceneBackground& before,
+                         const SceneBackground& after,
+                         std::string_view detail = {});
 
 } // namespace prune

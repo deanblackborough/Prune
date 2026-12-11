@@ -108,6 +108,7 @@ namespace prune {
       m_scene_editor_type = desired_type;
       m_has_scene_editor = true;
       m_scene_editor_scene = &scene;
+      m_background_panel.reset();
     }
 
     return *m_scene_editor;
@@ -323,7 +324,7 @@ namespace prune {
               ? section_height + (ImGui::GetFrameHeightWithSpacing() * 2.0f)
               : 0.0f;
       const float overlay_block_height =
-          section_height + (ImGui::GetFrameHeightWithSpacing() * 3.0f);
+          section_height + (ImGui::GetFrameHeightWithSpacing() * 4.0f);
       const float bottom_blocks_y = ImGui::GetWindowHeight() -
                                     style.WindowPadding.y - grid_block_height -
                                     overlay_block_height;
@@ -344,10 +345,13 @@ namespace prune {
                          grid.max_grid_size, "%d px");
       }
 
-      DebugOverlayOptions& overlays = scene.get_scene_options().debug_overlays;
+      SceneOptions& scene_options = scene.get_scene_options();
+      DebugOverlayOptions& overlays = scene_options.debug_overlays;
 
       ImGui::Separator();
       ImGui::TextDisabled("Overlays");
+      ImGui::Checkbox("Image", &scene_options.show_background_while_editing);
+      ImGui::SetItemTooltip("Background image while editing");
       ImGui::Checkbox("Bounds", &overlays.show_collision_bounds);
       ImGui::SetItemTooltip("Collision bounds");
       ImGui::Checkbox("Markers", &overlays.show_runtime_markers);
@@ -403,6 +407,7 @@ namespace prune {
         if (show_object_tab) {
           draw_object_tab(scene, scene_editor);
         } else if (show_scene_tab) {
+          m_background_panel.draw(scene);
           scene_editor.draw_scene_tools(scene);
         }
       }

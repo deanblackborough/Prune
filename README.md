@@ -130,6 +130,7 @@ Prune currently has:
 - Basic sprite resource map
 - Shared Reset and Pause/Play runtime controls across all three scene slices, plus an explicit Stop state that is the only state in which authored fields can be edited
 - Explicit authored-object render ordering (z-index) with a Z Index field and +1/-1 step buttons, persisted per scene; runtime-only objects always draw on top in spawn order
+- A scene-wide background image in every scene type: choose an image, repeat it on either axis, and set its scale and offset (anchored to the world by its top-left corner, so it scrolls and zooms with the camera) from a Background section at the top of the Scene tab. Edits are undoable and saved with the scene, and an Image checkbox in the rail's Overlays block hides it while editing
 - Basic code-driven audio playback and scene event hooks; authored audio UI is deferred until the broader effects/reaction workflow is designed
 - Shared scene renderer, interaction, camera, state, collision, serialization, and audio foundations
 - Shared `WorldScene` foundation for scene types
@@ -202,7 +203,7 @@ The Simple Shooter slice currently proves:
 Two phases are complete: the short-term hardening pass below, and a follow-on architecture
 refactor that made the authored/runtime/editor boundary explicit and enforced (see "Current
 architecture direction" above and [DECISIONS.md](DECISIONS.md)). Feature work has resumed, with
-the rotation tool landing first.
+the rotation tool and background image support landing first.
 
 The hardening pass:
 
@@ -260,7 +261,8 @@ I will consider Prune ready for early external users when someone unfamiliar wit
 - [ ] Allow sprites and audio resources to be selected and configured through the editor.
 - [ ] Expose useful authored-object behaviour through editor controls.
 - [ ] Provide editor-facing event and reaction configuration, including audio playback.
-- [ ] Support basic scene-wide configuration such as background and music.
+- [x] Support a scene-wide background image.
+- [ ] Support other scene-wide configuration such as background colour and music.
 - [ ] Add sufficient text rendering support for practical scenes.
 - [ ] Introduce scene file versioning before external users create files that need long-term compatibility.
 
