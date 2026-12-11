@@ -26,7 +26,8 @@ namespace prune {
               for (const GameObject& object : payload.objects) {
                 sink(object.identity.id);
               }
-            } else if constexpr (std::is_same_v<Payload, SceneSettingsChange>) {
+            } else if constexpr (std::is_same_v<Payload, SceneSettingsChange> ||
+                                 std::is_same_v<Payload, BackgroundChange>) {
             } else {
               static_assert(std::is_same_v<Payload, ViewportChange>);
             }
@@ -196,6 +197,18 @@ namespace prune {
     command.label = std::string(label);
     command.detail = std::string(detail);
     command.payload = SceneSettingsChange{before, after};
+
+    return command;
+  }
+
+  EditorCommand make_background_change(std::string_view label,
+                                       const SceneBackground& before,
+                                       const SceneBackground& after,
+                                       std::string_view detail) {
+    EditorCommand command{};
+    command.label = std::string(label);
+    command.detail = std::string(detail);
+    command.payload = BackgroundChange{before, after};
 
     return command;
   }

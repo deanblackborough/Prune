@@ -404,6 +404,13 @@ namespace prune {
       return;
     }
 
+    if (const auto* background =
+            std::get_if<BackgroundChange>(&command.payload)) {
+      m_state.background =
+          use_after_state ? background->after : background->before;
+      return;
+    }
+
     WorldSceneCommandOps ops{m_state.world.objects, m_state.editor.selection};
     apply_object_payload(command, use_after_state, ops);
   }

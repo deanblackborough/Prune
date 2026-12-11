@@ -770,6 +770,115 @@ namespace prune {
     CHECK(loaded.get_scene_options().debug_overlays.show_collision_bounds);
   }
 
+  TEST_CASE("background change marks dirty, undo, redo, save, load",
+            "[authoring][background]") {
+    GridOptions grid_options{};
+    AuthoringTestScene scene(grid_options);
+    scene.new_scene();
+    scene.on_enter();
+
+    [[maybe_unused]] const GameObjectId id =
+        create_authored_object(scene, "Box", 0.0f, 0.0f);
+
+    TempFile setup_save("background_change_setup");
+    std::string error;
+    REQUIRE(scene.save_to_file(setup_save.path, error));
+    CHECK_FALSE(scene.is_dirty());
+
+    const SceneBackground before = scene.background();
+    scene.background() = make_test_background();
+    scene.record_editor_command(make_background_change(
+        "Change background", before, scene.background()));
+
+    CHECK(scene.is_dirty());
+    CHECK(scene.background() == make_test_background());
+
+    REQUIRE(scene.undo_editor_command());
+    CHECK(scene.background() == SceneBackground{});
+
+    REQUIRE(scene.redo_editor_command());
+    CHECK(scene.background() == make_test_background());
+
+    TempFile redo_save("background_change_redo");
+    REQUIRE(scene.save_to_file(redo_save.path, error));
+    CHECK_FALSE(scene.is_dirty());
+
+    AuthoringTestScene loaded(grid_options);
+    REQUIRE(loaded.load_from_file(redo_save.path, error));
+    CHECK(loaded.background() == make_test_background());
+
+    REQUIRE(scene.undo_editor_command());
+    CHECK(scene.is_dirty());
+
+    TempFile undo_save("background_change_undo");
+    REQUIRE(scene.save_to_file(undo_save.path, error));
+
+    AuthoringTestScene loaded_after_undo(grid_options);
+    loaded_after_undo.background() = make_test_background();
+    REQUIRE(loaded_after_undo.load_from_file(undo_save.path, error));
+    CHECK(loaded_after_undo.background() == SceneBackground{});
+  }
+
+  TEST_CASE("background undo and redo interleave with object commands in "
+            "order and leave objects alone",
+            "[authoring][background]") {
+    GridOptions grid_options{};
+    AuthoringTestScene scene(grid_options);
+    scene.new_scene();
+    scene.on_enter();
+
+    const GameObjectId id = create_authored_object(scene, "Box", 10.0f, 20.0f);
+
+    const SceneBackground before = scene.background();
+    scene.background() = make_test_background();
+    scene.record_editor_command(make_background_change(
+        "Change background", before, scene.background()));
+
+    REQUIRE(scene.undo_editor_command());
+    CHECK(scene.background() == SceneBackground{});
+    REQUIRE(scene.get_object_manager().get_by_id(id) != nullptr);
+
+    REQUIRE(scene.undo_editor_command());
+    CHECK(scene.get_object_manager().get_by_id(id) == nullptr);
+    CHECK(scene.background() == SceneBackground{});
+
+    REQUIRE(scene.redo_editor_command());
+    REQUIRE(scene.get_object_manager().get_by_id(id) != nullptr);
+    CHECK(scene.background() == SceneBackground{});
+
+    REQUIRE(scene.redo_editor_command());
+    CHECK(scene.background() == make_test_background());
+    CHECK(scene.get_object_manager().get_by_id(id) != nullptr);
+  }
+
+  TEST_CASE("background undo is refused while the scene is running and the "
+            "background survives a runtime reset",
+            "[authoring][background]") {
+    GridOptions grid_options{};
+    AuthoringTestScene scene(grid_options);
+    scene.new_scene();
+    scene.on_enter();
+
+    const SceneBackground before = scene.background();
+    scene.background() = make_test_background();
+    scene.record_editor_command(make_background_change(
+        "Change background", before, scene.background()));
+
+    scene.play_runtime();
+    CHECK_FALSE(scene.undo_editor_command());
+    CHECK(scene.background() == make_test_background());
+
+    scene.stop_runtime();
+    CHECK(scene.background() == make_test_background());
+
+    scene.reset_runtime();
+    scene.stop_runtime();
+    CHECK(scene.background() == make_test_background());
+
+    REQUIRE(scene.undo_editor_command());
+    CHECK(scene.background() == SceneBackground{});
+  }
+
   TEMPLATE_TEST_CASE("a new scene clears the background",
                      "[authoring][background]", PlatformerScene,
                      ArtilleryScene, SimpleShooterScene) {

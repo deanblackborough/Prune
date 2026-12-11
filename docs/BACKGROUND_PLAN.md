@@ -1,7 +1,7 @@
 # Background image support: first-pass plan
 
-Status: slices 1 (data, registry, persistence) and 2 (rendering) are built; slices 3 to 6 are not
-started. This is item 1 of "Next up" in [NOTES.md](../NOTES.md).
+Status: slices 1 (data, registry, persistence), 2 (rendering) and 3 (undo and dirty tracking) are
+built; slices 4 to 6 are not started. This is item 1 of "Next up" in [NOTES.md](../NOTES.md).
 
 ## Goal
 
@@ -136,6 +136,13 @@ entries (no asset management yet), and the controls are image, repeat X/Y, scale
      struct and then calls `record_editor_command`, so tests do the same: mutate through the scene
      context, then record.
    * Tests in `tests/authoring_contract_tests.cpp`: change, undo, redo, dirty state, save, load.
+   * Built: `BackgroundChange` is a typed payload with `make_background_change`, marked dirty like
+     object commands (unlike `ViewportChange`). It touches no object ids, so `affected_ids` returns
+     nothing and the command history UI shows it as a command with no affected objects. The
+     authored store ignores it, because the background lives on `SceneState` and is never changed
+     while running. Tests also cover undo and redo interleaved with object commands, undo refused
+     while running, and the background surviving play, stop and reset. The new-scene test from
+     slice 1 still covers clearing.
 
 4. **Inspector UI**
    * Add `SceneBackground*` to `WorldSceneContext` and `ConstWorldSceneContext`.

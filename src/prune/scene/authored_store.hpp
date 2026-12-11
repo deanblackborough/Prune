@@ -17,8 +17,8 @@ namespace prune {
     void capture(const GameObjectManager& live);
 
     // Applies (or, if `use_after_state` is false, un-applies) `command`'s
-    // object-shaped payload to the authored store. Viewport and scene-
-    // settings changes are not object data and are ignored here.
+    // object-shaped payload to the authored store. Viewport, scene-settings
+    // and background changes are not object data and are ignored here.
     void apply(const EditorCommand& command, bool use_after_state);
 
     [[nodiscard]] const GameObjectManager& objects() const noexcept {
