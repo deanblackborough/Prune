@@ -16,9 +16,7 @@ namespace prune {
     float offset_y = 0.0f;
     bool smooth = false;
 
-    [[nodiscard]] bool has_image() const noexcept {
-      return !image_key.empty();
-    }
+    [[nodiscard]] bool has_image() const noexcept { return !image_key.empty(); }
 
     [[nodiscard]] bool operator==(const SceneBackground&) const = default;
   };

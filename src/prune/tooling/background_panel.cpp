@@ -45,7 +45,7 @@ namespace prune {
     const WorldSceneContext context = scene.world_scene_context();
 
     if (context.background == nullptr) {
-      m_tracker.reset();
+      reset();
       return;
     }
 
@@ -70,11 +70,9 @@ namespace prune {
     ImGui::BeginDisabled(!background.has_image());
 
     draw_checkbox_row(scene, background, "Change background repeat X",
-                      "Repeat X", "##background_repeat_x",
-                      background.repeat_x);
+                      "Repeat X", "##background_repeat_x", background.repeat_x);
     draw_checkbox_row(scene, background, "Change background repeat Y",
-                      "Repeat Y", "##background_repeat_y",
-                      background.repeat_y);
+                      "Repeat Y", "##background_repeat_y", background.repeat_y);
 
     draw_drag_row(scene, background, "Change background scale", "Scale",
                   "##background_scale", background.scale, 0.01f,
@@ -173,8 +171,9 @@ namespace prune {
     }
   }
 
-  void BackgroundPanel::commit_abandoned_edit(
-      Scene& scene, const SceneBackground& background) {
+  void
+  BackgroundPanel::commit_abandoned_edit(Scene& scene,
+                                         const SceneBackground& background) {
     if (!ImGui::IsMouseReleased(ImGuiMouseButton_Left) ||
         ImGui::IsAnyItemActive()) {
       return;

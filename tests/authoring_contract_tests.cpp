@@ -839,8 +839,9 @@ namespace prune {
     const SceneBackground before = *context.background;
     context.background->image_key = "tile-pattern";
     context.background->offset_x = 12.0f;
-    scene.record_editor_command(make_background_change(
-        "Change background image", before, *context.background, "Tile pattern"));
+    scene.record_editor_command(
+        make_background_change("Change background image", before,
+                               *context.background, "Tile pattern"));
 
     REQUIRE(scene.undo_editor_command());
     CHECK(*context.background == SceneBackground{});
@@ -911,8 +912,8 @@ namespace prune {
   }
 
   TEMPLATE_TEST_CASE("a new scene clears the background",
-                     "[authoring][background]", PlatformerScene,
-                     ArtilleryScene, SimpleShooterScene) {
+                     "[authoring][background]", PlatformerScene, ArtilleryScene,
+                     SimpleShooterScene) {
     GridOptions grid_options{};
     TestType scene(800, 600, grid_options);
     scene.new_scene();

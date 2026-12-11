@@ -155,8 +155,8 @@ namespace prune {
       return node;
     }
 
-    bool load_background_from_node(const YAML::Node& root,
-                                   SceneBackground& out, std::string& error) {
+    bool load_background_from_node(const YAML::Node& root, SceneBackground& out,
+                                   std::string& error) {
       out = {};
 
       const YAML::Node node = root["background"];
@@ -189,8 +189,8 @@ namespace prune {
         return false;
       }
 
-      out.scale = std::clamp(out.scale, k_min_background_scale,
-                             k_max_background_scale);
+      out.scale =
+          std::clamp(out.scale, k_min_background_scale, k_max_background_scale);
 
       return true;
     }

@@ -114,9 +114,9 @@ namespace prune {
 
     const SceneViewport& viewport = state.editor.viewport;
 
-    for (const SDL_Rect& tile : layout_background_tiles(
-             image_width, image_height, camera.active(), viewport.width,
-             viewport.height, background)) {
+    for (const SDL_Rect& tile :
+         layout_background_tiles(image_width, image_height, camera.active(),
+                                 viewport.width, viewport.height, background)) {
       SDL_RenderCopy(renderer, texture, nullptr, &tile);
     }
   }

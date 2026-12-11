@@ -14,6 +14,7 @@ namespace prune {
   class BackgroundPanel {
   public:
     void draw(Scene& scene);
+    void reset() noexcept { m_tracker.reset(); }
 
   private:
     void draw_fields(Scene& scene, SceneBackground& background);

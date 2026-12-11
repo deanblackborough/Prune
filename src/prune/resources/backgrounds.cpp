@@ -4,8 +4,7 @@ namespace prune {
 
   const std::vector<BackgroundResource>& background_resources() {
     static const std::vector<BackgroundResource> resources{
-        {"tile-pattern", "assets/backgrounds/tile-pattern.png",
-         "Tile pattern"},
+        {"tile-pattern", "assets/backgrounds/tile-pattern.png", "Tile pattern"},
         {"alignment-test", "assets/backgrounds/alignment-test.png",
          "Alignment test"}};
 

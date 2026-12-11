@@ -114,17 +114,17 @@ namespace prune {
             "[background][layout]") {
     const Camera camera = make_camera(0.0f, 0.0f, 1.0f);
 
-    CHECK(layout_background_tiles(64, 64, camera, 200, 100,
-                                  make_background(false, false, 1.0f, 500.0f,
-                                                  0.0f))
+    CHECK(layout_background_tiles(
+              64, 64, camera, 200, 100,
+              make_background(false, false, 1.0f, 500.0f, 0.0f))
               .empty());
-    CHECK(layout_background_tiles(64, 64, camera, 200, 100,
-                                  make_background(false, false, 1.0f, -64.0f,
-                                                  0.0f))
+    CHECK(layout_background_tiles(
+              64, 64, camera, 200, 100,
+              make_background(false, false, 1.0f, -64.0f, 0.0f))
               .empty());
-    CHECK(layout_background_tiles(64, 64, camera, 200, 100,
-                                  make_background(false, false, 1.0f, 0.0f,
-                                                  100.0f))
+    CHECK(layout_background_tiles(
+              64, 64, camera, 200, 100,
+              make_background(false, false, 1.0f, 0.0f, 100.0f))
               .empty());
   }
 
@@ -153,9 +153,9 @@ namespace prune {
 
   TEST_CASE("repeat on both axes fills the viewport row by row",
             "[background][layout]") {
-    const auto tiles = layout_background_tiles(
-        64, 64, make_camera(0.0f, 0.0f, 1.0f), 200, 100,
-        make_background(true, true));
+    const auto tiles =
+        layout_background_tiles(64, 64, make_camera(0.0f, 0.0f, 1.0f), 200, 100,
+                                make_background(true, true));
 
     REQUIRE(tiles.size() == 8);
     CHECK(tiles[0].x == 0);
@@ -181,9 +181,9 @@ namespace prune {
 
   TEST_CASE("repeating with the camera panned keeps the tiling world-anchored",
             "[background][layout]") {
-    const auto tiles = layout_background_tiles(
-        64, 64, make_camera(100.0f, 0.0f, 1.0f), 128, 64,
-        make_background(true, false));
+    const auto tiles =
+        layout_background_tiles(64, 64, make_camera(100.0f, 0.0f, 1.0f), 128,
+                                64, make_background(true, false));
 
     REQUIRE(tiles.size() == 3);
     CHECK(tiles[0].x == -36);
@@ -205,17 +205,16 @@ namespace prune {
             17, 13, make_camera(camera_position, camera_position * 0.5f, zoom),
             viewport_width, viewport_height, make_background(true, true));
 
-        check_no_gaps_and_full_coverage(tiles, viewport_width,
-                                        viewport_height);
+        check_no_gaps_and_full_coverage(tiles, viewport_width, viewport_height);
       }
     }
   }
 
   TEST_CASE("tiles that only touch the viewport edge are culled",
             "[background][layout]") {
-    const auto tiles = layout_background_tiles(
-        64, 64, make_camera(0.0f, 0.0f, 1.0f), 128, 64,
-        make_background(true, true));
+    const auto tiles =
+        layout_background_tiles(64, 64, make_camera(0.0f, 0.0f, 1.0f), 128, 64,
+                                make_background(true, true));
 
     REQUIRE(tiles.size() == 2);
     CHECK(tiles[1].x == 64);
@@ -226,25 +225,24 @@ namespace prune {
     const Camera camera = make_camera(0.0f, 0.0f, 1.0f);
     const SceneBackground background = make_background(true, true);
 
-    CHECK(layout_background_tiles(8, 8, camera, 1920, 1080, background)
-              .empty());
+    CHECK(
+        layout_background_tiles(8, 8, camera, 1920, 1080, background).empty());
 
     const auto at_cap = layout_background_tiles(
         8, 8, camera, 8 * 64, 8 * (k_max_background_tiles / 64), background);
     CHECK(at_cap.size() == static_cast<std::size_t>(k_max_background_tiles));
 
     CHECK(layout_background_tiles(8, 8, camera, 8 * 65,
-                                  8 * (k_max_background_tiles / 64),
-                                  background)
+                                  8 * (k_max_background_tiles / 64), background)
               .empty());
   }
 
   TEST_CASE("the tile cap applies per axis even when the other axis has one "
             "tile",
             "[background][layout]") {
-    const auto tiles = layout_background_tiles(
-        1, 1, make_camera(0.0f, 0.0f, 1.0f), 10000, 100,
-        make_background(true, false));
+    const auto tiles =
+        layout_background_tiles(1, 1, make_camera(0.0f, 0.0f, 1.0f), 10000, 100,
+                                make_background(true, false));
 
     CHECK(tiles.empty());
   }
@@ -253,10 +251,8 @@ namespace prune {
     const Camera camera = make_camera(0.0f, 0.0f, 1.0f);
     const SceneBackground background = make_background(true, true);
 
-    CHECK(layout_background_tiles(0, 64, camera, 200, 100, background)
-              .empty());
-    CHECK(layout_background_tiles(64, 0, camera, 200, 100, background)
-              .empty());
+    CHECK(layout_background_tiles(0, 64, camera, 200, 100, background).empty());
+    CHECK(layout_background_tiles(64, 0, camera, 200, 100, background).empty());
     CHECK(layout_background_tiles(64, 64, camera, 0, 100, background).empty());
     CHECK(layout_background_tiles(64, 64, camera, 200, 0, background).empty());
 
@@ -281,21 +277,22 @@ namespace prune {
               .empty());
   }
 
-  TEST_CASE("extreme offsets and zoom do not overflow", "[background][layout]") {
+  TEST_CASE("extreme offsets and zoom do not overflow",
+            "[background][layout]") {
     const Camera camera = make_camera(0.0f, 0.0f, 3.0f);
 
-    CHECK(layout_background_tiles(64, 64, camera, 200, 100,
-                                  make_background(false, false, 1.0f, 1.0e30f,
-                                                  0.0f))
+    CHECK(layout_background_tiles(
+              64, 64, camera, 200, 100,
+              make_background(false, false, 1.0f, 1.0e30f, 0.0f))
               .empty());
-    CHECK(layout_background_tiles(64, 64, camera, 200, 100,
-                                  make_background(true, true, 1.0f, 1.0e30f,
-                                                  0.0f))
+    CHECK(layout_background_tiles(
+              64, 64, camera, 200, 100,
+              make_background(true, true, 1.0f, 1.0e30f, 0.0f))
               .empty());
 
-    const auto huge = layout_background_tiles(
-        4000, 4000, make_camera(0.0f, 0.0f, 3.0f), 200, 100,
-        make_background(false, false, 16.0f));
+    const auto huge =
+        layout_background_tiles(4000, 4000, make_camera(0.0f, 0.0f, 3.0f), 200,
+                                100, make_background(false, false, 16.0f));
 
     REQUIRE(huge.size() == 1);
     CHECK(huge[0].w == 4000 * 16 * 3);

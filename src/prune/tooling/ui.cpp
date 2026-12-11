@@ -108,6 +108,7 @@ namespace prune {
       m_scene_editor_type = desired_type;
       m_has_scene_editor = true;
       m_scene_editor_scene = &scene;
+      m_background_panel.reset();
     }
 
     return *m_scene_editor;
