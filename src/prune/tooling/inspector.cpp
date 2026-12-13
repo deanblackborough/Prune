@@ -1,8 +1,15 @@
+#include <algorithm>
+#include <array>
+#include <cstdio>
+#include <string>
 #include <string_view>
+#include <utility>
+#include <vector>
 
 #include "imgui.h"
 
 #include "prune/editor/editor_actions.hpp"
+#include "prune/resources/fonts.hpp"
 #include "prune/tooling/imgui/layout.hpp"
 #include "prune/tooling/imgui/property_table.hpp"
 #include "prune/tooling/inspector.hpp"
@@ -10,6 +17,49 @@
 namespace prune {
 
   using tooling::editor::tracked_property_table::TrackedField;
+
+  namespace {
+
+    constexpr std::array<RenderType, 3> k_render_types{
+        RenderType::Rectangle, RenderType::Sprite, RenderType::Text};
+    constexpr std::array<const char*, 3> k_render_type_labels{"Rectangle",
+                                                              "Sprite", "Text"};
+
+    [[nodiscard]] int render_type_index(RenderType type) noexcept {
+      const auto found = std::ranges::find(k_render_types, type);
+
+      return found == k_render_types.end()
+                 ? 0
+                 : static_cast<int>(found - k_render_types.begin());
+    }
+
+    [[nodiscard]] const std::vector<const char*>& font_labels() {
+      static const std::vector<const char*> labels = [] {
+        std::vector<const char*> result;
+
+        for (const FontResource& resource : font_resources()) {
+          result.push_back(resource.label.data());
+        }
+
+        return result;
+      }();
+
+      return labels;
+    }
+
+    [[nodiscard]] int font_index(const std::string& font_key) {
+      const std::vector<FontResource>& fonts = font_resources();
+
+      for (std::size_t i = 0; i < fonts.size(); ++i) {
+        if (fonts[i].key == font_key) {
+          return static_cast<int>(i);
+        }
+      }
+
+      return -1;
+    }
+
+  } // namespace
 
   void Inspector::draw_editing(Scene& scene) {
     GameObjectManager& objects = scene.get_object_manager();
@@ -135,6 +185,9 @@ namespace prune {
 
   void Inspector::draw_properties(Scene& scene, GameObjectManager& objects,
                                   EditorSelection& selection) {
+    const bool text_field_was_active =
+        std::exchange(m_text_field_active, false);
+
     GameObject* selected = selection.selected_object(objects);
     if (!selected) {
 
@@ -214,12 +267,12 @@ namespace prune {
         tooling::editor::tracked_property_table::slider_int(
             m_object_edit_tracker, scene, TrackedField::Size, *selected,
             "Width", "##width", selected->size.width, k_min_object_size,
-            k_max_object_size, "Width");
+            max_object_size(*selected), "Width");
 
         tooling::editor::tracked_property_table::slider_int(
             m_object_edit_tracker, scene, TrackedField::Size, *selected,
             "Height", "##height", selected->size.height, k_min_object_size,
-            k_max_object_size, "Height");
+            max_object_size(*selected), "Height");
 
         ImGui::EndDisabled();
         tooling::imgui::property_table::end();
@@ -229,21 +282,19 @@ namespace prune {
     if (tooling::imgui::layout::collapsing_header("Render")) {
       if (tooling::imgui::property_table::begin("##rendering")) {
         ImGui::BeginDisabled(!can_edit);
-        int render_type =
-            (selected->render.type == RenderType::Rectangle) ? 0 : 1;
-        const char* render_items[] = {"Rectangle", "Sprite"};
+        int render_type = render_type_index(selected->render.type);
 
-        if (tooling::imgui::property_table::combo("Type", "##render_type",
-                                                  render_type, render_items,
-                                                  IM_ARRAYSIZE(render_items))) {
+        if (tooling::imgui::property_table::combo(
+                "Type", "##render_type", render_type,
+                k_render_type_labels.data(),
+                static_cast<int>(k_render_type_labels.size()))) {
           const GameObject before = *selected;
           selected->render.type =
-              (render_type == 0) ? RenderType::Rectangle : RenderType::Sprite;
+              k_render_types[static_cast<std::size_t>(render_type)];
 
           tooling::editor::tracked_property_table::commit_if_changed(
               scene, TrackedField::RenderType, before, *selected,
-              (selected->render.type == RenderType::Rectangle) ? "Rectangle"
-                                                               : "Sprite");
+              k_render_type_labels[static_cast<std::size_t>(render_type)]);
         }
 
         switch (selected->render.type) {
@@ -267,6 +318,7 @@ namespace prune {
           break;
 
         case RenderType::Text:
+          draw_text_properties(scene, *selected, text_field_was_active);
           break;
         }
 
@@ -295,6 +347,49 @@ namespace prune {
         tooling::imgui::property_table::end();
       }
     }
+  }
+
+  void Inspector::draw_text_properties(Scene& scene, GameObject& selected,
+                                       bool text_field_was_active) {
+    TextVisual& text = selected.render.text;
+
+    if (!text_field_was_active) {
+      std::snprintf(m_text_buffer.data(), m_text_buffer.size(), "%s",
+                    text.text.c_str());
+    }
+
+    tooling::editor::tracked_property_table::input_text(
+        m_object_edit_tracker, scene, TrackedField::Text, selected, "Text",
+        "##text", m_text_buffer.data(), m_text_buffer.size(), text.text,
+        "Text");
+    m_text_field_active = ImGui::IsItemActive();
+
+    const std::vector<FontResource>& fonts = font_resources();
+    const std::vector<const char*>& labels = font_labels();
+    int current_font = font_index(text.font_key);
+
+    if (tooling::imgui::property_table::combo(
+            "Font", "##text_font", current_font, labels.data(),
+            static_cast<int>(labels.size())) &&
+        current_font >= 0 &&
+        static_cast<std::size_t>(current_font) < fonts.size()) {
+      const FontResource& chosen =
+          fonts[static_cast<std::size_t>(current_font)];
+      const GameObject before = selected;
+      text.font_key = std::string(chosen.key);
+
+      tooling::editor::tracked_property_table::commit_if_changed(
+          scene, TrackedField::Font, before, selected, chosen.label);
+    }
+
+    tooling::editor::tracked_property_table::slider_int(
+        m_object_edit_tracker, scene, TrackedField::FontSize, selected,
+        "Font Size", "##text_size", text.size_px, k_min_text_size,
+        k_max_text_size, "Font size");
+
+    tooling::editor::tracked_property_table::color3(
+        m_object_edit_tracker, scene, TrackedField::Colour, selected, "Colour",
+        "##text_colour", text.color, "Text colour");
   }
 
   void Inspector::draw_computed(GameObjectManager& objects,

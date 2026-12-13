@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <string>
 #include <string_view>
 
@@ -26,6 +27,9 @@ namespace prune::tooling::editor::tracked_property_table {
     Flag,
     Sprite,
     Rename,
+    Text,
+    FontSize,
+    Font,
   };
 
   class ObjectEditTracker {
@@ -54,6 +58,11 @@ namespace prune::tooling::editor::tracked_property_table {
                 GameObject& object, const char* label, const char* id,
                 int& value, float speed = 1.0f, int min = 0, int max = 0,
                 std::string_view detail = {});
+
+  bool input_text(ObjectEditTracker& tracker, Scene& scene, TrackedField field,
+                  GameObject& object, const char* label, const char* id,
+                  char* buffer, std::size_t buffer_size, std::string& value,
+                  std::string_view detail = {});
 
   bool color3(ObjectEditTracker& tracker, Scene& scene, TrackedField field,
               GameObject& object, const char* label, const char* id,

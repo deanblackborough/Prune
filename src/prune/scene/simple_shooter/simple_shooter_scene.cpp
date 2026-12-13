@@ -101,8 +101,8 @@ namespace prune {
 
   std::span<const SceneCreationAction>
   SimpleShooterScene::scene_creation_actions() const noexcept {
-    static constexpr std::array<SceneCreationAction, 1> actions{
-        {{"wall", "Wall"}}};
+    static constexpr std::array<SceneCreationAction, 2> actions{
+        {{"wall", "Wall"}, {"text", "Text"}}};
 
     return actions;
   }
@@ -111,6 +111,10 @@ namespace prune {
   SimpleShooterScene::create_scene_object(std::string_view action_id) {
     if (action_id == "wall") {
       return create_wall_at_view_center();
+    }
+
+    if (action_id == "text") {
+      return add_text_at_view_center();
     }
 
     return k_invalid_game_object_id;

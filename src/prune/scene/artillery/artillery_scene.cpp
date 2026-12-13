@@ -144,8 +144,8 @@ namespace prune {
 
   std::span<const SceneCreationAction>
   ArtilleryScene::scene_creation_actions() const noexcept {
-    static constexpr std::array<SceneCreationAction, 1> actions{
-        {{"terrain_line", "Terrain Line"}}};
+    static constexpr std::array<SceneCreationAction, 2> actions{
+        {{"terrain_line", "Terrain Line"}, {"text", "Text"}}};
 
     return actions;
   }
@@ -153,6 +153,10 @@ namespace prune {
   GameObjectId ArtilleryScene::create_scene_object(std::string_view action_id) {
     if (action_id == "terrain_line") {
       return add_terrain_line_at_view_center();
+    }
+
+    if (action_id == "text") {
+      return add_text_at_view_center();
     }
 
     return k_invalid_game_object_id;

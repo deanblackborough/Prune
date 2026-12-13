@@ -1,6 +1,6 @@
 # Text rendering: first-pass plan
 
-Status: agreed in review. Slices 0 to 2 are built; the rest are not. This is item 1 of "Next up" in
+Status: agreed in review. Slices 0 to 3 are built; the rest are not. This is item 1 of "Next up" in
 [NOTES.md](../NOTES.md). Once it is built the lasting rationale moves to [DECISIONS.md](../DECISIONS.md)
 and this file becomes the implementation record, as [BACKGROUND_PLAN.md](BACKGROUND_PLAN.md) did for
 the background image.
@@ -269,6 +269,37 @@ counter fits").
    * Verify the panel with a throwaway headless ImGui program, as the background panel was: one text edit
      records exactly one command holding the before string, undo restores it, nothing records while
      running, and switching the render type away from and back to Text keeps the string.
+   * Built: everything above, with these details.
+     * The Add menu entry is `text` / "Text" in all three scenes. The platformer, shooter and artillery
+       `create_scene_object` each route it to `add_text_at_view_center()`.
+     * `inspector.cpp` has a Text section with Text, Font, Font Size and Colour, in that order. The Render
+       Type combo maps through two parallel arrays instead of the ternaries.
+     * The text field edits the object live, so the canvas updates as you type, and records one
+       `ObjectChange` ("Change text") when the field is left after an edit. It goes through a new
+       `tracked_property_table::input_text`, which uses the same `ObjectEditTracker` as the drag and slider
+       controls. The inspector keeps a `char` buffer of `k_max_text_length + 1` and refreshes it from the
+       object on every frame the field is not active, so an undo, a redo or a new selection shows the right
+       string. Escape puts the old string back and records nothing.
+     * Font is a combo over `font_resources()` and records "Change font". Font Size is a slider over
+       `k_min_text_size` to `k_max_text_size` and records "Change font size".
+     * `TrackedField::Colour` now also compares the text colour, since the rectangle comparison alone would
+       have treated a text colour edit as no change and recorded nothing.
+     * The Width and Height sliders and `apply_scale_drag` use `max_object_size(object)`, so text boxes go
+       to 1024 and everything else stops at 512. Switching a large text box back to another render type
+       does not shrink it, which matches the loader not clamping sizes.
+   * Verified on the Mac: 10 new test cases (113 in all, 17,401 assertions), all passing, covering the Add
+     menu entry, the create/undo/redo path and the refusal while running in each scene type, and the
+     render type round trip on the data. Two throwaway headless programs (not committed) covered the rest:
+     * An ImGui program drove the real `Inspector` with synthetic mouse and keyboard events (44 checks,
+       none failing). It showed that typing "Hello" over the old string gives one command, that Escape
+       reverts the string with none, that clicking in and out of the field with no edit records nothing,
+       that undo and redo restore the strings, that the Font combo records one command and undo restores
+       the font, and that the Type combo goes Text to Rectangle and back to Text with the string and font
+       kept and never lands on Sprite. While the scene is running, editing does nothing and records
+       nothing, and a 700 character paste is cut to 512 bytes.
+     * A drag program pulled the Scale handle of a 100 by 40 object far past its limit with synthetic mouse
+       events. A text box stopped at 1024 by 1024 and a rectangle at 512 by 512, one command each.
+     The real-window click-through, how the inspector reads, and CI are still to do.
 
 4. **Docs**
    * DECISIONS.md: an "SDL2_ttf" entry beside "SDL2_image" (decision, why, why not a bitmap font or

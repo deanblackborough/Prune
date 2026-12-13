@@ -34,7 +34,10 @@ namespace prune::tooling::editor::tracked_property_table {
                before.render.rectangle.color[1] !=
                    after.render.rectangle.color[1] ||
                before.render.rectangle.color[2] !=
-                   after.render.rectangle.color[2];
+                   after.render.rectangle.color[2] ||
+               before.render.text.color[0] != after.render.text.color[0] ||
+               before.render.text.color[1] != after.render.text.color[1] ||
+               before.render.text.color[2] != after.render.text.color[2];
 
       case TrackedField::ZIndex:
         return before.render.z_index != after.render.z_index;
@@ -51,6 +54,15 @@ namespace prune::tooling::editor::tracked_property_table {
 
       case TrackedField::Rename:
         return before.identity.name != after.identity.name;
+
+      case TrackedField::Text:
+        return before.render.text.text != after.render.text.text;
+
+      case TrackedField::FontSize:
+        return before.render.text.size_px != after.render.text.size_px;
+
+      case TrackedField::Font:
+        return before.render.text.font_key != after.render.text.font_key;
       }
 
       return true;
@@ -76,6 +88,12 @@ namespace prune::tooling::editor::tracked_property_table {
         return "Change sprite";
       case TrackedField::Rename:
         return "Rename object";
+      case TrackedField::Text:
+        return "Change text";
+      case TrackedField::FontSize:
+        return "Change font size";
+      case TrackedField::Font:
+        return "Change font";
       }
 
       return "Change object";
@@ -135,6 +153,24 @@ namespace prune::tooling::editor::tracked_property_table {
     const GameObject before = object;
     const bool changed = ::prune::tooling::imgui::property_table::drag_int(
         label, id, value, speed, min, max);
+
+    tracker.capture_if_activated(before);
+    tracker.commit_if_deactivated_after_edit(scene, field, object, detail);
+
+    return changed;
+  }
+
+  bool input_text(ObjectEditTracker& tracker, Scene& scene, TrackedField field,
+                  GameObject& object, const char* label, const char* id,
+                  char* buffer, std::size_t buffer_size, std::string& value,
+                  std::string_view detail) {
+    const GameObject before = object;
+    const bool changed = ::prune::tooling::imgui::property_table::input_text(
+        label, id, buffer, buffer_size);
+
+    if (changed) {
+      value = buffer;
+    }
 
     tracker.capture_if_activated(before);
     tracker.commit_if_deactivated_after_edit(scene, field, object, detail);

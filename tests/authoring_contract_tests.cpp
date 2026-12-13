@@ -1311,6 +1311,105 @@ namespace prune {
     CHECK(scene.object_is_editable(text));
   }
 
+  TEMPLATE_TEST_CASE("every scene type offers text in its Add menu",
+                     "[authoring][text]", PlatformerScene, ArtilleryScene,
+                     SimpleShooterScene) {
+    GridOptions grid_options{};
+    TestType scene(800, 600, grid_options);
+
+    bool offered = false;
+    for (const SceneCreationAction& action : scene.scene_creation_actions()) {
+      if (action.id == "text") {
+        offered = true;
+        CHECK(action.label == "Text");
+      }
+    }
+
+    CHECK(offered);
+  }
+
+  TEMPLATE_TEST_CASE("adding text from the Add menu creates a selected text "
+                     "object that undo and redo handle",
+                     "[authoring][text]", PlatformerScene, ArtilleryScene,
+                     SimpleShooterScene) {
+    GridOptions grid_options{};
+    TestType scene(800, 600, grid_options);
+    scene.new_scene();
+    scene.on_enter();
+
+    const std::size_t before_count =
+        scene.get_object_manager().objects().size();
+
+    REQUIRE(scene.execute_scene_creation_action("text"));
+    CHECK(scene.get_object_manager().objects().size() == before_count + 1);
+
+    const GameObject* created =
+        scene.selection().selected_object(scene.get_object_manager());
+    REQUIRE(created != nullptr);
+    CHECK(created->render.type == RenderType::Text);
+    CHECK(created->semantics.concept_id == object_concepts::scene_text.id);
+    const GameObjectId id = created->identity.id;
+
+    REQUIRE(scene.undo_editor_command());
+    CHECK(scene.get_object_manager().get_by_id(id) == nullptr);
+    CHECK(scene.get_object_manager().objects().size() == before_count);
+
+    REQUIRE(scene.redo_editor_command());
+    const GameObject* restored = scene.get_object_manager().get_by_id(id);
+    REQUIRE(restored != nullptr);
+    CHECK(restored->render.type == RenderType::Text);
+  }
+
+  TEMPLATE_TEST_CASE("adding text is refused while the scene is running",
+                     "[authoring][text]", PlatformerScene, ArtilleryScene,
+                     SimpleShooterScene) {
+    GridOptions grid_options{};
+    TestType scene(800, 600, grid_options);
+    scene.new_scene();
+    scene.on_enter();
+
+    const std::size_t before_count =
+        scene.get_object_manager().objects().size();
+
+    scene.play_runtime();
+    CHECK_FALSE(scene.execute_scene_creation_action("text"));
+    CHECK(scene.get_object_manager().objects().size() == before_count);
+  }
+
+  TEST_CASE("switching a text object to another render type and back keeps "
+            "its string",
+            "[authoring][text]") {
+    GridOptions grid_options{};
+    AuthoringTestScene scene(grid_options);
+    scene.new_scene();
+    scene.on_enter();
+
+    const GameObjectId id = create_authored_text(scene, make_test_text());
+
+    GameObject* live = scene.get_object_manager().get_by_id(id);
+    REQUIRE(live != nullptr);
+
+    const GameObject text_state = *live;
+    live->render.type = RenderType::Rectangle;
+    const GameObject rectangle_state = *live;
+    scene.record_editor_command(
+        make_object_change("type", text_state, rectangle_state));
+
+    live->render.type = RenderType::Text;
+    const GameObject back_state = *live;
+    scene.record_editor_command(
+        make_object_change("type", rectangle_state, back_state));
+
+    check_text_object(scene.get_object_manager().get_by_id(id), text_state);
+
+    REQUIRE(scene.undo_editor_command());
+    CHECK(scene.get_object_manager().get_by_id(id)->render.type ==
+          RenderType::Rectangle);
+
+    REQUIRE(scene.redo_editor_command());
+    check_text_object(scene.get_object_manager().get_by_id(id), text_state);
+  }
+
   TEMPLATE_TEST_CASE("a text object survives play, stop, reset, save and load",
                      "[authoring][text]", PlatformerScene, ArtilleryScene,
                      SimpleShooterScene) {

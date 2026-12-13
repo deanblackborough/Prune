@@ -762,11 +762,13 @@ namespace prune {
       bottom += delta_y;
     }
 
+    const int max_size = max_object_size(object);
+
     const int width = std::clamp(static_cast<int>(std::round(right - left)),
-                                 k_min_object_size, k_max_object_size);
+                                 k_min_object_size, max_size);
 
     const int height = std::clamp(static_cast<int>(std::round(bottom - top)),
-                                  k_min_object_size, k_max_object_size);
+                                  k_min_object_size, max_size);
 
     object.size.width = width;
     object.size.height = height;

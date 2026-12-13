@@ -140,8 +140,8 @@ namespace prune {
 
   std::span<const SceneCreationAction>
   PlatformerScene::scene_creation_actions() const noexcept {
-    static constexpr std::array<SceneCreationAction, 2> actions{
-        {{"platform", "Platform"}, {"hazard", "Hazard"}}};
+    static constexpr std::array<SceneCreationAction, 3> actions{
+        {{"platform", "Platform"}, {"hazard", "Hazard"}, {"text", "Text"}}};
 
     return actions;
   }
@@ -154,6 +154,10 @@ namespace prune {
 
     if (action_id == "hazard") {
       return add_hazard_at_view_center();
+    }
+
+    if (action_id == "text") {
+      return add_text_at_view_center();
     }
 
     return k_invalid_game_object_id;
