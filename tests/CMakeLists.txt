@@ -9,6 +9,7 @@ add_executable(PruneTests
     collision_tests.cpp
     background_layout_tests.cpp
     text_layout_tests.cpp
+    screen_space_tests.cpp
 )
 
 target_link_libraries(PruneTests PRIVATE

@@ -10,6 +10,18 @@ namespace prune {
                                                   : k_max_object_size;
   }
 
+  void set_render_anchor(GameObject& object, RenderAnchor anchor) noexcept {
+    object.render.anchor = anchor;
+
+    if (object.anchored_to_camera()) {
+      object.collision.solid = false;
+    }
+  }
+
+  bool GameObject::anchored_to_camera() const noexcept {
+    return render.anchor == RenderAnchor::Camera;
+  }
+
   RectF GameObject::bounds() const noexcept {
     const float w = static_cast<float>(size.width);
     const float h = static_cast<float>(size.height);

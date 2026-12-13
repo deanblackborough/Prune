@@ -231,22 +231,40 @@ namespace prune {
     const SceneViewport& viewport = m_state.editor.viewport;
     const std::vector<GameObject>& objects = m_state.world.objects.objects();
 
-    if (objects.empty() || !viewport.has_area()) {
+    if (!viewport.has_area()) {
       return;
     }
 
-    const RectF first = objects.front().bounds();
-    float min_x = first.x;
-    float min_y = first.y;
-    float max_x = first.x + first.width;
-    float max_y = first.y + first.height;
+    bool has_world_object = false;
+    float min_x = 0.0f;
+    float min_y = 0.0f;
+    float max_x = 0.0f;
+    float max_y = 0.0f;
 
     for (const GameObject& object : objects) {
+      if (object.anchored_to_camera()) {
+        continue;
+      }
+
       const RectF bounds = object.bounds();
+
+      if (!has_world_object) {
+        min_x = bounds.x;
+        min_y = bounds.y;
+        max_x = bounds.x + bounds.width;
+        max_y = bounds.y + bounds.height;
+        has_world_object = true;
+        continue;
+      }
+
       min_x = std::min(min_x, bounds.x);
       min_y = std::min(min_y, bounds.y);
       max_x = std::max(max_x, bounds.x + bounds.width);
       max_y = std::max(max_y, bounds.y + bounds.height);
+    }
+
+    if (!has_world_object) {
+      return;
     }
 
     const float view_width = static_cast<float>(viewport.width);
@@ -492,7 +510,7 @@ namespace prune {
         continue;
       }
 
-      if (!object.runtime.persistent) {
+      if (!object.runtime.persistent || object.anchored_to_camera()) {
         continue;
       }
 

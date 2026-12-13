@@ -981,7 +981,7 @@ The hide toggle is a view option rather than authored data because it answers "d
 
 ### Decision
 
-Text is a `GameObject` with `render.type: text` and a `TextVisual` in `RenderData`: a string, a font key, a font size in world units and a colour. It is a third sibling to the rectangle and sprite visuals, not a separate system.
+Text is a `GameObject` with `render.type: text` and a `TextVisual` in `RenderData`: a string, a font key, a font size and a colour. The font size is in world units, so it scales with the camera, unless the object is camera-anchored (see "Camera-anchored objects are positioned in view pixels and edited in the inspector"), when it is screen pixels. It is a third sibling to the rectangle and sprite visuals, not a separate system.
 
 - **One shared concept.** `scene.text` is defined in `object_concept.hpp` beside `scene.object`: non-solid, no behaviour. Every scene type uses it, and a scene only has to check for it in its `describe_object`.
 - **The object's size is the text box, and the font size is separate.** `size.width` and `size.height` are the authored box in world units. The font size is its own field in the Text section of the inspector, and the scale tool only changes the box. Text is a single line, aligned to the box's top-left and cropped at the box edge, so what you see is what you can pick.
@@ -1014,11 +1014,54 @@ One shared concept beat a concept per scene type because text means the same thi
 
 ### Revisit when
 
-- Text is wanted on the screen rather than in the world, such as a HUD label. That is a camera anchor on the object, planned as the last slice of `docs/TEXT_RENDERING_PLAN.md`.
 - Text should show runtime state, such as a coin counter. The live string is then runtime data and belongs to the "authored vs. runtime field ownership" step in NOTES.md.
 - Wrapping, multiple lines or an auto-sized box are wanted.
 - Text over a busy background is hard to read, which would call for an outline or shadow.
 - A fallback font or emoji support is needed.
+
+---
+
+## Camera-anchored objects are positioned in view pixels and edited in the inspector
+
+### Decision
+
+An object can be anchored to the camera instead of the world. `RenderData::anchor` is `world` (the default) or `camera`, saved as `render.anchor`. The first use is a HUD label such as a score, but it is a property of any generic object, not of text.
+
+- **Meaning.** For a camera-anchored object `transform.x/y` are pixels from the top-left of the scene view, `size` is in pixels, and rotation turns about the box centre. It ignores camera position and zoom, in both the editor camera and the game camera. For text, the font size is screen pixels, so the font is opened at exactly `size_px`.
+- **One seam.** `SceneCamera::screen_rect(object)` and `screen_bounds(object)` return what `world_to_screen_rect` returns today for a world object, and the object's own rectangle rounded to pixels for a camera-anchored one. The renderer's three draw functions, the selection outline, the selection bounds, the hit tests and the role-label overlay all go through them.
+- **Drawn last.** Camera-anchored objects draw after every world object, ordered by z-index among themselves, so a HUD label sits on top of the world whatever its z-index.
+- **Only for generic objects.** The Anchor combo in the Render section is offered when the concept is `scene.text` or `scene.object` (`object_concepts::supports_camera_anchor`), and for an object that is already camera-anchored so it can be switched back.
+- **Solid objects stay in the world.** Switching to Camera is one `ObjectChange` made through `set_render_anchor`, which also clears `collision.solid`. The Solid checkbox is disabled while the anchor is Camera, and the loader rejects a camera-anchored object that is solid. The numbers are kept as they are, not converted.
+- **Typed, not dragged.** The Transform section labels X and Y as Screen X and Screen Y, the Computed section shows the object's own x and y, and a hint under the Anchor combo says what Camera means. A camera-anchored object is not picked by clicking the canvas and never shows move, scale or rotate handles. Selected from the outliner it gets the outline only. Nudge keys, Clone and undo work as for any object, in pixels.
+- **Persistence.** `render.anchor: world | camera` is always written and optional on load, so existing scenes load as world. Any other value is a load error.
+
+### Why
+
+Pixels from the top-left is the smallest thing that makes a HUD label: put the object at (16, 16) and it stays there. Corner and edge anchors, percentages and a layout system are all bigger ideas that can be added on top of the same field.
+
+The anchor is on the render data rather than on `TextVisual` or in a separate HUD layer, so a bar made from a rectangle or an icon made from a sprite can use it later, and selection, outliner, clone, delete, save/load and undo all work without new code. The renderer's seam is not text-specific either.
+
+Canvas interaction is left out because the canvas turns mouse positions into world positions through the camera, and a camera-anchored object needs a second conversion for picking, move, scale and rotate. For a label placed once, typing two numbers is enough, and the inspector already has the fields.
+
+The camera anchor is offered only for generic objects because the scenes' concepts (platform, hazard, wall, player) are driven by world-space behaviour and collision. A camera-anchored platform would be drawn on screen where nothing collides with it.
+
+### Consequences
+
+- A camera-anchored object keeps its pixel distance from the top-left of the view as the window changes size, so a label placed near the right edge falls off a narrower view. Corner anchors would fix that.
+- It looks the same at any editor zoom, unlike every other object, and its outline is the only thing shown when it is selected.
+- The two places that walk every object to reason about world space skip it: `frame_editor_camera` and `is_space_free` (spawn placement). A HUD label at (16, 16) therefore neither drags the framing towards the world origin nor blocks a new object. The collision and runtime-marker debug overlays skip it too.
+- A selection that includes a camera-anchored object has no group move handle, and dragging the others in that selection is refused, so a group move never shifts a HUD object by a world delta.
+- The loader checks only the solid rule, not the concept. A hand-edited scene can camera-anchor an object with a scene role, such as a platform. It loads, but it is unsupported, and the role's world-space behaviour does not follow it onto the screen.
+- The role-label overlay now goes through `screen_rect`, so labels sit at whole pixels, up to half a pixel from where they were drawn before.
+- Left out on purpose: corner and edge anchors, positioning by dragging, percentages, hiding HUD objects in the editor, and layering HUD objects against world objects.
+
+### Revisit when
+
+- A label needs to sit against the right or bottom edge, or centred, which is corner anchors.
+- Placing HUD objects by dragging becomes worth a second conversion path on the canvas.
+- Scene layering is built, which would decide whether the HUD is always on top or is one layer among several.
+- Game UI panels arrive. This is the seed of them.
+- Runtime-driven text lands and a coin counter needs to be both anchored and bound to a value.
 
 ---
 

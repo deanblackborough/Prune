@@ -63,6 +63,10 @@ namespace prune::tooling::editor::tracked_property_table {
 
       case TrackedField::Font:
         return before.render.text.font_key != after.render.text.font_key;
+
+      case TrackedField::Anchor:
+        return before.render.anchor != after.render.anchor ||
+               before.collision.solid != after.collision.solid;
       }
 
       return true;
@@ -94,6 +98,8 @@ namespace prune::tooling::editor::tracked_property_table {
         return "Change font size";
       case TrackedField::Font:
         return "Change font";
+      case TrackedField::Anchor:
+        return "Change anchor";
       }
 
       return "Change object";

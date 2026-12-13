@@ -29,6 +29,8 @@ namespace prune {
 
   enum class RenderType { Rectangle = 0, Sprite, Text };
 
+  enum class RenderAnchor { World = 0, Camera };
+
   struct Transform {
     float x = 0.0f;
     float y = 0.0f;
@@ -74,6 +76,7 @@ namespace prune {
 
   struct RenderData {
     RenderType type = RenderType::Rectangle;
+    RenderAnchor anchor = RenderAnchor::World;
     bool visible = true;
     int z_index = 0;
 
@@ -123,8 +126,11 @@ namespace prune {
     ObjectLifecycle lifecycle{};
 
     [[nodiscard]] RectF bounds() const noexcept;
+    [[nodiscard]] bool anchored_to_camera() const noexcept;
   };
 
   [[nodiscard]] int max_object_size(const GameObject& object) noexcept;
+
+  void set_render_anchor(GameObject& object, RenderAnchor anchor) noexcept;
 
 } // namespace prune

@@ -243,10 +243,9 @@ namespace prune {
                                             const SceneState& state,
                                             const SceneCamera& camera,
                                             const GameObject& object) {
-    const SDL_Rect rect = camera.world_to_screen_rect(object);
+    const SDL_Rect rect = camera.screen_rect(object);
 
-    if (!is_rect_visible(state.editor.viewport,
-                         camera.world_to_screen_rect(object.bounds()))) {
+    if (!is_rect_visible(state.editor.viewport, camera.screen_bounds(object))) {
       return;
     }
 
@@ -274,10 +273,9 @@ namespace prune {
                                          const SceneState& state,
                                          const SceneCamera& camera,
                                          const GameObject& object) {
-    const SDL_Rect rect = camera.world_to_screen_rect(object);
+    const SDL_Rect rect = camera.screen_rect(object);
 
-    if (!is_rect_visible(state.editor.viewport,
-                         camera.world_to_screen_rect(object.bounds()))) {
+    if (!is_rect_visible(state.editor.viewport, camera.screen_bounds(object))) {
       return;
     }
 
@@ -298,14 +296,14 @@ namespace prune {
                                        const SceneState& state,
                                        const SceneCamera& camera,
                                        const GameObject& object) {
-    if (!is_rect_visible(state.editor.viewport,
-                         camera.world_to_screen_rect(object.bounds()))) {
+    if (!is_rect_visible(state.editor.viewport, camera.screen_bounds(object))) {
       return;
     }
 
     const TextVisual& visual = object.render.text;
-    const int raster_size =
-        text_raster_size(visual.size_px, camera.active().zoom);
+    const float zoom =
+        object.anchored_to_camera() ? 1.0f : camera.active().zoom;
+    const int raster_size = text_raster_size(visual.size_px, zoom);
 
     const TextTexture text = m_text_cache.texture(renderer, visual.font_key,
                                                   raster_size, visual.text);
@@ -314,8 +312,8 @@ namespace prune {
       return;
     }
 
-    const std::optional<TextLayout> layout = layout_text_box(
-        text.width, text.height, camera.world_to_screen_rect(object));
+    const std::optional<TextLayout> layout =
+        layout_text_box(text.width, text.height, camera.screen_rect(object));
 
     if (!layout) {
       return;
@@ -353,6 +351,17 @@ namespace prune {
 
     std::stable_sort(draw_order.begin(), draw_order.end(),
                      [](const GameObject* lhs, const GameObject* rhs) {
+                       const bool lhs_hud = lhs->anchored_to_camera();
+                       const bool rhs_hud = rhs->anchored_to_camera();
+
+                       if (lhs_hud != rhs_hud) {
+                         return !lhs_hud;
+                       }
+
+                       if (lhs_hud) {
+                         return lhs->render.z_index < rhs->render.z_index;
+                       }
+
                        const bool lhs_runtime =
                            lhs->identity.type == GameObjectType::Runtime;
                        const bool rhs_runtime =
@@ -398,6 +407,10 @@ namespace prune {
         state.editor.scene_options.debug_overlays;
 
     if (!overlays.show_collision_bounds && !overlays.show_runtime_markers) {
+      return;
+    }
+
+    if (object.anchored_to_camera()) {
       return;
     }
 
@@ -500,7 +513,7 @@ namespace prune {
                                             const SceneState& state,
                                             const SceneCamera& camera,
                                             const GameObject& object) const {
-    const SDL_Rect object_rect = camera.world_to_screen_rect(object.bounds());
+    const SDL_Rect object_rect = camera.screen_bounds(object);
     if (!is_rect_visible(state.editor.viewport, object_rect)) {
       return;
     }
@@ -508,7 +521,8 @@ namespace prune {
     const SDL_Rect selected_outline =
         editor::tools::transform_gizmo::selected_outline_rect(object_rect);
     const bool show_object_handle =
-        state.editor.selection.selected_count() == 1;
+        state.editor.selection.selected_count() == 1 &&
+        !object.anchored_to_camera();
     draw_selected_gizmo(renderer, selected_outline, state.editor.editor_tool,
                         show_object_handle && scene.object_is_movable(object),
                         show_object_handle && scene.object_is_scalable(object),
@@ -558,7 +572,8 @@ namespace prune {
 
     for (const GameObjectId id : state.editor.selection.selected_ids()) {
       const GameObject* object = state.world.objects.get_by_id(id);
-      if (!object || !scene.object_is_movable(*object)) {
+      if (!object || object->anchored_to_camera() ||
+          !scene.object_is_movable(*object)) {
         return false;
       }
     }
@@ -581,8 +596,7 @@ namespace prune {
         continue;
       }
 
-      const SDL_Rect object_rect =
-          camera.world_to_screen_rect(object->bounds());
+      const SDL_Rect object_rect = camera.screen_bounds(*object);
       if (!is_rect_visible(state.editor.viewport, object_rect)) {
         continue;
       }

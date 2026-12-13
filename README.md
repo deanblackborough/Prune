@@ -132,6 +132,7 @@ Prune currently has:
 - Explicit authored-object render ordering (z-index) with a Z Index field and +1/-1 step buttons, persisted per scene; runtime-only objects always draw on top in spawn order
 - A scene-wide background image in every scene type: choose an image, repeat it on either axis, and set its scale and offset (anchored to the world by its top-left corner, so it scrolls and zooms with the camera) from a Background section at the top of the Scene tab. Edits are undoable and saved with the scene, and an Image checkbox in the rail's Overlays block hides it while editing
 - Text objects in every scene type: add one from the Add menu, then set its string, font (Game or Debug), font size and colour from the Text section of the Render panel. The object's size is its box, so text is a single line cropped at the box edge, and it is drawn at screen resolution at any zoom. It moves, scales, rotates, clones and undoes like any other object
+- A camera anchor for generic objects such as text: set Anchor to Camera in the Render section and the object is positioned in pixels from the top-left of the view (typed as Screen X and Screen Y) and stays put as the camera moves or zooms, so it works as a HUD label. It draws on top of the world, and it is not picked or dragged on the canvas
 - Basic code-driven audio playback and scene event hooks; authored audio UI is deferred until the broader effects/reaction workflow is designed
 - Shared scene renderer, interaction, camera, state, collision, serialization, and audio foundations
 - Shared `WorldScene` foundation for scene types
@@ -265,7 +266,8 @@ I will consider Prune ready for early external users when someone unfamiliar wit
 - [x] Support a scene-wide background image.
 - [ ] Support other scene-wide configuration such as background colour and music.
 - [x] Support text objects placed in the world.
-- [ ] Support HUD text anchored to the screen and text driven by runtime state, such as a coin counter.
+- [x] Support HUD text anchored to the screen.
+- [ ] Support text driven by runtime state, such as a coin counter.
 - [ ] Introduce scene file versioning before external users create files that need long-term compatibility.
 
 ### Proof Prune works and is usable

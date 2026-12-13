@@ -1,7 +1,5 @@
 #include "prune/scene/world_scene_editor.hpp"
 
-#include <algorithm>
-
 #include "imgui.h"
 
 #include "prune/scene/scene.hpp"
@@ -24,8 +22,6 @@ namespace prune {
     }
 
     ImDrawList* draw_list = ImGui::GetWindowDrawList();
-    const Camera& camera = context.camera->active();
-    const float zoom = std::max(camera.zoom, 0.01f);
     const ImU32 label_colour = IM_COL32(230, 220, 245, 230);
     const ImU32 label_shadow_colour = IM_COL32(18, 14, 24, 220);
 
@@ -39,11 +35,11 @@ namespace prune {
         continue;
       }
 
-      const float screen_x = static_cast<float>(viewport.screen_x) +
-                             ((object.transform.x - camera.x) * zoom);
+      const SDL_Rect rect = context.camera->screen_rect(object);
 
-      const float screen_y = static_cast<float>(viewport.screen_y) +
-                             ((object.transform.y - camera.y) * zoom) - 18.0f;
+      const float screen_x = static_cast<float>(viewport.screen_x + rect.x);
+      const float screen_y =
+          static_cast<float>(viewport.screen_y + rect.y) - 18.0f;
 
       const ImVec2 pos{screen_x, screen_y};
       draw_list->AddText(ImVec2(pos.x + 1.0f, pos.y + 1.0f),

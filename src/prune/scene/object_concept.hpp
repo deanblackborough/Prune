@@ -49,6 +49,11 @@ namespace prune {
       return object.semantics.concept_id == scene_text.id;
     }
 
+    [[nodiscard]] inline bool
+    supports_camera_anchor(const GameObject& object) noexcept {
+      return is_text(object) || object.semantics.concept_id == scene_object.id;
+    }
+
     [[nodiscard]] inline ObjectConcept
     fallback_for(const GameObject& object) noexcept {
       if (is_text(object)) {

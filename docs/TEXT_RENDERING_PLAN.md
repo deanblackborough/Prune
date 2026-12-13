@@ -1,9 +1,8 @@
 # Text rendering: first-pass plan
 
-Status: agreed in review. Slices 0 to 4 are built; slice 5 is not. This is item 1 of "Next up" in
-[NOTES.md](../NOTES.md). Once it is built the lasting rationale moves to [DECISIONS.md](../DECISIONS.md)
-and this file becomes the implementation record, as [BACKGROUND_PLAN.md](BACKGROUND_PLAN.md) did for
-the background image.
+Status: agreed in review. All six slices (0 to 5) are built. The lasting rationale is in
+[DECISIONS.md](../DECISIONS.md), and this file is the implementation record, as
+[BACKGROUND_PLAN.md](BACKGROUND_PLAN.md) is for the background image.
 
 ## Goal
 
@@ -386,6 +385,48 @@ counter fits").
    * Docs: a tooling decision in DECISIONS.md (camera-anchored objects are positioned in view pixels and
      edited in the inspector); NOTES.md drops HUD-anchored text from "Text extras" and from the
      collectibles blockers; README ticks HUD text and leaves runtime-driven text open.
+   * Built: everything above, with these details.
+     * `set_render_anchor(object, anchor)` is a free function in `game_object.{hpp,cpp}` that sets the
+       anchor and clears `collision.solid` when it is Camera. The inspector and the tests both call it, so
+       the clear-solid rule is tested without ImGui. A new `TrackedField::Anchor` labels the undo entry
+       "Change anchor" and counts a change to the anchor or to `solid`.
+     * The Anchor combo is also shown for an object that is already camera-anchored, whatever its
+       concept, so a hand-edited file that anchored a platform can still be switched back. The loader
+       checks only the solid rule, as planned, not the concept.
+     * `screen_rect` and `screen_bounds` are the only conversions the renderer, the selection outline,
+       the selection bounds, the hit tests and the role-label overlay use. The role labels now sit at
+       whole pixels because they use `screen_rect` instead of the old float maths, so they can move by up
+       to half a pixel for world objects too.
+     * A selection that includes a camera-anchored object has no group move handle, and body-dragging
+       the others in that selection is refused, in both the renderer and `SceneInteraction`. The plan
+       did not cover groups.
+     * The sort in `render()` puts camera-anchored objects after everything else, ordered by z-index
+       among themselves, whether or not they are runtime objects.
+     * `frame_editor_camera` skips camera-anchored objects and does nothing when there are only those,
+       and `is_space_free` skips them. The editor camera is untouched in the only-HUD case.
+     * Tests: `screen_space_tests.cpp` has 9 cases (world matches the old conversion, rounding, no change
+       with camera x, y, zoom or mode, rotated bounds, `set_render_anchor`, `supports_camera_anchor`).
+       `authoring_contract_tests.cpp` has 15 more: round trip, absent anchor loads as world and is
+       written back, unknown anchor and solid camera-anchored rejected with the scene untouched, undo and
+       redo of an anchor change, clone, framing with and without a HUD object, framing with only HUD
+       objects, spawn placement, a camera-anchored survive-play-save-load case in each scene type, and
+       four that drive `SceneInteraction` through `update_editor` with synthetic mouse and key events: a
+       click does not pick a HUD object over a world object, a body drag does nothing, scale and rotate
+       handle drags do nothing (each with a world-object control that does change), and Ctrl+Right nudges
+       it in pixels. 137 cases in all, up from 113.
+     * Verified headlessly with a throwaway program on a software renderer: a camera-anchored text
+       object draws identical frames at seven camera settings (four editor, three game, zooms 0.5 to 4),
+       while the same text anchored to the world differs at all six that move it; the HUD frame equals the
+       world frame at camera (0, 0, zoom 1), so the font is opened at exactly `size_px`; a rotated HUD
+       label stays inside its rotated box; a HUD label shows through a z-index 100 world rectangle;
+       two HUD rectangles obey z-index; a selected HUD object shows its outline but no scale handles (a
+       world object shows 512 handle pixels); and the collision overlays draw nothing for it. A second
+       throwaway program drove the real inspector under ImGui: clicking Camera in the combo records one
+       "Change anchor" that clears `solid`, undo and redo restore it, choosing World again records a second
+       change and choosing the same value records none, the combo is hidden for a platform and shown for
+       a camera-anchored one, and it does nothing while running.
+     * Not checked here: the click-through on a real window (the outliner flow, the hint text, how it
+       looks at different editor zooms), the Windows build, and the CI legs.
 
 ## Where the coin counter fits
 

@@ -30,6 +30,7 @@ namespace prune::tooling::editor::tracked_property_table {
     Text,
     FontSize,
     Font,
+    Anchor,
   };
 
   class ObjectEditTracker {

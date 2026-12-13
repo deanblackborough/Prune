@@ -63,6 +63,37 @@ namespace prune {
       }
     }
 
+    const char* to_string(RenderAnchor anchor) noexcept {
+      switch (anchor) {
+      case RenderAnchor::Camera:
+        return "camera";
+      case RenderAnchor::World:
+      default:
+        return "world";
+      }
+    }
+
+    bool parse_render_anchor(const YAML::Node& node, RenderAnchor& out) {
+      if (!node) {
+        out = RenderAnchor::World;
+        return true;
+      }
+
+      const std::string value = node.as<std::string>();
+
+      if (value == "world") {
+        out = RenderAnchor::World;
+        return true;
+      }
+
+      if (value == "camera") {
+        out = RenderAnchor::Camera;
+        return true;
+      }
+
+      return false;
+    }
+
     bool parse_render_type(const YAML::Node& node, RenderType& out) {
       if (!node) {
         return false;
@@ -227,6 +258,7 @@ namespace prune {
       node["collision"]["solid"] = object.collision.solid;
 
       node["render"]["type"] = to_string(object.render.type);
+      node["render"]["anchor"] = to_string(object.render.anchor);
       node["render"]["visible"] = object.render.visible;
       node["render"]["z_index"] = object.render.z_index;
 
@@ -409,6 +441,11 @@ namespace prune {
         return false;
       }
 
+      if (!parse_render_anchor(render["anchor"], object.render.anchor)) {
+        error = "Object render.anchor must be world or camera.";
+        return false;
+      }
+
       if (!read_required_bool(render, "visible", object.render.visible)) {
         error = "Object render.visible is missing.";
         return false;
@@ -566,6 +603,11 @@ namespace prune {
       }
 
       if (!load_object_render_from_node(node, object, error)) {
+        return false;
+      }
+
+      if (object.anchored_to_camera() && object.collision.solid) {
+        error = "A camera-anchored object cannot be solid.";
         return false;
       }
 

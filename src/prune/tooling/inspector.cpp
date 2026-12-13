@@ -10,6 +10,7 @@
 
 #include "prune/editor/editor_actions.hpp"
 #include "prune/resources/fonts.hpp"
+#include "prune/scene/object_concept.hpp"
 #include "prune/tooling/imgui/layout.hpp"
 #include "prune/tooling/imgui/property_table.hpp"
 #include "prune/tooling/inspector.hpp"
@@ -24,6 +25,11 @@ namespace prune {
         RenderType::Rectangle, RenderType::Sprite, RenderType::Text};
     constexpr std::array<const char*, 3> k_render_type_labels{"Rectangle",
                                                               "Sprite", "Text"};
+
+    constexpr std::array<RenderAnchor, 2> k_render_anchors{
+        RenderAnchor::World, RenderAnchor::Camera};
+    constexpr std::array<const char*, 2> k_render_anchor_labels{"World",
+                                                                "Camera"};
 
     [[nodiscard]] int render_type_index(RenderType type) noexcept {
       const auto found = std::ranges::find(k_render_types, type);
@@ -231,19 +237,21 @@ namespace prune {
                          "edited from the generic inspector.");
     }
 
+    const bool camera_anchored = selected->anchored_to_camera();
+
     if (tooling::imgui::layout::collapsing_header("Transform")) {
       if (tooling::imgui::property_table::begin("##transform")) {
         ImGui::BeginDisabled(!can_move);
 
         tooling::editor::tracked_property_table::drag_float(
             m_object_edit_tracker, scene, TrackedField::Position, *selected,
-            "X", "transform_x", selected->transform.x, 1.0f, 0.0f, 0.0f, "%.3f",
-            "X");
+            camera_anchored ? "Screen X" : "X", "transform_x",
+            selected->transform.x, 1.0f, 0.0f, 0.0f, "%.3f", "X");
 
         tooling::editor::tracked_property_table::drag_float(
             m_object_edit_tracker, scene, TrackedField::Position, *selected,
-            "Y", "transform_y", selected->transform.y, 1.0f, 0.0f, 0.0f, "%.3f",
-            "Y");
+            camera_anchored ? "Screen Y" : "Y", "transform_y",
+            selected->transform.y, 1.0f, 0.0f, 0.0f, "%.3f", "Y");
 
         ImGui::EndDisabled();
 
@@ -320,6 +328,30 @@ namespace prune {
         case RenderType::Text:
           draw_text_properties(scene, *selected, text_field_was_active);
           break;
+        }
+
+        if (object_concepts::supports_camera_anchor(*selected) ||
+            camera_anchored) {
+          int anchor = selected->anchored_to_camera() ? 1 : 0;
+
+          if (tooling::imgui::property_table::combo(
+                  "Anchor", "##render_anchor", anchor,
+                  k_render_anchor_labels.data(),
+                  static_cast<int>(k_render_anchor_labels.size()))) {
+            const GameObject before = *selected;
+            set_render_anchor(
+                *selected, k_render_anchors[static_cast<std::size_t>(anchor)]);
+
+            tooling::editor::tracked_property_table::commit_if_changed(
+                scene, TrackedField::Anchor, before, *selected,
+                k_render_anchor_labels[static_cast<std::size_t>(anchor)]);
+          }
+
+          if (selected->anchored_to_camera()) {
+            tooling::imgui::property_table::text_wrapped(
+                "", "Position and size are in pixels from the top-left of the "
+                    "view. It ignores camera movement and zoom.");
+          }
         }
 
         tooling::editor::tracked_property_table::drag_int(
@@ -402,8 +434,11 @@ namespace prune {
 
     if (tooling::imgui::layout::collapsing_header("Computed", false)) {
       if (tooling::imgui::property_table::begin("##computed")) {
-        const Transform screen_pos = {selected->transform.x - camera.x,
-                                      selected->transform.y - camera.y};
+        const Transform screen_pos =
+            selected->anchored_to_camera()
+                ? Transform{selected->transform.x, selected->transform.y}
+                : Transform{selected->transform.x - camera.x,
+                            selected->transform.y - camera.y};
 
         char screen_pos_buffer[64];
         std::snprintf(screen_pos_buffer, sizeof(screen_pos_buffer),
@@ -442,9 +477,11 @@ namespace prune {
         }
 
         {
+          ImGui::BeginDisabled(selected->anchored_to_camera());
           tooling::editor::tracked_property_table::checkbox(
               scene, TrackedField::Flag, *selected, "Collision Solid",
               "##solid", selected->collision.solid, "Collision Solid");
+          ImGui::EndDisabled();
         }
         ImGui::EndDisabled();
 
