@@ -155,6 +155,10 @@ namespace prune::simple_shooter_concepts {
   }
 
   ObjectConcept describe_object(const GameObject& object) noexcept {
+    if (object_concepts::is_text(object)) {
+      return object_concepts::scene_text;
+    }
+
     ObjectConcept result = describe(kind_for(object));
 
     if (object.identity.type == GameObjectType::Runtime) {

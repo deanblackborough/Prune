@@ -5,6 +5,11 @@
 
 namespace prune {
 
+  int max_object_size(const GameObject& object) noexcept {
+    return object.render.type == RenderType::Text ? k_max_text_box_size
+                                                  : k_max_object_size;
+  }
+
   RectF GameObject::bounds() const noexcept {
     const float w = static_cast<float>(size.width);
     const float h = static_cast<float>(size.height);

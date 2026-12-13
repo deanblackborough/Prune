@@ -1,6 +1,6 @@
 # Text rendering: first-pass plan
 
-Status: agreed in review. Slice 0 is built; the rest is not. This is item 1 of "Next up" in
+Status: agreed in review. Slices 0 and 1 are built; the rest are not. This is item 1 of "Next up" in
 [NOTES.md](../NOTES.md). Once it is built the lasting rationale moves to [DECISIONS.md](../DECISIONS.md)
 and this file becomes the implementation record, as [BACKGROUND_PLAN.md](BACKGROUND_PLAN.md) did for
 the background image.
@@ -40,8 +40,10 @@ counter fits").
     belongs to the "authored vs. runtime field ownership" step in NOTES.md, not to this pass.
 * **Concept: one shared `scene.text`**, defined in `object_concept.hpp` beside `scene.object`, rather
   than a concept per scene type. Text means the same thing everywhere: non-solid, no behaviour (empty
-  `runtime.behaviour`). Each scene's `describe_object` (three copies, same shape) checks it first, so
-  the inspector says "Text" instead of "No Platformer concept is assigned".
+  `runtime.behaviour`). The platformer's and shooter's `describe_object` check it first, so the inspector
+  says "Text" instead of "No Platformer concept is assigned". Artillery has no generic-object entry in its
+  concepts, so its unknown-object path already ends in `object_concepts::fallback_for`, which now knows
+  about text.
 * **The object's size is the text box, and the font size is separate.** `size.width/height` stay the
   authored box in world units, so picking, the selection outline, the scale tool and the rotation pivot
   all work unchanged. `size_px` is the font size, set in the Text section of the inspector; the scale tool
@@ -133,8 +135,8 @@ counter fits").
    * Verified on the Mac: the `mac-debug-local` preset configures and builds `Prune` and `PruneTests`,
      and the suite passes (73 test cases). A throwaway program (not committed), linked against the vcpkg
      SDL_ttf, opened both bundled fonts at sizes 8, 16 and 48 and rendered a string with each. The app
-     starts under the dummy video driver with the software renderer and exits cleanly on SIGTERM. The
-     Windows, Linux (GCC and Clang) and sanitizer legs have not run yet, because they need a push.
+     starts under the dummy video driver with the software renderer and exits cleanly on SIGTERM. CI is
+     green on every leg: Windows MSVC, Linux GCC and Clang, and both sanitizer jobs.
 
 1. **Data, font registry and persistence**
    * `game_object.hpp`: `RenderType::Text`, `TextVisual`, `RenderData::text` and `max_object_size()`.
@@ -143,8 +145,8 @@ counter fits").
    * New `src/prune/resources/fonts.{hpp,cpp}` with `FontResource`, `font_resources()` and
      `find_font_resource()`, holding the `game` and `debug` entries. `fonts.cpp` goes in
      `prune_runtime`.
-   * `object_concept.hpp`: `scene_text` and an `is_text` check; each scene's `describe_object` consults
-     it first.
+   * `object_concept.hpp`: `scene_text` and an `is_text` check, which `fallback_for` also uses. The
+     platformer's and shooter's `describe_object` consult it first; artillery needs nothing, below.
    * New `src/prune/scene/text_factory.{hpp,cpp}`: `create_text()` builds the default object. Shared
      rather than per scene, named to match the existing `*_factory` files. `WorldScene` gains a
      protected `add_text_at_view_center()` that places it with `first_free_view_center_spawn_position`,
@@ -160,6 +162,27 @@ counter fits").
      colour rejected; clone copies the visual; an edit, undo and redo, with the usual pattern of mutating
      through the scene and then recording the command; and a text object surviving Play, Stop and Reset
      and a save/load in each of the three scene types.
+   * Built: everything above, with these details.
+     * Artillery's `describe_object` needed no explicit check. It has no generic-object kind, so anything
+       that is not a tank, terrain line or projectile already goes through `object_concepts::fallback_for`,
+       which now returns `scene_text` for a text object. The platformer and shooter needed the explicit
+       check because their generic kind returns `scene_object`. The templated concept test covers all three
+       scene types, artillery included.
+     * `add_text_at_view_center()` is on `WorldScene` as planned, but nothing calls it until slice 3 adds
+       the Add menu entries. The tests reach it through the test scene's own wrapper.
+     * The loader also rejects a missing `render.text` block, a missing `text`, `font_key` or `size_px`,
+       and a `colour` that is not three finite numbers. A string of exactly `k_max_text_length` bytes
+       loads; one byte more does not.
+     * `inspector.cpp` only gained an empty `case RenderType::Text` so the switch stays exhaustive. The
+       Render Type combo still maps anything that is not Rectangle to index 1, so a text object shows as
+       "Sprite" there until slice 3 replaces the ternaries. Viewing it changes nothing.
+     * `SceneRenderer::draw_object` still ignores `Text` through its `default` branch, so a text object
+       draws nothing, though its selection outline still shows, until slice 2.
+     * Object width and height are still not clamped on load, as before; the raised caps only affect the
+       sliders, the resize drag and the grid maximum. Slice 3 gives text boxes their 1024.
+   * Verified on the Mac: 17 new test cases, 90 in all, 17,237 assertions, all passing. clang-format
+     (Apple 21.0.0, the pinned 22.1.3 being unavailable) reports nothing to change in `src/` or
+     `tests/`. The CI legs have not run for this slice.
 
 2. **Rendering**
    * New `src/prune/scene/text_layout.{hpp,cpp}` in `prune_runtime`: pure functions, so they are unit

@@ -86,6 +86,7 @@ namespace prune {
     first_free_view_center_spawn_position(const GameObject& object) const;
     [[nodiscard]] bool
     is_space_free(const GameObject& candidate) const noexcept;
+    [[nodiscard]] GameObjectId add_text_at_view_center();
 
     virtual void on_scene_enter() {}
     virtual void update_runtime(WorldState& world, float dt, const Input& input,

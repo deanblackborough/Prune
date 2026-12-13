@@ -265,6 +265,9 @@ namespace prune {
                 "##sprite_flip_x", selected->render.sprite.flip_x, "Flip X");
           }
           break;
+
+        case RenderType::Text:
+          break;
         }
 
         tooling::editor::tracked_property_table::drag_int(

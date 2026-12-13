@@ -36,8 +36,25 @@ namespace prune {
         false,
         false};
 
-    [[nodiscard]] inline constexpr ObjectConcept
+    inline constexpr ObjectConcept scene_text{
+        "scene.text",
+        "Text",
+        "Text placed in the scene for display. It has no behaviour of its own.",
+        "Does not collide.",
+        false,
+        true,
+        true};
+
+    [[nodiscard]] inline bool is_text(const GameObject& object) noexcept {
+      return object.semantics.concept_id == scene_text.id;
+    }
+
+    [[nodiscard]] inline ObjectConcept
     fallback_for(const GameObject& object) noexcept {
+      if (is_text(object)) {
+        return scene_text;
+      }
+
       return object.identity.type == GameObjectType::Runtime ? runtime_object
                                                              : scene_object;
     }

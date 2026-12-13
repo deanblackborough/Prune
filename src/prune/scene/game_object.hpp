@@ -27,7 +27,7 @@ namespace prune {
 
   enum class Direction { Up = 0, Down, Left, Right };
 
-  enum class RenderType { Rectangle = 0, Sprite };
+  enum class RenderType { Rectangle = 0, Sprite, Text };
 
   struct Transform {
     float x = 0.0f;
@@ -65,6 +65,13 @@ namespace prune {
     bool flip_x = false;
   };
 
+  struct TextVisual {
+    std::string text = std::string(k_default_text);
+    std::string font_key = std::string(k_default_font_key);
+    int size_px = k_default_text_size;
+    float color[3] = {1.0f, 1.0f, 1.0f};
+  };
+
   struct RenderData {
     RenderType type = RenderType::Rectangle;
     bool visible = true;
@@ -72,6 +79,7 @@ namespace prune {
 
     RectangleVisual rectangle{};
     SpriteVisual sprite{};
+    TextVisual text{};
   };
 
   struct ObjectIdentity {
@@ -116,5 +124,7 @@ namespace prune {
 
     [[nodiscard]] RectF bounds() const noexcept;
   };
+
+  [[nodiscard]] int max_object_size(const GameObject& object) noexcept;
 
 } // namespace prune
