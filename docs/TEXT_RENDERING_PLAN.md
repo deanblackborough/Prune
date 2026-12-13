@@ -1,6 +1,6 @@
 # Text rendering: first-pass plan
 
-Status: agreed in review. Slices 0 to 3 are built; the rest are not. This is item 1 of "Next up" in
+Status: agreed in review. Slices 0 to 4 are built; slice 5 is not. This is item 1 of "Next up" in
 [NOTES.md](../NOTES.md). Once it is built the lasting rationale moves to [DECISIONS.md](../DECISIONS.md)
 and this file becomes the implementation record, as [BACKGROUND_PLAN.md](BACKGROUND_PLAN.md) did for
 the background image.
@@ -314,6 +314,28 @@ counter fits").
      ticked "text objects in world space" and an open "HUD and runtime-driven text".
    * Credit both fonts in the README's links list (Irish Grover, Apache 2.0; JetBrains Mono, OFL 1.1).
      Their licence files are already in `assets/fonts`.
+   * Built: everything above, with these details.
+     * DECISIONS.md has an "SDL2_ttf" entry in Technology decisions, between SDL2_image and Dear ImGui.
+       It gives the decision, why, why not a bitmap font, Dear ImGui's renderer and MSDF, and when to
+       revisit, and records the vcpkg 2.24.0 against Ubuntu 2.22.0 difference. The second entry, "Text is
+       an authored object whose size is its box, rasterised at screen size", is in Tooling decisions after
+       the background entry. Besides the plan's reasoning it records the consequences found while
+       building: the 512 px raster cap, the 4096 px texture width cap, only the active render type's
+       block being saved, and the glyph coverage limits.
+     * The camera anchor is not in either entry, because it is not built. The tooling entry names it under
+       "Revisit when", and slice 5 will add to it.
+     * NOTES.md no longer lists text rendering in "Next up", so the list is renumbered and the
+       cross-reference to "item 4" is now "item 3". Medium term has a "Text extras" item holding
+       HUD-anchored text, runtime-driven text, wrapping, auto-sizing, alignment, outline or shadow, more
+       fonts with a per-font minimum size, and fallback fonts and emoji. The collectibles paragraph and
+       the "Polished sample scenes" item now name HUD and runtime-driven text as what is missing.
+     * README: SDL2_ttf is in the intro, the dependency sentence, the Linux package line, the
+       troubleshooting hint and the acknowledgements, with Irish Grover and JetBrains Mono credited
+       beside their licence files. There is a text objects line in the feature list, "text objects" joins
+       the near-term focus sentence, and the checklist item is split into a ticked "text objects placed
+       in the world" and an open "HUD text anchored to the screen and text driven by runtime state".
+     * Both font links are to the upstream project pages: Irish Grover on Google Fonts (not opened from
+       here, so worth a click) and JetBrains Mono on GitHub.
 
 5. **Camera anchor (HUD text)**
    * Lands after slice 3 and independently of slice 4, so the docs in slice 4 describe text as
@@ -403,8 +425,11 @@ with the collectibles in "Polished sample scenes".
   the SIL Open Font Licence 1.1, which asks for the copyright line and licence to travel with the font;
   `JetBrainsMono-LICENSE.txt` has both. Each font now sits beside its licence, so slice 4 only credits
   them in the README.
-* **A display face for the game font.** Irish Grover is decorative, so how it reads at small sizes is
-  for the click-through to judge by eye. The Debug font is the plain alternative. Its coverage is
+* **A display face for the game font.** Irish Grover is decorative, so how it reads at small sizes was
+  left to the click-through. Judged by eye in the editor: the Game font reads well down to size 8 and
+  the Debug font down to about 5. That is good enough for now, so `k_min_text_size` stays at 4 for both
+  fonts and nothing in the inspector enforces a per-font minimum. Telling a font its own floor, and
+  offering more faces, belongs with the asset library and its management. Irish Grover's coverage is
   Latin-1 only, so Greek, Cyrillic and emoji draw as boxes in the Game font (see below).
 * **Missing glyphs.** Emoji and anything outside the font's coverage draw as boxes. The Dear ImGui input
   field uses its own glyph ranges (Latin by default), so non-Latin text can look wrong while typing even
@@ -420,4 +445,6 @@ with the collectibles in "Polished sample scenes".
 
 ## Still open
 
-Nothing blocks slice 0. How Irish Grover reads at small sizes is a call for the click-through.
+Nothing blocks the remaining slices. The click-through found the Game font readable down to size 8 and
+the Debug font down to about 5, which is accepted for now; more fonts, and a per-font minimum size if it
+turns out to matter, wait for the asset library.

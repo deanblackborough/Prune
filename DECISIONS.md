@@ -116,6 +116,43 @@ A custom asset pipeline would be premature. The current goal is proving scene ty
 
 ---
 
+## SDL2_ttf
+
+### Decision
+
+Use SDL2_ttf to draw text. A string is rendered to a surface with FreeType, uploaded as a texture and drawn through the same `SDL_Renderer` as rectangles and sprites.
+
+Fonts are TrueType files in `assets/fonts`, looked up by key through a `fonts` table (key, path, label) in the same shape as the sprite and background tables. Two ship today: `game` (Irish Grover, Apache 2.0) and `debug` (JetBrains Mono NL, SIL OFL 1.1). Each sits beside its licence file.
+
+### Why
+
+Text needs to scale to any size, be anti-aliased, cover accented Latin text, and sit in the scene between objects in z order. SDL2_ttf does that with no new rendering path, it is the same family as SDL2 and SDL2_image, and it installs the same way (the vcpkg port `sdl2-ttf` on Windows, `libsdl2-ttf-dev` on Linux). Its only real dependency is FreeType.
+
+The version is not the same everywhere. vcpkg's port at the pinned baseline is 2.24.0 and Ubuntu 24.04 ships 2.22.0. Prune only calls `TTF_Init`, `TTF_Quit`, `TTF_OpenFont`, `TTF_CloseFont`, `TTF_MeasureUTF8` and `TTF_RenderUTF8_Blended`, which exist in both, and CI builds against both.
+
+### Why not a bitmap font
+
+A bitmap font adds no dependency and matches the pixel-art sprites, but every size and every glyph has to be drawn by hand. That is the wrong trade for a tool where children type whatever they like.
+
+### Why not Dear ImGui's font renderer
+
+ImGui draws through its own draw lists over the whole window, not into the scene's render target. Its text could not sit between world objects in z order or scroll and zoom with the camera.
+
+### Why not MSDF
+
+Multi-channel signed distance field atlases scale crisply with no re-rasterising and make outlines and glows cheap, but they are drawn by a fragment shader, and SDL2's 2D renderer cannot run custom shaders. Doing it properly means leaving `SDL_Renderer` for text (raw OpenGL, or a move to SDL3's GPU rendering), an offline atlas generator, and our own layout and kerning. That is far more than the first text feature needs.
+
+The saved fields (string, font key, size, colour) are the same either way, so moving later would not change scene files.
+
+### Revisit when
+
+- Prune moves to a shader-capable renderer, which would make MSDF worth a look.
+- Text needs wrapping, outline or shadow, fallback fonts, or complex shaping. SDL2_ttf has outline support, and HarfBuzz is an optional feature of the port.
+- The asset browser replaces the hard-coded `fonts` table, or a font needs its own minimum size. The click-through found the Game font readable down to size 8 and the Debug font down to about 5.
+- Ubuntu's packaged version lags far enough that a call Prune needs is missing.
+
+---
+
 ## Dear ImGui
 
 ### Decision
@@ -937,6 +974,51 @@ The hide toggle is a view option rather than authored data because it answers "d
 - An asset browser replaces the hard-coded `backgrounds` table.
 - Level-sized images hit a GPU texture limit, or the one-off decode hitch when an image is first shown becomes noticeable.
 - The Smooth seams matter in practice.
+
+---
+
+## Text is an authored object whose size is its box, rasterised at screen size
+
+### Decision
+
+Text is a `GameObject` with `render.type: text` and a `TextVisual` in `RenderData`: a string, a font key, a font size in world units and a colour. It is a third sibling to the rectangle and sprite visuals, not a separate system.
+
+- **One shared concept.** `scene.text` is defined in `object_concept.hpp` beside `scene.object`: non-solid, no behaviour. Every scene type uses it, and a scene only has to check for it in its `describe_object`.
+- **The object's size is the text box, and the font size is separate.** `size.width` and `size.height` are the authored box in world units. The font size is its own field in the Text section of the inspector, and the scale tool only changes the box. Text is a single line, aligned to the box's top-left and cropped at the box edge, so what you see is what you can pick.
+- **Rasterised at screen size.** The font is opened at `round(size_px * zoom)` pixels, capped at 512, and the result is drawn 1:1. White glyphs are tinted with `SDL_SetTextureColorMod`, as rectangles are, so changing the colour never re-rasterises.
+- **A small cache, swept every frame.** Textures are keyed by font key, raster size and string. At the end of each render everything that was not drawn that frame is destroyed, so the cache stays bounded by the text on screen and a zoom change frees the previous zoom's textures with no extra bookkeeping.
+- **Limits.** Font size 4 to 128, a string of at most 512 bytes with no control characters, and a box cap of 1024 for text. The cap for every other object rose from 256 to 512 in the same change, through a `max_object_size(object)` helper that the inspector's Width and Height sliders and the scale tool both use. The grid size limit follows `k_max_object_size`.
+- **Authoring.** An Add menu entry in every scene places a text object at the view centre with a default z-index of 20. The Render panel's Type combo gains Text, and its Text section edits the string, font, font size and colour. Text edits are undoable as one step per committed edit, using the existing `ObjectChange`.
+
+### Why
+
+An object, not a UI layer, so selection, move, scale, rotate, z-index, the outliner, clone, delete, save/load and undo all work without new code. `ObjectChange` snapshots the whole `GameObject`, so text needed no new command payload and no new editor state.
+
+The box and the font size are separate because the alternatives make `size` derived data. An auto-sized box has to be kept in sync on every edit and on load, and wrapping brings reflow questions at every zoom. Both can be added later without changing the saved fields.
+
+Rasterising at screen size beat scaling a world-size texture because the platformer's game camera runs at zoom 3. A 16 px glyph texture scaled 3x is blocky with nearest filtering and blurry with linear.
+
+One shared concept beat a concept per scene type because text means the same thing everywhere. The alternative would have been three copies of the same description.
+
+### Consequences
+
+- A text object is invisible if its box is smaller than a glyph, and text longer than the box is cut off until the box is widened.
+- Past a 512 px font on screen the text stops growing while the box keeps scaling. That needs something like a 128 px font at 4x zoom.
+- A texture is never wider than 4096 pixels. Without that cap a 512-byte string at the 512 px raster cap would ask for a surface of about 130,000 by 600 pixels, roughly 300 MB. The string is cut at a character boundary and the box crop hides the rest, so text wider than 4096 screen pixels is cut there even if the box is wider.
+- Textures use linear scaling, so rotated text is smoothed. At 1:1 with no rotation that looks the same as nearest.
+- An unknown font key in a scene file is a load error, as it is for sprites and backgrounds. A font file that is missing or will not open draws nothing, without saying so.
+- Loading clamps the font size and colour, and rejects a string over 512 bytes, one containing control characters, and a colour that is not three finite numbers.
+- Only the active render type's block is saved. Switching a text object to a rectangle, saving, and loading loses its string, the same as a sprite key is lost on a rectangle. In a session, undo keeps everything because it snapshots the whole object.
+- Glyphs a font lacks draw as its missing-glyph box. Irish Grover covers Basic Latin and Latin-1 but no Greek or Cyrillic. The Dear ImGui text field uses its own glyph ranges, so non-Latin text can look wrong while typing even though the stored string and the drawing are fine.
+- Left out on purpose: wrapping, multiple lines, auto-sizing the box, alignment, outline or shadow, alpha on the colour, editing on the canvas, emoji and fallback fonts.
+
+### Revisit when
+
+- Text is wanted on the screen rather than in the world, such as a HUD label. That is a camera anchor on the object, planned as the last slice of `docs/TEXT_RENDERING_PLAN.md`.
+- Text should show runtime state, such as a coin counter. The live string is then runtime data and belongs to the "authored vs. runtime field ownership" step in NOTES.md.
+- Wrapping, multiple lines or an auto-sized box are wanted.
+- Text over a busy background is hard to read, which would call for an outline or shadow.
+- A fallback font or emoji support is needed.
 
 ---
 

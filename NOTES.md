@@ -20,27 +20,27 @@ exists — are recorded in [DECISIONS.md](DECISIONS.md), not here. This file is 
 ## Next up
 
 Feature work has resumed. The rotate tool landed first (see "Rotated objects collide as oriented
-rectangles; picking and outlines use the bounding box" in [DECISIONS.md](DECISIONS.md)), and
-background image support is the second (see "Scene backgrounds are scene-wide authored data,
-anchored to the world by their top-left corner"). Roughly in this order, since each later item leans
-on something earlier:
+rectangles; picking and outlines use the bounding box" in [DECISIONS.md](DECISIONS.md)), background
+image support is the second (see "Scene backgrounds are scene-wide authored data, anchored to the
+world by their top-left corner"), and text objects the third (see "Text is an authored object whose
+size is its box, rasterised at screen size"). Roughly in this order, since each later item leans on
+something earlier:
 
-1. Text rendering
-2. Animated sprites — sprite sheets with named clips (idle, run, jump, fall), a per-object
+1. Animated sprites — sprite sheets with named clips (idle, run, jump, fall), a per-object
    playback frame, and the platformer picking the clip from state it already computes. The
    platformer tracks `motion.facing`, but drawing only honours the authored `flip_x`, so the player
    does not mirror when running left; the runtime flip has to come from facing without touching the
    authored value, and that gap closes here. Needs the authored vs. runtime field ownership step
    (see "Carried over" below) first, because the current frame and timer are runtime data.
-   Clips must exist before events can trigger them (item 4), and animation is the biggest
+   Clips must exist before events can trigger them (item 3), and animation is the biggest
    visible payoff for the sample scenes.
-3. Behaviour toggles for authored objects — unblocked by explicit object concept identity.
-4. Authored event management and event-driven reactions
-5. Scene layering, rendering, and collision
-6. Grouping
-7. Prefabs/templates
-8. Asset browser
-9. Playable export (native and WebAssembly) — architecturally unblocked now that
+2. Behaviour toggles for authored objects — unblocked by explicit object concept identity.
+3. Authored event management and event-driven reactions
+4. Scene layering, rendering, and collision
+5. Grouping
+6. Prefabs/templates
+7. Asset browser
+8. Playable export (native and WebAssembly) — architecturally unblocked now that
    `prune_runtime` has no editor/ImGui dependency.
 
 Platformer collectibles are not a numbered item. They are a platformer slice feature built on
@@ -48,10 +48,11 @@ the same pattern as hazards (an authored, non-solid object with a concept, a fac
 overlap test, like `touches_hazard`), so they need no engine work. A bare version is possible
 now: overlap deactivates the pickup in the live world, a counter in the platformer's runtime
 state increments, and a scene event plays a sound. Reset and Stop bring pickups back because the
-live world is rebuilt from the authored store. The finished version waits on three items above:
-a visible "Coins: 3" needs text rendering, a spinning coin needs animated sprites, and
-author-configurable reactions need authored events. Build the full version with "Polished sample
-scenes" rather than twice.
+live world is rebuilt from the authored store. The finished version waits on two items above and
+on text extras: text rendering now exists, so what is missing for a visible "Coins: 3" is a text
+object anchored to the screen and one whose string comes from runtime state (see "Text extras"
+below). A spinning coin needs animated sprites, and author-configurable reactions need authored
+events. Build the full version with "Polished sample scenes" rather than twice.
 
 ## Carried over, feature-triggered
 
@@ -109,10 +110,15 @@ Pending:
 * Background extras: a background colour, a parallax scroll factor, and telling the user when a
   background image failed to load (the image itself has landed)
 * Simplified asset management
-* Text rendering
+* Text extras: HUD-anchored text (a text object positioned from the screen rather than the world,
+  planned as the last slice of [docs/TEXT_RENDERING_PLAN.md](docs/TEXT_RENDERING_PLAN.md)),
+  runtime-driven text (the live string is runtime state, so it needs the authored vs. runtime field
+  ownership step in "Carried over"), wrapping and multiple lines, auto-sizing the box, alignment,
+  outline or shadow, more fonts and a per-font minimum size (with the asset browser), and fallback
+  fonts and emoji
 * Behaviour toggles for authored objects
-* Polished sample scenes (the platformer's collectibles and a coin counter belong here once text
-  rendering and animated sprites exist; see "Next up")
+* Polished sample scenes (the platformer's collectibles and a coin counter belong here once HUD and
+  runtime-driven text and animated sprites exist; see "Next up")
 * Authored event management and event-driven reactions (configure the existing audio path, spawn objects, play animation, screen effects, etc.)
 * Asset browser
 * Animated sprites/facing support (promoted to item 2 of "Next up"; per-scene clip tables can start
