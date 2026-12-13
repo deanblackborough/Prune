@@ -59,12 +59,17 @@ counter fits").
     everything not used that frame is destroyed, so the cache stays bounded by the text visible right
     now and a zoom change frees the previous zoom's textures without any extra bookkeeping.
 * **Fonts: a `fonts` table**, same shape as `resources/backgrounds.cpp` (key, path, label), so adding a
-  font is data. Two entries to start: "Game", the default, and "Debug", JetBrains Mono, already in
-  `assets/fonts` for Dear ImGui. An unknown `font_key` on load is a load error, matching sprites and
+  font is data. Two entries to start: `game` ("Game", the default) and `debug` ("Debug"). Their files
+  are already in `assets/fonts`: `IrishGrover-Regular.ttf`, and `JetBrainsMonoNL-Regular.ttf`, which
+  Dear ImGui loads too. An unknown `font_key` on load is a load error, matching sprites and
   backgrounds, and the inspector's Font combo is always shown.
   * Game font: Irish Grover, a playful display face. It is a smooth outline font rather than a pixel
     font, which suits this scheme because the raster size is `size_px * zoom` and pixel fonts look
-    uneven at sizes that are not a multiple of their native size. The file is added by hand.
+    uneven at sizes that are not a multiple of their native size. The file is a single static Regular
+    style, so there are no variable-font axes to worry about.
+  * Coverage: Irish Grover has all of Basic Latin and Latin-1, so English and accented Western European
+    text work, plus a few Latin Extended-A letters and the euro sign. It has no Greek or Cyrillic;
+    JetBrains Mono covers most of Latin Extended-A and a good part of both.
 * **Rotation** uses `SDL_RenderCopyEx` with an explicit centre at the box centre, so text turns with its
   box exactly as `GameObject::bounds()` assumes.
 * **Camera anchor, last.** Slice 5 adds `RenderData::anchor` (`world` or `camera`). A camera-anchored
@@ -113,8 +118,8 @@ counter fits").
    * `TTF_Init()` after `IMG_Init` in `App::init_sdl`, `TTF_Quit()` first in `App::shutdown_sdl`. A failed
      `TTF_Init` unwinds as image init does (quit what was started, then throw).
    * Done means: the Windows, Linux (GCC and Clang) and both sanitizer legs build and pass with the
-     library linked, and on the Mac the app starts and `TTF_OpenFont` succeeds on
-     `assets/fonts/JetBrainsMonoNL-Regular.ttf`. Worth landing on its own: it is the part that can fail
+     library linked, and on the Mac the app starts and `TTF_OpenFont` succeeds on both bundled fonts
+     (`IrishGrover-Regular.ttf` and `JetBrainsMonoNL-Regular.ttf`). Worth landing on its own: it is the part that can fail
      for reasons unrelated to the feature (the pinned vcpkg baseline, the port's default features, CI
      time).
    * Check that the port exists at the pinned baseline `cb2981c` and what it pulls in. If the default
@@ -125,7 +130,8 @@ counter fits").
    * `core/defaults.hpp`: the text limits, the raised `k_max_object_size`, `k_max_text_box_size` and the
      default font key.
    * New `src/prune/resources/fonts.{hpp,cpp}` with `FontResource`, `font_resources()` and
-     `find_font_resource()`. `fonts.cpp` goes in `prune_runtime`.
+     `find_font_resource()`, holding the `game` and `debug` entries. `fonts.cpp` goes in
+     `prune_runtime`.
    * `object_concept.hpp`: `scene_text` and an `is_text` check; each scene's `describe_object` consults
      it first.
    * New `src/prune/scene/text_factory.{hpp,cpp}`: `create_text()` builds the default object. Shared
@@ -200,7 +206,8 @@ counter fits").
    * README: add SDL2_ttf to the intro line, the dependency list, the Linux package line, the
      troubleshooting hint and the links; split the "sufficient text rendering" checklist item into a
      ticked "text objects in world space" and an open "HUD and runtime-driven text".
-   * Add each font's licence text next to it (see risks).
+   * Credit both fonts in the README's links list (Irish Grover, Apache 2.0; JetBrains Mono, OFL 1.1).
+     Their licence files are already in `assets/fonts`.
 
 5. **Camera anchor (HUD text)**
    * Lands after slice 3 and independently of slice 4, so the docs in slice 4 describe text as
@@ -281,13 +288,16 @@ with the collectibles in "Polished sample scenes".
 * **Size caps.** 512 for every object and 1024 for text boxes are starting values. A 1024 box holds
   about 100 characters of the debug font at size 16, fewer at larger sizes. An object switched from Text
   to another render type keeps a width above 512 until it is edited, which is harmless.
-* **Font licences.** JetBrains Mono is under the SIL Open Font Licence 1.1. Irish Grover is listed as
-  Apache License 2.0, not the OFL, by third-party mirrors of the Google Fonts metadata, so confirm it on
-  its Google Fonts page before shipping it. Both licences ask for their text to travel with the font.
-  `assets/fonts` has none today, and JetBrains Mono is already shipped for the UI. Add one licence file
-  per font in slice 4.
-* **A display face for the game font.** Irish Grover is decorative, so check how it reads at small sizes
-  and which glyphs it covers when the file is added. The Debug font is the plain alternative.
+* **Font licences.** Irish Grover is under the Apache License 2.0, not the OFL: the licence file in
+  `assets/fonts` is the standard Apache text, which matches the listings, and the font's own name table
+  carries "Copyright (c) 2010 by Font Diner, Inc DBA Sideshow". Apache asks that recipients get a copy of
+  the licence, which the file satisfies, and no NOTICE file came with the font. JetBrains Mono is under
+  the SIL Open Font Licence 1.1, which asks for the copyright line and licence to travel with the font;
+  `JetBrainsMono-LICENSE.txt` has both. Each font now sits beside its licence, so slice 4 only credits
+  them in the README.
+* **A display face for the game font.** Irish Grover is decorative, so how it reads at small sizes is
+  for the click-through to judge by eye. The Debug font is the plain alternative. Its coverage is
+  Latin-1 only, so Greek, Cyrillic and emoji draw as boxes in the Game font (see below).
 * **Missing glyphs.** Emoji and anything outside the font's coverage draw as boxes. The Dear ImGui input
   field uses its own glyph ranges (Latin by default), so non-Latin text can look wrong while typing even
   though the stored string and the SDL_ttf drawing are fine. A fallback font is the later answer.
@@ -302,5 +312,4 @@ with the collectibles in "Polished sample scenes".
 
 ## Still open
 
-1. Adding the Irish Grover `.ttf` to `assets/fonts` by hand before slice 3 needs it, and confirming its
-   licence on the Google Fonts page.
+Nothing blocks slice 0. How Irish Grover reads at small sizes is a call for the click-through.
