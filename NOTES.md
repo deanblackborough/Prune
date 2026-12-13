@@ -116,6 +116,13 @@ Pending:
   alignment, outline or shadow, more fonts and a per-font minimum size (with the asset browser), and
   fallback fonts and emoji. For camera-anchored objects: corner and edge anchors (so a label can sit
   against the right or bottom of the view) and placing them by dragging on the canvas
+* Solid letters and words: text where each letter or word is its own game object with collision, so
+  a sentence can be built from, pushed around by, or fall as physical pieces. A sandbox mechanic for
+  children, and a possible scene option. Today a text object is one box that can already be made
+  solid (Collision Solid on world-anchored text), so this means laying a string out per glyph or per
+  word from the font's metrics, turning those pieces into objects with their own bounds, and deciding
+  how they are saved and edited. It needs the authored vs. runtime field ownership step (the pieces
+  are generated from the string, so they are runtime data) and probably behaviour toggles
 * Behaviour toggles for authored objects
 * Polished sample scenes (the platformer's collectibles and a coin counter belong here once
   runtime-driven text and animated sprites exist; see "Next up")
