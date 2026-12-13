@@ -456,7 +456,7 @@ namespace prune {
       GameObject& object = *it;
 
       if (!object.lifecycle.active || !object.render.visible ||
-          !scene.object_is_selectable(object)) {
+          object.anchored_to_camera() || !scene.object_is_selectable(object)) {
         continue;
       }
 
@@ -489,12 +489,12 @@ namespace prune {
 
     GameObject* selected =
         state.editor.selection.selected_object(state.world.objects);
-    if (!selected || !scene.object_is_scalable(*selected)) {
+    if (!selected || selected->anchored_to_camera() ||
+        !scene.object_is_scalable(*selected)) {
       return editor::tools::transform_gizmo::ScaleHandle::None;
     }
 
-    const SDL_Rect object_rect =
-        camera.world_to_screen_rect(selected->bounds());
+    const SDL_Rect object_rect = camera.screen_bounds(*selected);
     if (!rect_visible(state.editor.viewport, object_rect)) {
       return editor::tools::transform_gizmo::ScaleHandle::None;
     }
@@ -522,12 +522,12 @@ namespace prune {
 
     GameObject* selected =
         state.editor.selection.selected_object(state.world.objects);
-    if (!selected || !scene.object_is_rotatable(*selected)) {
+    if (!selected || selected->anchored_to_camera() ||
+        !scene.object_is_rotatable(*selected)) {
       return false;
     }
 
-    const SDL_Rect object_rect =
-        camera.world_to_screen_rect(selected->bounds());
+    const SDL_Rect object_rect = camera.screen_bounds(*selected);
     if (!rect_visible(state.editor.viewport, object_rect)) {
       return false;
     }
@@ -588,7 +588,8 @@ namespace prune {
 
     for (const GameObjectId id : state.editor.selection.selected_ids()) {
       const GameObject* object = state.world.objects.get_by_id(id);
-      if (!object || !scene.object_is_movable(*object)) {
+      if (!object || object->anchored_to_camera() ||
+          !scene.object_is_movable(*object)) {
         return {};
       }
 
@@ -630,7 +631,8 @@ namespace prune {
       movable_ids.reserve(state.editor.selection.selected_count());
       for (const GameObjectId id : state.editor.selection.selected_ids()) {
         const GameObject* object = state.world.objects.get_by_id(id);
-        if (!object || !scene.object_is_movable(*object)) {
+        if (!object || object->anchored_to_camera() ||
+            !scene.object_is_movable(*object)) {
           return {};
         }
 
@@ -642,12 +644,12 @@ namespace prune {
 
     GameObject* selected =
         state.editor.selection.selected_object(state.world.objects);
-    if (!selected || !scene.object_is_movable(*selected)) {
+    if (!selected || selected->anchored_to_camera() ||
+        !scene.object_is_movable(*selected)) {
       return movable_ids;
     }
 
-    const SDL_Rect object_rect =
-        camera.world_to_screen_rect(selected->bounds());
+    const SDL_Rect object_rect = camera.screen_bounds(*selected);
     const SDL_Rect selected_outline =
         editor::tools::transform_gizmo::selected_outline_rect(object_rect);
     const SDL_Rect move_handle =
@@ -677,8 +679,7 @@ namespace prune {
         continue;
       }
 
-      const SDL_Rect object_rect =
-          camera.world_to_screen_rect(object->bounds());
+      const SDL_Rect object_rect = camera.screen_bounds(*object);
       if (!rect_visible(state.editor.viewport, object_rect)) {
         continue;
       }
@@ -762,11 +763,13 @@ namespace prune {
       bottom += delta_y;
     }
 
+    const int max_size = max_object_size(object);
+
     const int width = std::clamp(static_cast<int>(std::round(right - left)),
-                                 k_min_object_size, k_max_object_size);
+                                 k_min_object_size, max_size);
 
     const int height = std::clamp(static_cast<int>(std::round(bottom - top)),
-                                  k_min_object_size, k_max_object_size);
+                                  k_min_object_size, max_size);
 
     object.size.width = width;
     object.size.height = height;

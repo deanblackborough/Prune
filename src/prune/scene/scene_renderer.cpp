@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <optional>
 #include <vector>
 
 #include <SDL_image.h>
@@ -12,6 +13,7 @@
 #include "prune/scene/collision.hpp"
 #include "prune/scene/scene.hpp"
 #include "prune/scene/scene_renderer.hpp"
+#include "prune/scene/text_layout.hpp"
 
 namespace prune {
 
@@ -58,6 +60,7 @@ namespace prune {
     }
 
     release_background_texture();
+    m_text_cache.clear();
   }
 
   void SceneRenderer::release_background_texture() noexcept {
@@ -227,6 +230,10 @@ namespace prune {
       draw_sprite_object(renderer, state, camera, object);
       break;
 
+    case RenderType::Text:
+      draw_text_object(renderer, state, camera, object);
+      break;
+
     default:
       break;
     }
@@ -236,10 +243,9 @@ namespace prune {
                                             const SceneState& state,
                                             const SceneCamera& camera,
                                             const GameObject& object) {
-    const SDL_Rect rect = camera.world_to_screen_rect(object);
+    const SDL_Rect rect = camera.screen_rect(object);
 
-    if (!is_rect_visible(state.editor.viewport,
-                         camera.world_to_screen_rect(object.bounds()))) {
+    if (!is_rect_visible(state.editor.viewport, camera.screen_bounds(object))) {
       return;
     }
 
@@ -267,10 +273,9 @@ namespace prune {
                                          const SceneState& state,
                                          const SceneCamera& camera,
                                          const GameObject& object) {
-    const SDL_Rect rect = camera.world_to_screen_rect(object);
+    const SDL_Rect rect = camera.screen_rect(object);
 
-    if (!is_rect_visible(state.editor.viewport,
-                         camera.world_to_screen_rect(object.bounds()))) {
+    if (!is_rect_visible(state.editor.viewport, camera.screen_bounds(object))) {
       return;
     }
 
@@ -285,6 +290,42 @@ namespace prune {
     } else {
       draw_sprite_fallback(renderer, rect);
     }
+  }
+
+  void SceneRenderer::draw_text_object(SDL_Renderer* renderer,
+                                       const SceneState& state,
+                                       const SceneCamera& camera,
+                                       const GameObject& object) {
+    if (!is_rect_visible(state.editor.viewport, camera.screen_bounds(object))) {
+      return;
+    }
+
+    const TextVisual& visual = object.render.text;
+    const float zoom =
+        object.anchored_to_camera() ? 1.0f : camera.active().zoom;
+    const int raster_size = text_raster_size(visual.size_px, zoom);
+
+    const TextTexture text = m_text_cache.texture(renderer, visual.font_key,
+                                                  raster_size, visual.text);
+
+    if (!text.texture) {
+      return;
+    }
+
+    const std::optional<TextLayout> layout =
+        layout_text_box(text.width, text.height, camera.screen_rect(object));
+
+    if (!layout) {
+      return;
+    }
+
+    SDL_SetTextureColorMod(text.texture,
+                           static_cast<Uint8>(visual.color[0] * 255.0f),
+                           static_cast<Uint8>(visual.color[1] * 255.0f),
+                           static_cast<Uint8>(visual.color[2] * 255.0f));
+    SDL_RenderCopyEx(renderer, text.texture, &layout->source,
+                     &layout->destination, object.transform.rotation_degrees,
+                     &layout->rotation_center, SDL_FLIP_NONE);
   }
 
   void SceneRenderer::render(SDL_Renderer* renderer, const Scene& scene,
@@ -310,6 +351,17 @@ namespace prune {
 
     std::stable_sort(draw_order.begin(), draw_order.end(),
                      [](const GameObject* lhs, const GameObject* rhs) {
+                       const bool lhs_hud = lhs->anchored_to_camera();
+                       const bool rhs_hud = rhs->anchored_to_camera();
+
+                       if (lhs_hud != rhs_hud) {
+                         return !lhs_hud;
+                       }
+
+                       if (lhs_hud) {
+                         return lhs->render.z_index < rhs->render.z_index;
+                       }
+
                        const bool lhs_runtime =
                            lhs->identity.type == GameObjectType::Runtime;
                        const bool rhs_runtime =
@@ -343,6 +395,8 @@ namespace prune {
 
       draw_multi_selection_bounds(renderer, scene, state, camera);
     }
+
+    m_text_cache.sweep();
   }
 
   void SceneRenderer::draw_debug_overlays(SDL_Renderer* renderer,
@@ -353,6 +407,10 @@ namespace prune {
         state.editor.scene_options.debug_overlays;
 
     if (!overlays.show_collision_bounds && !overlays.show_runtime_markers) {
+      return;
+    }
+
+    if (object.anchored_to_camera()) {
       return;
     }
 
@@ -455,7 +513,7 @@ namespace prune {
                                             const SceneState& state,
                                             const SceneCamera& camera,
                                             const GameObject& object) const {
-    const SDL_Rect object_rect = camera.world_to_screen_rect(object.bounds());
+    const SDL_Rect object_rect = camera.screen_bounds(object);
     if (!is_rect_visible(state.editor.viewport, object_rect)) {
       return;
     }
@@ -463,7 +521,8 @@ namespace prune {
     const SDL_Rect selected_outline =
         editor::tools::transform_gizmo::selected_outline_rect(object_rect);
     const bool show_object_handle =
-        state.editor.selection.selected_count() == 1;
+        state.editor.selection.selected_count() == 1 &&
+        !object.anchored_to_camera();
     draw_selected_gizmo(renderer, selected_outline, state.editor.editor_tool,
                         show_object_handle && scene.object_is_movable(object),
                         show_object_handle && scene.object_is_scalable(object),
@@ -513,7 +572,8 @@ namespace prune {
 
     for (const GameObjectId id : state.editor.selection.selected_ids()) {
       const GameObject* object = state.world.objects.get_by_id(id);
-      if (!object || !scene.object_is_movable(*object)) {
+      if (!object || object->anchored_to_camera() ||
+          !scene.object_is_movable(*object)) {
         return false;
       }
     }
@@ -536,8 +596,7 @@ namespace prune {
         continue;
       }
 
-      const SDL_Rect object_rect =
-          camera.world_to_screen_rect(object->bounds());
+      const SDL_Rect object_rect = camera.screen_bounds(*object);
       if (!is_rect_visible(state.editor.viewport, object_rect)) {
         continue;
       }

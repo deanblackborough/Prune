@@ -109,4 +109,27 @@ namespace prune {
         static_cast<int>(std::round(world_rect.width * zoom)),
         static_cast<int>(std::round(world_rect.height * zoom))};
   }
+
+  SDL_Rect SceneCamera::screen_rect(const GameObject& object) const noexcept {
+    if (!object.anchored_to_camera()) {
+      return world_to_screen_rect(object);
+    }
+
+    return SDL_Rect{static_cast<int>(std::round(object.transform.x)),
+                    static_cast<int>(std::round(object.transform.y)),
+                    object.size.width, object.size.height};
+  }
+
+  SDL_Rect SceneCamera::screen_bounds(const GameObject& object) const noexcept {
+    if (!object.anchored_to_camera()) {
+      return world_to_screen_rect(object.bounds());
+    }
+
+    const RectF bounds = object.bounds();
+
+    return SDL_Rect{static_cast<int>(std::round(bounds.x)),
+                    static_cast<int>(std::round(bounds.y)),
+                    static_cast<int>(std::round(bounds.width)),
+                    static_cast<int>(std::round(bounds.height))};
+  }
 } // namespace prune

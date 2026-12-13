@@ -6,7 +6,7 @@
 
 ![Prune](assets/icon.png)
 
-Prune is a C++23 live 2D editor/runtime prototype built with SDL2, SDL2_image, Dear ImGui, and yaml-cpp.
+Prune is a C++23 live 2D editor/runtime prototype built with SDL2, SDL2_image, SDL2_ttf, Dear ImGui, and yaml-cpp.
 
 It is not trying to be a traditional engine where editing happens in one mode and gameplay happens in another. The goal is a play-and-build system where the editor remains part of the runtime.
 
@@ -131,6 +131,8 @@ Prune currently has:
 - Shared Reset and Pause/Play runtime controls across all three scene slices, plus an explicit Stop state that is the only state in which authored fields can be edited
 - Explicit authored-object render ordering (z-index) with a Z Index field and +1/-1 step buttons, persisted per scene; runtime-only objects always draw on top in spawn order
 - A scene-wide background image in every scene type: choose an image, repeat it on either axis, and set its scale and offset (anchored to the world by its top-left corner, so it scrolls and zooms with the camera) from a Background section at the top of the Scene tab. Edits are undoable and saved with the scene, and an Image checkbox in the rail's Overlays block hides it while editing
+- Text objects in every scene type: add one from the Add menu, then set its string, font (Game or Debug), font size and colour from the Text section of the Render panel. The object's size is its box, so text is a single line cropped at the box edge, and it is drawn at screen resolution at any zoom. It moves, scales, rotates, clones and undoes like any other object
+- A camera anchor for generic objects such as text: set Anchor to Camera in the Render section and the object is positioned in pixels from the top-left of the view (typed as Screen X and Screen Y) and stays put as the camera moves or zooms, so it works as a HUD label. It draws on top of the world, and it is not picked or dragged on the canvas
 - Basic code-driven audio playback and scene event hooks; authored audio UI is deferred until the broader effects/reaction workflow is designed
 - Shared scene renderer, interaction, camera, state, collision, serialization, and audio foundations
 - Shared `WorldScene` foundation for scene types
@@ -203,7 +205,7 @@ The Simple Shooter slice currently proves:
 Two phases are complete: the short-term hardening pass below, and a follow-on architecture
 refactor that made the authored/runtime/editor boundary explicit and enforced (see "Current
 architecture direction" above and [DECISIONS.md](DECISIONS.md)). Feature work has resumed, with
-the rotation tool and background image support landing first.
+the rotation tool, background image support and text objects landing first.
 
 The hardening pass:
 
@@ -263,7 +265,9 @@ I will consider Prune ready for early external users when someone unfamiliar wit
 - [ ] Provide editor-facing event and reaction configuration, including audio playback.
 - [x] Support a scene-wide background image.
 - [ ] Support other scene-wide configuration such as background colour and music.
-- [ ] Add sufficient text rendering support for practical scenes.
+- [x] Support text objects placed in the world.
+- [x] Support HUD text anchored to the screen.
+- [ ] Support text driven by runtime state, such as a coin counter.
 - [ ] Introduce scene file versioning before external users create files that need long-term compatibility.
 
 ### Proof Prune works and is usable
@@ -316,7 +320,7 @@ platform; Linux (GCC 13 and Clang 18) is also built and tested in CI.
 
 ### Dependencies
 
-Prune uses SDL2, SDL2_image, and yaml-cpp. Dear ImGui is included in the repository under
+Prune uses SDL2, SDL2_image, SDL2_ttf, and yaml-cpp. Dear ImGui is included in the repository under
 `external/`.
 
 On Windows, dependencies are managed through `vcpkg.json` and resolved automatically via the
@@ -325,7 +329,7 @@ does, on Ubuntu 24.04):
 
 ```bash
 sudo apt-get install -y ninja-build gcc-13 g++-13 \
-  libsdl2-dev libsdl2-image-dev libyaml-cpp-dev catch2
+  libsdl2-dev libsdl2-image-dev libsdl2-ttf-dev libyaml-cpp-dev catch2
 ```
 
 ### Configure and build — Windows (PowerShell)
@@ -369,7 +373,7 @@ For Visual Studio generators, the executable will usually be under `build/Releas
   invocation above changes because of this — it's handled inside `CMakeLists.txt`.
 - macOS is not CI-verified, but builds locally with Clang via vcpkg, the same as Windows; the
   repository's `CMakePresets.json` has a `mac-debug` preset if you want one.
-- If CMake cannot find SDL2, SDL2_image, or yaml-cpp, check the vcpkg toolchain path (Windows) or
+- If CMake cannot find SDL2, SDL2_image, SDL2_ttf, or yaml-cpp, check the vcpkg toolchain path (Windows) or
   that the system packages above are installed (Linux).
 
 ## Acknowledgements
@@ -378,6 +382,9 @@ For Visual Studio generators, the executable will usually be under `build/Releas
 - [Dear ImGui](https://github.com/ocornut/imgui) — editor UI
 - [yaml-cpp](https://github.com/jbeder/yaml-cpp) — scene save/load
 - [SDL2_image](https://github.com/libsdl-org/SDL_image) — sprite loading
+- [SDL2_ttf](https://github.com/libsdl-org/SDL_ttf) — text rendering
+- [Irish Grover](https://fonts.google.com/specimen/Irish+Grover) by Sideshow — the Game font, under the Apache License 2.0 (`assets/fonts/IrishGrover-LICENSE.txt`)
+- [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono) — the Debug font, under the SIL Open Font License 1.1 (`assets/fonts/JetBrainsMono-LICENSE.txt`)
 - [The Cherno](https://www.youtube.com/@TheCherno) — C++ game engine architecture and editor design inspiration
 - [Kenny](https://kenney.nl/) — free game assets for prototyping
 - [jsfxr](https://sfxr.me/) - free sound effect generator for prototyping

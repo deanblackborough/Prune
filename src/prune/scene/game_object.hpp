@@ -27,7 +27,9 @@ namespace prune {
 
   enum class Direction { Up = 0, Down, Left, Right };
 
-  enum class RenderType { Rectangle = 0, Sprite };
+  enum class RenderType { Rectangle = 0, Sprite, Text };
+
+  enum class RenderAnchor { World = 0, Camera };
 
   struct Transform {
     float x = 0.0f;
@@ -65,13 +67,22 @@ namespace prune {
     bool flip_x = false;
   };
 
+  struct TextVisual {
+    std::string text = std::string(k_default_text);
+    std::string font_key = std::string(k_default_font_key);
+    int size_px = k_default_text_size;
+    float color[3] = {1.0f, 1.0f, 1.0f};
+  };
+
   struct RenderData {
     RenderType type = RenderType::Rectangle;
+    RenderAnchor anchor = RenderAnchor::World;
     bool visible = true;
     int z_index = 0;
 
     RectangleVisual rectangle{};
     SpriteVisual sprite{};
+    TextVisual text{};
   };
 
   struct ObjectIdentity {
@@ -115,6 +126,11 @@ namespace prune {
     ObjectLifecycle lifecycle{};
 
     [[nodiscard]] RectF bounds() const noexcept;
+    [[nodiscard]] bool anchored_to_camera() const noexcept;
   };
+
+  [[nodiscard]] int max_object_size(const GameObject& object) noexcept;
+
+  void set_render_anchor(GameObject& object, RenderAnchor anchor) noexcept;
 
 } // namespace prune

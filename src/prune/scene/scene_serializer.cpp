@@ -6,6 +6,7 @@
 #include <yaml-cpp/yaml.h>
 
 #include "prune/resources/backgrounds.hpp"
+#include "prune/resources/fonts.hpp"
 #include "prune/resources/sprites.hpp"
 #include "prune/scene/scene_serializer.hpp"
 
@@ -54,10 +55,43 @@ namespace prune {
       switch (type) {
       case RenderType::Sprite:
         return "sprite";
+      case RenderType::Text:
+        return "text";
       case RenderType::Rectangle:
       default:
         return "rectangle";
       }
+    }
+
+    const char* to_string(RenderAnchor anchor) noexcept {
+      switch (anchor) {
+      case RenderAnchor::Camera:
+        return "camera";
+      case RenderAnchor::World:
+      default:
+        return "world";
+      }
+    }
+
+    bool parse_render_anchor(const YAML::Node& node, RenderAnchor& out) {
+      if (!node) {
+        out = RenderAnchor::World;
+        return true;
+      }
+
+      const std::string value = node.as<std::string>();
+
+      if (value == "world") {
+        out = RenderAnchor::World;
+        return true;
+      }
+
+      if (value == "camera") {
+        out = RenderAnchor::Camera;
+        return true;
+      }
+
+      return false;
     }
 
     bool parse_render_type(const YAML::Node& node, RenderType& out) {
@@ -74,6 +108,11 @@ namespace prune {
 
       if (value == "sprite") {
         out = RenderType::Sprite;
+        return true;
+      }
+
+      if (value == "text") {
+        out = RenderType::Text;
         return true;
       }
 
@@ -219,6 +258,7 @@ namespace prune {
       node["collision"]["solid"] = object.collision.solid;
 
       node["render"]["type"] = to_string(object.render.type);
+      node["render"]["anchor"] = to_string(object.render.anchor);
       node["render"]["visible"] = object.render.visible;
       node["render"]["z_index"] = object.render.z_index;
 
@@ -236,6 +276,17 @@ namespace prune {
             object.render.sprite.sprite_key;
         node["render"]["sprite"]["flip_x"] = object.render.sprite.flip_x;
         break;
+      case RenderType::Text: {
+        YAML::Node colour;
+        colour.push_back(object.render.text.color[0]);
+        colour.push_back(object.render.text.color[1]);
+        colour.push_back(object.render.text.color[2]);
+        node["render"]["text"]["text"] = object.render.text.text;
+        node["render"]["text"]["font_key"] = object.render.text.font_key;
+        node["render"]["text"]["size_px"] = object.render.text.size_px;
+        node["render"]["text"]["colour"] = colour;
+        break;
+      }
       }
 
       node["editor"]["selectable"] = object.editor.selectable;
@@ -297,6 +348,86 @@ namespace prune {
       return true;
     }
 
+    bool has_control_character(const std::string& text) noexcept {
+      return std::any_of(text.begin(), text.end(), [](char character) {
+        const auto code = static_cast<unsigned char>(character);
+        return code < 0x20 || code == 0x7f;
+      });
+    }
+
+    bool load_object_text_from_node(const YAML::Node& render,
+                                    GameObject& object, std::string& error) {
+      const YAML::Node text = render["text"];
+      if (!text || !text.IsMap()) {
+        error = "Object text render data is missing.";
+        return false;
+      }
+
+      if (!text["text"]) {
+        error = "Object text.text is missing.";
+        return false;
+      }
+
+      const std::string content = text["text"].as<std::string>();
+
+      if (content.size() > k_max_text_length) {
+        error = "Object text.text is longer than " +
+                std::to_string(k_max_text_length) + " bytes.";
+        return false;
+      }
+
+      if (has_control_character(content)) {
+        error = "Object text.text must be a single line with no control "
+                "characters.";
+        return false;
+      }
+
+      if (!text["font_key"]) {
+        error = "Object text.font_key is missing.";
+        return false;
+      }
+
+      const std::string font_key = text["font_key"].as<std::string>();
+
+      if (find_font_resource(font_key) == nullptr) {
+        error = "Object text.font_key is not defined: " + font_key;
+        return false;
+      }
+
+      int size_px = 0;
+      if (!read_required_int(text, "size_px", size_px)) {
+        error = "Object text.size_px is missing.";
+        return false;
+      }
+
+      const YAML::Node colour = text["colour"];
+      if (!colour || !colour.IsSequence() || colour.size() != 3) {
+        error = "Object text.colour must be a 3-item sequence.";
+        return false;
+      }
+
+      float channels[3] = {};
+      for (std::size_t i = 0; i < 3; ++i) {
+        channels[i] = colour[i].as<float>();
+
+        if (!std::isfinite(channels[i])) {
+          error = "Object text.colour must contain finite numbers.";
+          return false;
+        }
+      }
+
+      object.render.text.text = content;
+      object.render.text.font_key = font_key;
+      object.render.text.size_px =
+          std::clamp(size_px, k_min_text_size, k_max_text_size);
+
+      for (std::size_t i = 0; i < 3; ++i) {
+        object.render.text.color[i] = std::clamp(channels[i], 0.0f, 1.0f);
+      }
+
+      return true;
+    }
+
     bool load_object_render_from_node(const YAML::Node& node,
                                       GameObject& object, std::string& error) {
       const YAML::Node render = node["render"];
@@ -307,6 +438,11 @@ namespace prune {
 
       if (!parse_render_type(render["type"], object.render.type)) {
         error = "Object render.type is invalid.";
+        return false;
+      }
+
+      if (!parse_render_anchor(render["anchor"], object.render.anchor)) {
+        error = "Object render.anchor must be world or camera.";
         return false;
       }
 
@@ -359,6 +495,12 @@ namespace prune {
             sprite["flip_x"] ? sprite["flip_x"].as<bool>() : false;
         break;
       }
+
+      case RenderType::Text:
+        if (!load_object_text_from_node(render, object, error)) {
+          return false;
+        }
+        break;
       }
 
       return true;
@@ -461,6 +603,11 @@ namespace prune {
       }
 
       if (!load_object_render_from_node(node, object, error)) {
+        return false;
+      }
+
+      if (object.anchored_to_camera() && object.collision.solid) {
+        error = "A camera-anchored object cannot be solid.";
         return false;
       }
 

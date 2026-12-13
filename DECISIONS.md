@@ -116,6 +116,43 @@ A custom asset pipeline would be premature. The current goal is proving scene ty
 
 ---
 
+## SDL2_ttf
+
+### Decision
+
+Use SDL2_ttf to draw text. A string is rendered to a surface with FreeType, uploaded as a texture and drawn through the same `SDL_Renderer` as rectangles and sprites.
+
+Fonts are TrueType files in `assets/fonts`, looked up by key through a `fonts` table (key, path, label) in the same shape as the sprite and background tables. Two ship today: `game` (Irish Grover, Apache 2.0) and `debug` (JetBrains Mono NL, SIL OFL 1.1). Each sits beside its licence file.
+
+### Why
+
+Text needs to scale to any size, be anti-aliased, cover accented Latin text, and sit in the scene between objects in z order. SDL2_ttf does that with no new rendering path, it is the same family as SDL2 and SDL2_image, and it installs the same way (the vcpkg port `sdl2-ttf` on Windows, `libsdl2-ttf-dev` on Linux). Its only real dependency is FreeType.
+
+The version is not the same everywhere. vcpkg's port at the pinned baseline is 2.24.0 and Ubuntu 24.04 ships 2.22.0. Prune only calls `TTF_Init`, `TTF_Quit`, `TTF_OpenFont`, `TTF_CloseFont`, `TTF_MeasureUTF8` and `TTF_RenderUTF8_Blended`, which exist in both, and CI builds against both.
+
+### Why not a bitmap font
+
+A bitmap font adds no dependency and matches the pixel-art sprites, but every size and every glyph has to be drawn by hand. That is the wrong trade for a tool where children type whatever they like.
+
+### Why not Dear ImGui's font renderer
+
+ImGui draws through its own draw lists over the whole window, not into the scene's render target. Its text could not sit between world objects in z order or scroll and zoom with the camera.
+
+### Why not MSDF
+
+Multi-channel signed distance field atlases scale crisply with no re-rasterising and make outlines and glows cheap, but they are drawn by a fragment shader, and SDL2's 2D renderer cannot run custom shaders. Doing it properly means leaving `SDL_Renderer` for text (raw OpenGL, or a move to SDL3's GPU rendering), an offline atlas generator, and our own layout and kerning. That is far more than the first text feature needs.
+
+The saved fields (string, font key, size, colour) are the same either way, so moving later would not change scene files.
+
+### Revisit when
+
+- Prune moves to a shader-capable renderer, which would make MSDF worth a look.
+- Text needs wrapping, outline or shadow, fallback fonts, or complex shaping. SDL2_ttf has outline support, and HarfBuzz is an optional feature of the port.
+- The asset browser replaces the hard-coded `fonts` table, or a font needs its own minimum size. The click-through found the Game font readable down to size 8 and the Debug font down to about 5.
+- Ubuntu's packaged version lags far enough that a call Prune needs is missing.
+
+---
+
 ## Dear ImGui
 
 ### Decision
@@ -937,6 +974,95 @@ The hide toggle is a view option rather than authored data because it answers "d
 - An asset browser replaces the hard-coded `backgrounds` table.
 - Level-sized images hit a GPU texture limit, or the one-off decode hitch when an image is first shown becomes noticeable.
 - The Smooth seams matter in practice.
+
+---
+
+## Text is an authored object whose size is its box, rasterised at screen size
+
+### Decision
+
+Text is a `GameObject` with `render.type: text` and a `TextVisual` in `RenderData`: a string, a font key, a font size and a colour. The font size is in world units, so it scales with the camera, unless the object is camera-anchored (see "Camera-anchored objects are positioned in view pixels and edited in the inspector"), when it is screen pixels. It is a third sibling to the rectangle and sprite visuals, not a separate system.
+
+- **One shared concept.** `scene.text` is defined in `object_concept.hpp` beside `scene.object`: non-solid by default, no behaviour. Every scene type uses it, and a scene only has to check for it in its `describe_object`.
+- **The object's size is the text box, and the font size is separate.** `size.width` and `size.height` are the authored box in world units. The font size is its own field in the Text section of the inspector, and the scale tool only changes the box. Text is a single line, aligned to the box's top-left and cropped at the box edge, so what you see is what you can pick.
+- **Rasterised at screen size.** The font is opened at `round(size_px * zoom)` pixels, capped at 512, and the result is drawn 1:1. White glyphs are tinted with `SDL_SetTextureColorMod`, as rectangles are, so changing the colour never re-rasterises.
+- **A small cache, swept every frame.** Textures are keyed by font key, raster size and string. At the end of each render everything that was not drawn that frame is destroyed, so the cache stays bounded by the text on screen and a zoom change frees the previous zoom's textures with no extra bookkeeping.
+- **Limits.** Font size 4 to 128, a string of at most 512 bytes with no control characters, and a box cap of 1024 for text. The cap for every other object rose from 256 to 512 in the same change, through a `max_object_size(object)` helper that the inspector's Width and Height sliders and the scale tool both use. The grid size limit follows `k_max_object_size`.
+- **Authoring.** An Add menu entry in every scene places a text object at the view centre with a default z-index of 20. The Render panel's Type combo gains Text, and its Text section edits the string, font, font size and colour. Text edits are undoable as one step per committed edit, using the existing `ObjectChange`.
+
+### Why
+
+An object, not a UI layer, so selection, move, scale, rotate, z-index, the outliner, clone, delete, save/load and undo all work without new code. `ObjectChange` snapshots the whole `GameObject`, so text needed no new command payload and no new editor state.
+
+The box and the font size are separate because the alternatives make `size` derived data. An auto-sized box has to be kept in sync on every edit and on load, and wrapping brings reflow questions at every zoom. Both can be added later without changing the saved fields.
+
+Rasterising at screen size beat scaling a world-size texture because the platformer's game camera runs at zoom 3. A 16 px glyph texture scaled 3x is blocky with nearest filtering and blurry with linear.
+
+One shared concept beat a concept per scene type because text means the same thing everywhere. The alternative would have been three copies of the same description.
+
+### Consequences
+
+- Text is non-solid by default, but nothing forces it to stay that way. Tick Collision Solid on a world-anchored text object and its whole box blocks like any other solid object, and the loader accepts the saved state. That is deliberate, because solid letters and words are a likely later game mechanic (see "Solid letters and words" in NOTES.md). A camera-anchored object can never be solid.
+- A text object is invisible if its box is smaller than a glyph, and text longer than the box is cut off until the box is widened.
+- Past a 512 px font on screen the text stops growing while the box keeps scaling. That needs something like a 128 px font at 4x zoom.
+- A texture is never wider than 4096 pixels. Without that cap a 512-byte string at the 512 px raster cap would ask for a surface of about 130,000 by 600 pixels, roughly 300 MB. The string is cut at a character boundary and the box crop hides the rest, so text wider than 4096 screen pixels is cut there even if the box is wider.
+- Textures use linear scaling, so rotated text is smoothed. At 1:1 with no rotation that looks the same as nearest.
+- An unknown font key in a scene file is a load error, as it is for sprites and backgrounds. A font file that is missing or will not open draws nothing, without saying so.
+- Loading clamps the font size and colour, and rejects a string over 512 bytes, one containing control characters, and a colour that is not three finite numbers.
+- Only the active render type's block is saved. Switching a text object to a rectangle, saving, and loading loses its string, the same as a sprite key is lost on a rectangle. In a session, undo keeps everything because it snapshots the whole object.
+- Glyphs a font lacks draw as its missing-glyph box. Irish Grover covers Basic Latin and Latin-1 but no Greek or Cyrillic. The Dear ImGui text field uses its own glyph ranges, so non-Latin text can look wrong while typing even though the stored string and the drawing are fine.
+- Left out on purpose: wrapping, multiple lines, auto-sizing the box, alignment, outline or shadow, alpha on the colour, editing on the canvas, emoji and fallback fonts.
+
+### Revisit when
+
+- Text should show runtime state, such as a coin counter. The live string is then runtime data and belongs to the "authored vs. runtime field ownership" step in NOTES.md.
+- Wrapping, multiple lines or an auto-sized box are wanted.
+- Text over a busy background is hard to read, which would call for an outline or shadow.
+- A fallback font or emoji support is needed.
+
+---
+
+## Camera-anchored objects are positioned in view pixels and edited in the inspector
+
+### Decision
+
+An object can be anchored to the camera instead of the world. `RenderData::anchor` is `world` (the default) or `camera`, saved as `render.anchor`. The first use is a HUD label such as a score, but it is a property of any generic object, not of text.
+
+- **Meaning.** For a camera-anchored object `transform.x/y` are pixels from the top-left of the scene view, `size` is in pixels, and rotation turns about the box centre. It ignores camera position and zoom, in both the editor camera and the game camera. For text, the font size is screen pixels, so the font is opened at exactly `size_px`.
+- **One seam.** `SceneCamera::screen_rect(object)` and `screen_bounds(object)` return what `world_to_screen_rect` returns today for a world object, and the object's own rectangle rounded to pixels for a camera-anchored one. The renderer's three draw functions, the selection outline, the selection bounds, the hit tests and the role-label overlay all go through them.
+- **Drawn last.** Camera-anchored objects draw after every world object, ordered by z-index among themselves, so a HUD label sits on top of the world whatever its z-index.
+- **Only for generic objects.** The Anchor combo in the Render section is offered when the concept is `scene.text` or `scene.object` (`object_concepts::supports_camera_anchor`), and for an object that is already camera-anchored so it can be switched back.
+- **Solid objects stay in the world.** Switching to Camera is one `ObjectChange` made through `set_render_anchor`, which also clears `collision.solid`. The Solid checkbox is disabled while the anchor is Camera, and the loader rejects a camera-anchored object that is solid. The numbers are kept as they are, not converted.
+- **Typed, not dragged.** The Transform section labels X and Y as Screen X and Screen Y, the Computed section shows the object's own x and y, and a hint under the Anchor combo says what Camera means. A camera-anchored object is not picked by clicking the canvas and never shows move, scale or rotate handles. Selected from the outliner it gets the outline only. Nudge keys, Clone and undo work as for any object, in pixels.
+- **Persistence.** `render.anchor: world | camera` is always written and optional on load, so existing scenes load as world. Any other value is a load error.
+
+### Why
+
+Pixels from the top-left is the smallest thing that makes a HUD label: put the object at (16, 16) and it stays there. Corner and edge anchors, percentages and a layout system are all bigger ideas that can be added on top of the same field.
+
+The anchor is on the render data rather than on `TextVisual` or in a separate HUD layer, so a bar made from a rectangle or an icon made from a sprite can use it later, and selection, outliner, clone, delete, save/load and undo all work without new code. The renderer's seam is not text-specific either.
+
+Canvas interaction is left out because the canvas turns mouse positions into world positions through the camera, and a camera-anchored object needs a second conversion for picking, move, scale and rotate. For a label placed once, typing two numbers is enough, and the inspector already has the fields.
+
+The camera anchor is offered only for generic objects because the scenes' concepts (platform, hazard, wall, player) are driven by world-space behaviour and collision. A camera-anchored platform would be drawn on screen where nothing collides with it.
+
+### Consequences
+
+- A camera-anchored object keeps its pixel distance from the top-left of the view as the window changes size, so a label placed near the right edge falls off a narrower view. Corner anchors would fix that.
+- It looks the same at any editor zoom, unlike every other object, and its outline is the only thing shown when it is selected.
+- The two places that walk every object to reason about world space skip it: `frame_editor_camera` and `is_space_free` (spawn placement). A HUD label at (16, 16) therefore neither drags the framing towards the world origin nor blocks a new object. The collision and runtime-marker debug overlays skip it too.
+- A selection that includes a camera-anchored object has no group move handle, and dragging the others in that selection is refused, so a group move never shifts a HUD object by a world delta.
+- The loader checks only the solid rule, not the concept. A hand-edited scene can camera-anchor an object with a scene role, such as a platform. It loads, but it is unsupported, and the role's world-space behaviour does not follow it onto the screen.
+- The role-label overlay now goes through `screen_rect`, so labels sit at whole pixels, up to half a pixel from where they were drawn before.
+- Left out on purpose: corner and edge anchors, positioning by dragging, percentages, hiding HUD objects in the editor, and layering HUD objects against world objects.
+
+### Revisit when
+
+- A label needs to sit against the right or bottom edge, or centred, which is corner anchors.
+- Placing HUD objects by dragging becomes worth a second conversion path on the canvas.
+- Scene layering is built, which would decide whether the HUD is always on top or is one layer among several.
+- Game UI panels arrive. This is the seed of them.
+- Runtime-driven text lands and a coin counter needs to be both anchored and bound to a value.
 
 ---
 

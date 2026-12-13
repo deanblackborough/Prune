@@ -3,6 +3,7 @@
 #include <array>
 #include <optional>
 
+#include "prune/core/defaults.hpp"
 #include "prune/editor/editor_command.hpp"
 #include "prune/scene/editor_selection.hpp"
 #include "prune/scene/game_object.hpp"
@@ -23,6 +24,8 @@ namespace prune {
     void draw_scene_meaning(Scene& scene);
     void draw_properties(Scene& scene, GameObjectManager& objects,
                          EditorSelection& selection);
+    void draw_text_properties(Scene& scene, GameObject& selected,
+                              bool text_field_was_active);
     void draw_computed(GameObjectManager& objects, EditorSelection& selection,
                        const Camera& camera);
     void draw_flags(Scene& scene, GameObjectManager& objects,
@@ -33,5 +36,7 @@ namespace prune {
     tooling::editor::tracked_property_table::ObjectEditTracker
         m_object_edit_tracker;
     std::array<char, 128> m_rename_buffer{};
+    std::array<char, k_max_text_length + 1> m_text_buffer{};
+    bool m_text_field_active = false;
   };
 } // namespace prune
