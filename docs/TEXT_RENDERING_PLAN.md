@@ -1,0 +1,306 @@
+# Text rendering: first-pass plan
+
+Status: agreed in review, nothing built. This is item 1 of "Next up" in [NOTES.md](../NOTES.md). Once it
+is built the lasting rationale moves to [DECISIONS.md](../DECISIONS.md) and this file becomes the
+implementation record, as [BACKGROUND_PLAN.md](BACKGROUND_PLAN.md) did for the background image.
+
+## Goal
+
+Text an author can place in any scene type: type a string, pick a size and colour, drag it into
+position, and see it in the editor and in play. It is simple on purpose: one kind of text object,
+world-space, single-line, static content, left-aligned.
+
+This pass does not give the platformer its "Coins: 3" counter. The screen-anchored half comes last, in
+slice 5; content driven by runtime state is deliberately later (see "Out of scope" and "Where the coin
+counter fits").
+
+## Decisions
+
+* **Backend: SDL2_ttf** (vcpkg port `sdl2-ttf`, Ubuntu package `libsdl2-ttf-dev`). Real TrueType gives
+  any size, anti-aliasing and full Latin coverage, and it is the same family as SDL2 and SDL2_image.
+  * Not a bitmap font: it would add no dependency and match the pixel-art sprites, but every size and
+    glyph has to be drawn by hand, which is the wrong trade for kids typing whatever they like.
+  * Not Dear ImGui's font renderer: ImGui draws through its own draw lists over the whole window, not
+    into the scene's render target, so it cannot sit between world objects in z order or scroll and
+    zoom with the camera.
+  * Not MSDF (multi-channel signed distance field) glyph atlases. They scale crisply with no
+    re-rasterising and make outlines and glows cheap, but they are drawn by a fragment shader, and
+    SDL2's 2D renderer cannot run custom shaders. Doing it properly means leaving `SDL_Renderer` for text
+    (raw OpenGL, or a move to SDL3's GPU rendering), an offline atlas generator, and our own layout and
+    kerning. Revisit if Prune moves to a shader-capable renderer. The `TextVisual` fields (string, font
+    key, size, colour) are the same either way, so saved scenes would not change.
+* **Representation: a new `RenderType::Text`** with a `TextVisual` in `RenderData`, a third sibling to
+  `RectangleVisual` and `SpriteVisual`. Selection, move, scale, rotate, z-index, outliner, clone,
+  delete, save/load and undo all work for free. Undo needs no new command payload, because
+  `ObjectChange` snapshots the whole `GameObject`.
+  * `TextVisual`: `text`, `font_key`, `size_px` (world units, so it scales with the camera like any
+    object; screen pixels once an object is camera-anchored in slice 5), `color[3]`.
+  * The string is authored data. When runtime-driven text arrives, the live string is runtime state and
+    belongs to the "authored vs. runtime field ownership" step in NOTES.md, not to this pass.
+* **Concept: one shared `scene.text`**, defined in `object_concept.hpp` beside `scene.object`, rather
+  than a concept per scene type. Text means the same thing everywhere: non-solid, no behaviour (empty
+  `runtime.behaviour`). Each scene's `describe_object` (three copies, same shape) checks it first, so
+  the inspector says "Text" instead of "No Platformer concept is assigned".
+* **The object's size is the text box, and the font size is separate.** `size.width/height` stay the
+  authored box in world units, so picking, the selection outline, the scale tool and the rotation pivot
+  all work unchanged. `size_px` is the font size, set in the Text section of the inspector; the scale tool
+  changes the box only. Text is a single line, top-left aligned, and cropped at the box edge, so what you
+  see is what you can pick. A string longer than the box is cut off until the box is widened.
+  * Rejected for now: wrapping at the box width, and an auto-sized box (with or without a "Fit to text"
+    button). Auto-size makes `size` derived data that has to be kept in sync on every edit and on load;
+    wrapping brings reflow questions at different zooms. Either can be added later without changing the
+    saved fields.
+* **Rasterise at screen size, not world size.** The platformer's game camera runs at zoom 3, and a 16 px
+  glyph texture scaled 3x is blocky with nearest filtering and blurry with linear. So the font is opened
+  at `round(size_px * zoom)` px and the result drawn 1:1.
+  * Glyphs are rendered white and tinted with `SDL_SetTextureColorMod`, as rectangles are, so changing
+    the colour never re-rasterises.
+  * The cache is keyed by font key, raster size and string. At the end of each `render()`
+    everything not used that frame is destroyed, so the cache stays bounded by the text visible right
+    now and a zoom change frees the previous zoom's textures without any extra bookkeeping.
+* **Fonts: a `fonts` table**, same shape as `resources/backgrounds.cpp` (key, path, label), so adding a
+  font is data. Two entries to start: "Game", the default, and "Debug", JetBrains Mono, already in
+  `assets/fonts` for Dear ImGui. An unknown `font_key` on load is a load error, matching sprites and
+  backgrounds, and the inspector's Font combo is always shown.
+  * Game font: Irish Grover, a playful display face. It is a smooth outline font rather than a pixel
+    font, which suits this scheme because the raster size is `size_px * zoom` and pixel fonts look
+    uneven at sizes that are not a multiple of their native size. The file is added by hand.
+* **Rotation** uses `SDL_RenderCopyEx` with an explicit centre at the box centre, so text turns with its
+  box exactly as `GameObject::bounds()` assumes.
+* **Camera anchor, last.** Slice 5 adds `RenderData::anchor` (`world` or `camera`). A camera-anchored
+  object is positioned in pixels from the top-left of the view and ignores camera pan and zoom, which
+  is what a HUD label needs. The numbers are typed in the inspector; clicking and dragging them on the
+  canvas is not supported. It is offered only for generic objects such as text, because the scenes'
+  concepts (platform, hazard, wall) are driven by world-space behaviour. Slices 0 to 4 do not depend
+  on it.
+* **Defaults and limits.** A new text object is a 96x24 box reading "Text", size 16, white, z-index 20
+  (above the platformer player's 10). Constants live in `core/defaults.hpp` next to the object size
+  limits so the loader and the inspector share them. Starting values: `k_min_text_size` 4,
+  `k_max_text_size` 128, `k_max_text_length` 512 bytes.
+* **Size caps rise.** `k_max_object_size` goes from 256 to 512 for every object, and text boxes get their
+  own `k_max_text_box_size` of 1024, because a single line with no wrapping runs out of room quickly
+  (about 26 characters of the debug font at size 16 in 256). The cap is looked up per object through a
+  `max_object_size(const GameObject&)` helper in `game_object.hpp`, so the inspector's Width and Height
+  sliders and the scale tool clamp text to 1024 and everything else to 512. The grid size limit in
+  `grid_options.hpp` is built from `k_max_object_size` too, so it rises to 512 with it.
+* **No new command payload, no new editor state.** Text edits are `ObjectChange`; creation is the
+  existing `ObjectCreate` via the Add menu.
+
+## Out of scope for this pass
+
+* Clicking, dragging, scaling and rotating camera-anchored objects on the canvas (slice 5 edits them in
+  the inspector), and corner anchors, so that something can sit against the right or bottom edge.
+* Content driven by runtime state ("Coins: 3").
+* Wrapping, multiple lines, and auto-sizing the box (including a "Fit to text" button). The box is set by
+  hand.
+* Alignment (centre, right), outline or shadow. Legibility over a background image is the
+  likely first complaint, and SDL_ttf's outline support makes it a cheap follow-up.
+* Alpha on the text colour.
+* Editing text on the canvas (double-click to type). Editing is in the inspector.
+* Emoji, fallback fonts, right-to-left and complex shaping. Glyphs the font lacks draw as its missing
+  glyph box.
+* Showing a font-load error in the UI. A failed load draws nothing, as sprites and backgrounds do today;
+  the README item "report missing assets clearly" covers it later.
+
+## Plan
+
+0. **Dependency spike**
+   * `vcpkg.json` gains `sdl2-ttf`. `CMakeLists.txt` gains `find_package(SDL2_ttf REQUIRED CONFIG)` and
+     links `SDL2_ttf::SDL2_ttf` (or `-static`) into `prune_runtime` with the same `$<IF:...>` pattern as
+     SDL2_image.
+   * `build.yml` and `sanitize.yml` add `libsdl2-ttf-dev` to their apt lines. The Windows legs take the
+     dependency from the vcpkg manifest.
+   * `TTF_Init()` after `IMG_Init` in `App::init_sdl`, `TTF_Quit()` first in `App::shutdown_sdl`. A failed
+     `TTF_Init` unwinds as image init does (quit what was started, then throw).
+   * Done means: the Windows, Linux (GCC and Clang) and both sanitizer legs build and pass with the
+     library linked, and on the Mac the app starts and `TTF_OpenFont` succeeds on
+     `assets/fonts/JetBrainsMonoNL-Regular.ttf`. Worth landing on its own: it is the part that can fail
+     for reasons unrelated to the feature (the pinned vcpkg baseline, the port's default features, CI
+     time).
+   * Check that the port exists at the pinned baseline `cb2981c` and what it pulls in. If the default
+     features drag in a lot (HarfBuzz and friends), try `"default-features": false`.
+
+1. **Data, font registry and persistence**
+   * `game_object.hpp`: `RenderType::Text`, `TextVisual`, `RenderData::text` and `max_object_size()`.
+   * `core/defaults.hpp`: the text limits, the raised `k_max_object_size`, `k_max_text_box_size` and the
+     default font key.
+   * New `src/prune/resources/fonts.{hpp,cpp}` with `FontResource`, `font_resources()` and
+     `find_font_resource()`. `fonts.cpp` goes in `prune_runtime`.
+   * `object_concept.hpp`: `scene_text` and an `is_text` check; each scene's `describe_object` consults
+     it first.
+   * New `src/prune/scene/text_factory.{hpp,cpp}`: `create_text()` builds the default object. Shared
+     rather than per scene, named to match the existing `*_factory` files. `WorldScene` gains a
+     protected `add_text_at_view_center()` that places it with `first_free_view_center_spawn_position`,
+     selects it and names it "Text N", like the platform and hazard helpers.
+   * `scene_serializer.cpp`: `render.type: text` and a `render.text` block with `text`, `font_key`,
+     `size_px` and `colour` (the key is spelled `colour`, as the rectangle block has it). The loader
+     validates: known `font_key`, `size_px` clamped to the shared limits, `colour` a 3-item sequence
+     of finite numbers clamped to 0..1, text no longer than `k_max_text_length` and free of control
+     characters, since it is a single line. An empty string is allowed.
+   * Tests (`authoring_contract_tests.cpp`): save/load round-trip including non-ASCII text; an unknown
+     `font_key` fails to load and leaves the scene untouched; size clamped; `max_object_size` giving 1024
+     for text and 512 for other objects; an over-long string, a string containing a newline and a bad
+     colour rejected; clone copies the visual; an edit, undo and redo, with the usual pattern of mutating
+     through the scene and then recording the command; and a text object surviving Play, Stop and Reset
+     and a save/load in each of the three scene types.
+
+2. **Rendering**
+   * New `src/prune/scene/text_layout.{hpp,cpp}` in `prune_runtime`: pure functions, so they are unit
+     tested like `background_layout`.
+     * `text_raster_size(size_px, zoom)`: rounded, never below 1, capped at a raster maximum so extreme
+       zoom cannot ask FreeType for a 20,000 px font. Starting value 512, a constant in the header.
+     * `layout_text_box(texture_width, texture_height, box)`: the source and destination rects that
+       crop the texture to the box on screen, top-left anchored; nothing when the box has no area.
+     * The rotation centre relative to the destination rect.
+   * New `src/prune/scene/text_cache.{hpp,cpp}`, owned by `SceneRenderer` so that class does not grow
+     further. It owns the `TTF_Font*` per (font, raster size) and the text textures, renders with
+     `TTF_RenderUTF8_Blended` in white, and exposes the frame sweep. A failed font or texture is
+     cached as null for as long as it is used, so a missing font file is not retried every frame.
+   * `SceneRenderer::draw_text_object`, mirroring `draw_sprite_object`: cull with `is_rect_visible`,
+     fetch the texture, colour-mod, `SDL_RenderCopyEx` with the cropped rects, rotation and centre. An
+     empty string, a failed font or a failed render draws nothing. `draw_object` gains the `Text` case,
+     and `render()` ends with the sweep. `clear_cached_textures()` and the destructor release fonts and
+     textures.
+   * Unit tests for the layout maths: raster size rounding and cap, crop on each edge, a box smaller and
+     larger than the texture, a degenerate box, and the rotation centre.
+   * Until the UI exists, check it by hand-editing a saved scene `.yml`: change an object's
+     `render.type` to `text` and add the `render.text` block.
+   * Verify with a throwaway headless program (SDL dummy video driver, software renderer, not
+     committed), as the background was: glyph pixels land inside the box, the tint applies, the crop
+     holds, rotation keeps the text in the rotated box, and a zoom change leaves the cache the same size
+     as before. The GPU renderer and zoom feel are for the click-through.
+
+3. **Authoring**
+   * Add menu: `{"text", "Text"}` appended to each scene's `scene_creation_actions` array, and each
+     `create_scene_object` routes it to `add_text_at_view_center()`. One implementation, three one-line
+     routes. `execute_scene_creation_action` already records the `ObjectCreate`.
+   * Inspector, in `inspector.cpp`:
+     * The Render Type combo grows from two items to three, and its index-to-enum ternaries become an
+       explicit mapping. As written, `(render_type == 0) ? Rectangle : Sprite` would silently turn Text
+       into Sprite.
+     * A `case RenderType::Text` section: a single-line field (`ImGui::InputText`, buffer
+       `k_max_text_length + 1`) committed on deactivate-after-edit as one `ObjectChange`, as rename is;
+       a Font size slider with the shared limits, separate from the box Width and Height; Colour via the
+       existing `color3`; and the Font combo.
+     * `TrackedField` gains `Text`, `FontSize` and `Font` for the change check and the history label.
+   * Size caps: the Width and Height sliders in `inspector.cpp` and the clamps in
+     `SceneInteraction::apply_scale_drag` take `max_object_size(object)` instead of `k_max_object_size`.
+   * Verify the panel with a throwaway headless ImGui program, as the background panel was: one text edit
+     records exactly one command holding the before string, undo restores it, nothing records while
+     running, and switching the render type away from and back to Text keeps the string.
+
+4. **Docs**
+   * DECISIONS.md: an "SDL2_ttf" entry beside "SDL2_image" (decision, why, why not a bitmap font or
+     MSDF, revisit when), and a tooling decision: text is an authored object whose size is its box,
+     rasterised at screen size.
+   * NOTES.md: remove text rendering from "Next up" and renumber; add a "Text extras" item to medium term
+     (wrapping and multiple lines, auto-sizing the box, alignment, outline or shadow, HUD-anchored text,
+     runtime-driven text, fallback fonts and emoji); update the collectibles paragraph, since text
+     rendering now exists and the remaining blockers are HUD and runtime-driven text.
+   * README: add SDL2_ttf to the intro line, the dependency list, the Linux package line, the
+     troubleshooting hint and the links; split the "sufficient text rendering" checklist item into a
+     ticked "text objects in world space" and an open "HUD and runtime-driven text".
+   * Add each font's licence text next to it (see risks).
+
+5. **Camera anchor (HUD text)**
+   * Lands after slice 3 and independently of slice 4, so the docs in slice 4 describe text as
+     world-space and this slice's docs bullet updates them. It gives an object a second anchor, the
+     view instead of the world, edited by typing x and y. No canvas interaction.
+   * Data, in `game_object.hpp`: `enum class RenderAnchor { World = 0, Camera }`, `RenderData::anchor`
+     (default `World`) and `GameObject::anchored_to_camera()`. It sits on the render data rather than
+     `TextVisual`, so the renderer's seam is not text-specific.
+     * Meaning: `transform.x/y` are pixels from the top-left of the scene view, `size` is pixels,
+       rotation turns about the box centre, and the object ignores camera position and zoom. For text,
+       `size_px` is screen pixels, so the font is opened at exactly `size_px`.
+     * Serializer: `render.anchor: world | camera`, optional on load (absent means world, so existing
+       scenes are untouched) and always written on save. An unknown value is a load error, and so is a
+       camera-anchored object with `collision.solid: true`.
+   * One seam in `SceneCamera`: `screen_rect(object)` and `screen_bounds(object)`. For a world object
+     they return what `world_to_screen_rect(object)` and `world_to_screen_rect(object.bounds())` return
+     today. For a camera-anchored one they return the object's own rect and bounds rounded to pixels.
+     The renderer uses them in the three draw functions, the selection outline, `selected_screen_bounds`
+     and the debug overlays, and the role-label overlay in `world_scene_editor.cpp` uses them too. The
+     text path passes a zoom of 1 to `text_raster_size` for camera-anchored objects.
+   * Draw order: `render()`'s sort puts camera-anchored objects after every world object, ordered by
+     z-index among themselves, so a HUD label sits on top of the world whatever its z-index.
+   * Inspector:
+     * An Anchor combo in the Render section, shown only for generic objects (`scene.text`, and
+       `scene.object` for later generic objects) through an `object_concepts::supports_camera_anchor`
+       check. The scenes' own concepts are driven by world-space behaviour and collision, so a camera
+       anchor on a platform or hazard would break gameplay.
+     * Switching to Camera records one `ObjectChange` that also clears `collision.solid`, and the Solid
+       checkbox is disabled while the anchor is Camera. The numbers are kept as they are; nothing is
+       converted.
+     * The Transform section labels X and Y as "Screen X" and "Screen Y", the Computed section shows the
+       object's own x and y, and a one-line hint says what Camera means.
+   * Canvas: camera-anchored objects are not picked by clicking and never show move, scale or rotate
+     handles. Selected from the outliner they get the outline only. `pick_object_at_screen` and the
+     scale, rotate and move handle hit tests skip them; `frame_editor_camera` and `is_space_free` ignore
+     them, so a HUD label at (16, 16) neither drags the framing towards the origin nor blocks a spawn
+     position; the collision and runtime-marker debug overlays skip them. Nudge keys and Clone still
+     work, in pixels.
+   * Tests: a new `screen_space_tests.cpp` for the seam (a world object matches today's conversion; a
+     camera-anchored one does not change with camera x, y or zoom; rotated bounds). In
+     `authoring_contract_tests.cpp`: anchor round-trip, absent anchor loads as world, unknown anchor and
+     camera-anchored solid rejected, undo of an anchor change restores `solid`, framing and spawn
+     placement ignore camera-anchored objects, in each scene type. Picking is covered through
+     `SceneInteraction` if it is reachable from tests, otherwise by hand.
+   * Verify with the throwaway headless program: a camera-anchored text object lands on the same pixels
+     at two camera positions and zooms, and in the editor and game cameras, while a world one moves.
+     The click-through covers the outliner flow and the hint text.
+   * Docs: a tooling decision in DECISIONS.md (camera-anchored objects are positioned in view pixels and
+     edited in the inspector); NOTES.md drops HUD-anchored text from "Text extras" and from the
+     collectibles blockers; README ticks HUD text and leaves runtime-driven text open.
+
+## Where the coin counter fits
+
+After slice 5 a platformer scene can carry a "Coins" label fixed to the screen, so it stays put as the
+camera follows the player. A live "Coins: 3" needs one more thing: a value bound to runtime state. That
+leans on the authored vs. runtime ownership step that animated sprites also need, so the order is: text
+objects with the camera anchor, then that step with animated sprites, then bound text built together
+with the collectibles in "Polished sample scenes".
+
+## Risks and open points
+
+* **Dependency weight and CI time.** SDL2_ttf pulls in FreeType and possibly HarfBuzz through vcpkg. The
+  first Windows build and the first Mac configure will rebuild them, which takes minutes. Slice 0 is
+  there to find this out before any feature code depends on it.
+* **Tight boxes.** FreeType rounds glyph advances to whole pixels at each raster size, so a string's
+  width is not exactly proportional to zoom. A box sized tightly to its text can clip the last glyph at
+  some zooms. Leave a few units of slack when sizing the box; check by eye on the click-through.
+* **Re-rasterising while zooming.** Every distinct zoom step re-renders each visible string. That is
+  cheap for a few short labels and may hitch with dozens of long ones. If it shows, quantise the raster
+  size to steps, or keep the old raster until zoom settles.
+* **Wide textures.** A big size, a high zoom and a long string make a wide texture. The raster cap
+  bounds the font, not the string's width, and a texture the GPU refuses just draws nothing. Rendering
+  only the visible part of the string is the later optimisation.
+* **Teardown order.** `SceneRenderer` closes fonts and destroys textures, so it must be destroyed before
+  `TTF_Quit()`. `App::~App` already resets the scene (which owns the renderer) and the window before
+  `shutdown_sdl()`, so this holds as long as `TTF_Quit()` lives in `shutdown_sdl`. Switching scene type
+  destroys the old scene's renderer while SDL_ttf is still initialised, which is also fine.
+* **Size caps.** 512 for every object and 1024 for text boxes are starting values. A 1024 box holds
+  about 100 characters of the debug font at size 16, fewer at larger sizes. An object switched from Text
+  to another render type keeps a width above 512 until it is edited, which is harmless.
+* **Font licences.** JetBrains Mono is under the SIL Open Font Licence 1.1. Irish Grover is listed as
+  Apache License 2.0, not the OFL, by third-party mirrors of the Google Fonts metadata, so confirm it on
+  its Google Fonts page before shipping it. Both licences ask for their text to travel with the font.
+  `assets/fonts` has none today, and JetBrains Mono is already shipped for the UI. Add one licence file
+  per font in slice 4.
+* **A display face for the game font.** Irish Grover is decorative, so check how it reads at small sizes
+  and which glyphs it covers when the file is added. The Debug font is the plain alternative.
+* **Missing glyphs.** Emoji and anything outside the font's coverage draw as boxes. The Dear ImGui input
+  field uses its own glyph ranges (Latin by default), so non-Latin text can look wrong while typing even
+  though the stored string and the SDL_ttf drawing are fine. A fallback font is the later answer.
+* **Camera-anchored caveats (slice 5).** A click on a camera-anchored object's pixels picks whatever
+  world object lies underneath, since only world objects are pickable. Positions are pixels from the
+  view's top-left, so an object placed near the right or bottom edge falls off a smaller window until
+  corner anchors exist. `size_px` means screen pixels for these objects, so a label that looks right
+  beside 3x-zoomed sprites needs a larger size. The slice edits interaction code every scene type
+  shares, so its checks cover all three scenes.
+* **UI verification.** The interactive paths (Add menu, inspector, zoom behaviour, rotation) are tested by
+  hand in the editor; unit tests cover persistence, command history and the layout maths.
+
+## Still open
+
+1. Adding the Irish Grover `.ttf` to `assets/fonts` by hand before slice 3 needs it, and confirming its
+   licence on the Google Fonts page.
