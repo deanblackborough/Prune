@@ -6,6 +6,7 @@
 
 #include <SDL2/SDL.h>
 #include <SDL_image.h>
+#include <SDL_ttf.h>
 
 #include "backends/imgui_impl_sdl2.h"
 #include "backends/imgui_impl_sdlrenderer2.h"
@@ -153,9 +154,18 @@ namespace prune {
       SDL_Quit();
       throw std::runtime_error(error);
     }
+
+    if (TTF_Init() != 0) {
+      const std::string error =
+          std::string("Failed to initialise SDL_ttf: ") + TTF_GetError();
+      IMG_Quit();
+      SDL_Quit();
+      throw std::runtime_error(error);
+    }
   }
 
   void App::shutdown_sdl() {
+    TTF_Quit();
     IMG_Quit();
     SDL_Quit();
   }

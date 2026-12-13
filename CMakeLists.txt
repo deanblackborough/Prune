@@ -45,6 +45,7 @@ endfunction()
 
 find_package(SDL2 REQUIRED CONFIG)
 find_package(SDL2_image REQUIRED CONFIG)
+find_package(SDL2_ttf REQUIRED CONFIG)
 find_package(yaml-cpp REQUIRED CONFIG)
 
 # Runtime + scene behaviour. No Dear ImGui: this is the half of the app that
@@ -104,6 +105,7 @@ target_include_directories(prune_runtime PUBLIC
 target_link_libraries(prune_runtime PUBLIC
         $<IF:$<TARGET_EXISTS:SDL2::SDL2>,SDL2::SDL2,SDL2::SDL2-static>
         $<IF:$<TARGET_EXISTS:SDL2_image::SDL2_image>,SDL2_image::SDL2_image,SDL2_image::SDL2_image-static>
+        $<IF:$<TARGET_EXISTS:SDL2_ttf::SDL2_ttf>,SDL2_ttf::SDL2_ttf,SDL2_ttf::SDL2_ttf-static>
         yaml-cpp::yaml-cpp
 )
 

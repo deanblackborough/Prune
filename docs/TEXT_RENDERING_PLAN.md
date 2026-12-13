@@ -1,8 +1,9 @@
 # Text rendering: first-pass plan
 
-Status: agreed in review, nothing built. This is item 1 of "Next up" in [NOTES.md](../NOTES.md). Once it
-is built the lasting rationale moves to [DECISIONS.md](../DECISIONS.md) and this file becomes the
-implementation record, as [BACKGROUND_PLAN.md](BACKGROUND_PLAN.md) did for the background image.
+Status: agreed in review. Slice 0 is built; the rest is not. This is item 1 of "Next up" in
+[NOTES.md](../NOTES.md). Once it is built the lasting rationale moves to [DECISIONS.md](../DECISIONS.md)
+and this file becomes the implementation record, as [BACKGROUND_PLAN.md](BACKGROUND_PLAN.md) did for
+the background image.
 
 ## Goal
 
@@ -122,8 +123,18 @@ counter fits").
      (`IrishGrover-Regular.ttf` and `JetBrainsMonoNL-Regular.ttf`). Worth landing on its own: it is the part that can fail
      for reasons unrelated to the feature (the pinned vcpkg baseline, the port's default features, CI
      time).
-   * Check that the port exists at the pinned baseline `cb2981c` and what it pulls in. If the default
-     features drag in a lot (HarfBuzz and friends), try `"default-features": false`.
+   * Built: the port exists at the pinned baseline `cb2981c` as SDL_ttf 2.24.0 and pulls in only FreeType
+     (with zlib, libpng, bzip2 and brotli). HarfBuzz is an optional feature that is off by default, so no
+     `default-features` change was needed. Ubuntu 24.04's `libsdl2-ttf-dev` is the older 2.22.0 and ships
+     `sdl2_ttf-config.cmake`, so the same `find_package` and link line should work on both; the SDL_ttf
+     calls this plan uses exist in both versions.
+   * Built: a failed `TTF_Init` unwinds with `IMG_Quit` and `SDL_Quit` before throwing, and `TTF_Quit`
+     runs first in `shutdown_sdl`.
+   * Verified on the Mac: the `mac-debug-local` preset configures and builds `Prune` and `PruneTests`,
+     and the suite passes (73 test cases). A throwaway program (not committed), linked against the vcpkg
+     SDL_ttf, opened both bundled fonts at sizes 8, 16 and 48 and rendered a string with each. The app
+     starts under the dummy video driver with the software renderer and exits cleanly on SIGTERM. The
+     Windows, Linux (GCC and Clang) and sanitizer legs have not run yet, because they need a push.
 
 1. **Data, font registry and persistence**
    * `game_object.hpp`: `RenderType::Text`, `TextVisual`, `RenderData::text` and `max_object_size()`.
@@ -274,7 +285,9 @@ with the collectibles in "Polished sample scenes".
   there to find this out before any feature code depends on it.
 * **Tight boxes.** FreeType rounds glyph advances to whole pixels at each raster size, so a string's
   width is not exactly proportional to zoom. A box sized tightly to its text can clip the last glyph at
-  some zooms. Leave a few units of slack when sizing the box; check by eye on the click-through.
+  some zooms. Measured in slice 0: "Coins: 3" in Irish Grover is 57 px wide at size 16 and 168 px at
+  size 48, which is 2.95x for a 3x size. Leave a few units of slack when sizing the box; check by eye on
+  the click-through.
 * **Re-rasterising while zooming.** Every distinct zoom step re-renders each visible string. That is
   cheap for a few short labels and may hitch with dozens of long ones. If it shows, quantise the raster
   size to steps, or keep the old raster until zoom settles.

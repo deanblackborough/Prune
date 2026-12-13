@@ -57,7 +57,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             ninja-build clang-18 \
-            libsdl2-dev libsdl2-image-dev libyaml-cpp-dev catch2
+            libsdl2-dev libsdl2-image-dev libsdl2-ttf-dev libyaml-cpp-dev catch2
 
       - name: Configure CMake
         run: >
