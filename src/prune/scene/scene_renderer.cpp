@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <optional>
 #include <vector>
 
 #include <SDL_image.h>
@@ -12,6 +13,7 @@
 #include "prune/scene/collision.hpp"
 #include "prune/scene/scene.hpp"
 #include "prune/scene/scene_renderer.hpp"
+#include "prune/scene/text_layout.hpp"
 
 namespace prune {
 
@@ -58,6 +60,7 @@ namespace prune {
     }
 
     release_background_texture();
+    m_text_cache.clear();
   }
 
   void SceneRenderer::release_background_texture() noexcept {
@@ -227,6 +230,10 @@ namespace prune {
       draw_sprite_object(renderer, state, camera, object);
       break;
 
+    case RenderType::Text:
+      draw_text_object(renderer, state, camera, object);
+      break;
+
     default:
       break;
     }
@@ -287,6 +294,42 @@ namespace prune {
     }
   }
 
+  void SceneRenderer::draw_text_object(SDL_Renderer* renderer,
+                                       const SceneState& state,
+                                       const SceneCamera& camera,
+                                       const GameObject& object) {
+    if (!is_rect_visible(state.editor.viewport,
+                         camera.world_to_screen_rect(object.bounds()))) {
+      return;
+    }
+
+    const TextVisual& visual = object.render.text;
+    const int raster_size =
+        text_raster_size(visual.size_px, camera.active().zoom);
+
+    const TextTexture text = m_text_cache.texture(renderer, visual.font_key,
+                                                  raster_size, visual.text);
+
+    if (!text.texture) {
+      return;
+    }
+
+    const std::optional<TextLayout> layout = layout_text_box(
+        text.width, text.height, camera.world_to_screen_rect(object));
+
+    if (!layout) {
+      return;
+    }
+
+    SDL_SetTextureColorMod(text.texture,
+                           static_cast<Uint8>(visual.color[0] * 255.0f),
+                           static_cast<Uint8>(visual.color[1] * 255.0f),
+                           static_cast<Uint8>(visual.color[2] * 255.0f));
+    SDL_RenderCopyEx(renderer, text.texture, &layout->source,
+                     &layout->destination, object.transform.rotation_degrees,
+                     &layout->rotation_center, SDL_FLIP_NONE);
+  }
+
   void SceneRenderer::render(SDL_Renderer* renderer, const Scene& scene,
                              const SceneState& state, const SceneCamera& camera,
                              const GridOptions& grid_options) {
@@ -343,6 +386,8 @@ namespace prune {
 
       draw_multi_selection_bounds(renderer, scene, state, camera);
     }
+
+    m_text_cache.sweep();
   }
 
   void SceneRenderer::draw_debug_overlays(SDL_Renderer* renderer,

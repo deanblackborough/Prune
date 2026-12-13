@@ -8,6 +8,7 @@
 #include "prune/scene/game_object.hpp"
 #include "prune/scene/scene_camera.hpp"
 #include "prune/scene/scene_state.hpp"
+#include "prune/scene/text_cache.hpp"
 
 namespace prune {
 
@@ -47,6 +48,8 @@ namespace prune {
                             const GameObject& object);
     void draw_sprite_fallback(SDL_Renderer* renderer,
                               const SDL_Rect& rect) const;
+    void draw_text_object(SDL_Renderer* renderer, const SceneState& state,
+                          const SceneCamera& camera, const GameObject& object);
     void draw_debug_overlays(SDL_Renderer* renderer, const SceneState& state,
                              const SceneCamera& camera,
                              const GameObject& object) const;
@@ -79,5 +82,6 @@ namespace prune {
     SDL_Texture* m_rectangle_texture = nullptr;
     std::string m_background_key;
     SDL_Texture* m_background_texture = nullptr;
+    TextCache m_text_cache;
   };
 } // namespace prune

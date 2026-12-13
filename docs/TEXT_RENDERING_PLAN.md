@@ -1,6 +1,6 @@
 # Text rendering: first-pass plan
 
-Status: agreed in review. Slices 0 and 1 are built; the rest are not. This is item 1 of "Next up" in
+Status: agreed in review. Slices 0 to 2 are built; the rest are not. This is item 1 of "Next up" in
 [NOTES.md](../NOTES.md). Once it is built the lasting rationale moves to [DECISIONS.md](../DECISIONS.md)
 and this file becomes the implementation record, as [BACKGROUND_PLAN.md](BACKGROUND_PLAN.md) did for
 the background image.
@@ -209,6 +209,47 @@ counter fits").
      committed), as the background was: glyph pixels land inside the box, the tint applies, the crop
      holds, rotation keeps the text in the rotated box, and a zoom change leaves the cache the same size
      as before. The GPU renderer and zoom feel are for the click-through.
+   * Built: everything above, with these details.
+     * `text_layout.{hpp,cpp}` has `text_raster_size` and `layout_text_box`. The latter returns
+       `std::optional<TextLayout>` (source rect, destination rect, rotation centre), empty when the box or
+       the texture has no area. A zoom that is not finite is treated as 1, and one below the camera's
+       floor of 0.01 is raised to it. The raster cap is `k_max_text_raster_size` (512).
+     * `text_cache.{hpp,cpp}` is a `TextCache` owned by `SceneRenderer`. Its `texture()` returns a
+       `TextTexture` (texture, width, height). Fonts and textures are held in two `std::map`s with a
+       per-entry `used` flag, and `sweep()` at the end of `render()` closes whatever was not asked for
+       that frame. A missing font or a failed render is cached as null, so it is not retried while it is
+       still in use. An empty string draws nothing and is not cached.
+     * One addition the plan did not have: a texture is never wider than `k_max_text_texture_width`
+       (4096 px). Without it, a 512-byte string at the 512 px raster cap would ask for a surface of
+       roughly 130,000 by 600 pixels, about 300 MB. `TTF_MeasureUTF8` finds how many characters fit, the
+       string is cut at a code point boundary, and the box crop hides the rest. The cost is that text
+       wider than 4096 screen pixels is cut there even if the box is wider.
+     * Textures are created with linear scaling, so rotated text is smoothed. At 1:1 and no rotation that
+       looks the same as nearest.
+     * At the raster cap the text stops growing while the box keeps scaling. That only happens above a
+       512 px font on screen, such as a 128 px font at 4x zoom.
+     * `SceneRenderer::draw_text_object` culls with the rotated bounds, asks the cache for the texture at
+       the raster size for the current zoom, colour-mods it and copies with the cropped rects and the
+       rotation centre. Two objects with the same string, font and size but different colours share one
+       texture, because the colour is set on each draw.
+     * The sweep is skipped when the viewport has no area, since `render()` returns before it.
+   * Verified on the Mac: 13 new layout test cases (103 in all, 17,319 assertions), all passing. A
+     throwaway headless program (not committed) drew text objects through `PlatformerScene::render` onto a
+     software renderer and made 248 checks, none failing, with the cache sources also built under ASan
+     and UBSan. It confirmed that:
+     * both fonts put glyph pixels only inside the box;
+     * the red tint leaves only red pixels, and two objects with different tints share one string;
+     * a cropped box gives exactly the pixels of the same text in a large box clipped to that area, for
+       four box shapes, so the crop is exact;
+     * a 90 degree rotation keeps the text inside the rotated box and running vertically;
+     * doubling the zoom doubles the glyph extent;
+     * an empty string, an unknown font, a hidden object and an off-screen object all draw nothing;
+     * non-ASCII text draws;
+     * 60 frames across six zoom levels leave one texture and one font in the cache, and a string unused
+       for a frame is released;
+     * 512 `W` and 300 accented letters at a 512 px raster come out under 4096 px wide.
+     The GPU renderer, how the fonts read at small sizes and zoom feel are for the click-through. The CI
+     legs have not run for this slice.
 
 3. **Authoring**
    * Add menu: `{"text", "Text"}` appended to each scene's `scene_creation_actions` array, and each
