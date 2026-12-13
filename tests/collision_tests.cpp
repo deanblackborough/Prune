@@ -6,6 +6,7 @@
 
 #include "prune/scene/collision.hpp"
 #include "prune/scene/game_object_manager.hpp"
+#include "prune/scene/text_factory.hpp"
 
 namespace {
 
@@ -123,4 +124,36 @@ TEST_CASE("Resolving against a rotated wall pushes out of its visible face",
   CHECK_THAT(mover.transform.y, WithinAbs(100.0, k_tolerance));
   CHECK_THAT(mover.motion.velocity.x, WithinAbs(0.0, k_tolerance));
   CHECK_THAT(mover.motion.velocity.y, WithinAbs(10.0, k_tolerance));
+}
+
+TEST_CASE("A solid text box blocks a mover and a non-solid one does not",
+          "[collision][text]") {
+  using Catch::Matchers::WithinAbs;
+
+  const auto resolve_against_text = [](bool solid) {
+    prune::GameObjectManager objects;
+    prune::GameObject text = prune::text_factory::create_text();
+    text.transform.x = 100.0f;
+    text.transform.y = 100.0f;
+    text.size.width = 96;
+    text.size.height = 24;
+    text.collision.solid = solid;
+    objects.create_object(text);
+
+    prune::GameObject mover = make_box(128.0f, 100.0f, 16, 16);
+    mover.motion.velocity.y = 30.0f;
+
+    prune::collision::resolve_against_solids(mover, objects);
+    return mover;
+  };
+
+  const prune::GameObject blocked = resolve_against_text(true);
+  CHECK_THAT(blocked.transform.x, WithinAbs(128.0, k_tolerance));
+  CHECK_THAT(blocked.transform.y, WithinAbs(84.0, k_tolerance));
+  CHECK_THAT(blocked.motion.velocity.y, WithinAbs(0.0, k_tolerance));
+
+  const prune::GameObject free = resolve_against_text(false);
+  CHECK_THAT(free.transform.x, WithinAbs(128.0, k_tolerance));
+  CHECK_THAT(free.transform.y, WithinAbs(100.0, k_tolerance));
+  CHECK_THAT(free.motion.velocity.y, WithinAbs(30.0, k_tolerance));
 }

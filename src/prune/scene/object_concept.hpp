@@ -40,7 +40,8 @@ namespace prune {
         "scene.text",
         "Text",
         "Text placed in the scene for display. It has no behaviour of its own.",
-        "Does not collide.",
+        "Does not collide by default. A world-anchored text box can be made "
+        "solid, and then blocks like any solid object.",
         false,
         true,
         true};

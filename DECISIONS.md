@@ -983,7 +983,7 @@ The hide toggle is a view option rather than authored data because it answers "d
 
 Text is a `GameObject` with `render.type: text` and a `TextVisual` in `RenderData`: a string, a font key, a font size and a colour. The font size is in world units, so it scales with the camera, unless the object is camera-anchored (see "Camera-anchored objects are positioned in view pixels and edited in the inspector"), when it is screen pixels. It is a third sibling to the rectangle and sprite visuals, not a separate system.
 
-- **One shared concept.** `scene.text` is defined in `object_concept.hpp` beside `scene.object`: non-solid, no behaviour. Every scene type uses it, and a scene only has to check for it in its `describe_object`.
+- **One shared concept.** `scene.text` is defined in `object_concept.hpp` beside `scene.object`: non-solid by default, no behaviour. Every scene type uses it, and a scene only has to check for it in its `describe_object`.
 - **The object's size is the text box, and the font size is separate.** `size.width` and `size.height` are the authored box in world units. The font size is its own field in the Text section of the inspector, and the scale tool only changes the box. Text is a single line, aligned to the box's top-left and cropped at the box edge, so what you see is what you can pick.
 - **Rasterised at screen size.** The font is opened at `round(size_px * zoom)` pixels, capped at 512, and the result is drawn 1:1. White glyphs are tinted with `SDL_SetTextureColorMod`, as rectangles are, so changing the colour never re-rasterises.
 - **A small cache, swept every frame.** Textures are keyed by font key, raster size and string. At the end of each render everything that was not drawn that frame is destroyed, so the cache stays bounded by the text on screen and a zoom change frees the previous zoom's textures with no extra bookkeeping.
@@ -1002,6 +1002,7 @@ One shared concept beat a concept per scene type because text means the same thi
 
 ### Consequences
 
+- Text is non-solid by default, but nothing forces it to stay that way. Tick Collision Solid on a world-anchored text object and its whole box blocks like any other solid object, and the loader accepts the saved state. That is deliberate, because solid letters and words are a likely later game mechanic (see "Solid letters and words" in NOTES.md). A camera-anchored object can never be solid.
 - A text object is invisible if its box is smaller than a glyph, and text longer than the box is cut off until the box is widened.
 - Past a 512 px font on screen the text stops growing while the box keeps scaling. That needs something like a 128 px font at 4x zoom.
 - A texture is never wider than 4096 pixels. Without that cap a 512-byte string at the 512 px raster cap would ask for a surface of about 130,000 by 600 pixels, roughly 300 MB. The string is cut at a character boundary and the box crop hides the rest, so text wider than 4096 screen pixels is cut there even if the box is wider.

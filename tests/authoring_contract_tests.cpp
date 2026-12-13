@@ -1233,6 +1233,32 @@ namespace prune {
     CHECK(error.find("text.colour") != std::string::npos);
   }
 
+  TEST_CASE("solid world-anchored text loads as solid", "[authoring][text]") {
+    TempFile save_file("text_solid");
+    GameObject expected = make_test_text();
+    expected.collision.solid = true;
+
+    GridOptions grid_options{};
+    AuthoringTestScene scene(grid_options);
+    scene.new_scene();
+    scene.on_enter();
+    const GameObjectId id = create_authored_text(scene, expected);
+
+    std::string error;
+    REQUIRE(scene.save_to_file(save_file.path, error));
+
+    AuthoringTestScene loaded(grid_options);
+    loaded.new_scene();
+    loaded.on_enter();
+    REQUIRE(loaded.load_from_file(save_file.path, error));
+
+    const GameObject* text = loaded.get_object_manager().get_by_id(id);
+    REQUIRE(text != nullptr);
+    CHECK(text->render.type == RenderType::Text);
+    CHECK(text->render.anchor == RenderAnchor::World);
+    CHECK(text->collision.solid);
+  }
+
   TEST_CASE("a string at the length limit still loads", "[authoring][text]") {
     TempFile save_file("text_at_limit");
     save_with_test_text(save_file.path);

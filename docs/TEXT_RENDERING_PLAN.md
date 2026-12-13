@@ -38,7 +38,7 @@ counter fits").
   * The string is authored data. When runtime-driven text arrives, the live string is runtime state and
     belongs to the "authored vs. runtime field ownership" step in NOTES.md, not to this pass.
 * **Concept: one shared `scene.text`**, defined in `object_concept.hpp` beside `scene.object`, rather
-  than a concept per scene type. Text means the same thing everywhere: non-solid, no behaviour (empty
+  than a concept per scene type. Text means the same thing everywhere: non-solid by default, no behaviour (empty
   `runtime.behaviour`). The platformer's and shooter's `describe_object` check it first, so the inspector
   says "Text" instead of "No Platformer concept is assigned". Artillery has no generic-object entry in its
   concepts, so its unknown-object path already ends in `object_concepts::fallback_for`, which now knows
