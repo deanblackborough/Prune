@@ -11,7 +11,7 @@ namespace prune::artillery_factory {
     GameObject tank;
     tank.identity.name = name;
     tank.identity.type = GameObjectType::Authored;
-    tank.runtime.behaviour = artillery_ids::tank_behaviour;
+    tank.behaviour.id = artillery_ids::tank_behaviour;
     tank.semantics.concept_id = artillery_ids::tank_concept;
     tank.editor.renameable = false;
     tank.editor.deletable = false;
@@ -34,7 +34,7 @@ namespace prune::artillery_factory {
     GameObject terrain;
     terrain.identity.name = name;
     terrain.identity.type = GameObjectType::Authored;
-    terrain.runtime.behaviour = artillery_ids::terrain_behaviour;
+    terrain.behaviour.id = artillery_ids::terrain_behaviour;
     terrain.semantics.concept_id = artillery_ids::terrain_concept;
     terrain.transform.x = x;
     terrain.transform.y = y;
@@ -54,9 +54,9 @@ namespace prune::artillery_factory {
     GameObject projectile;
     projectile.identity.name = "Projectile";
     projectile.identity.type = GameObjectType::Runtime;
-    projectile.runtime.behaviour = artillery_ids::projectile_behaviour;
+    projectile.behaviour.id = artillery_ids::projectile_behaviour;
     projectile.semantics.concept_id = artillery_ids::projectile_concept;
-    projectile.runtime.persistent = false;
+    projectile.behaviour.persistent = false;
     projectile.editor.selectable = false;
     projectile.editor.renameable = false;
     projectile.editor.movable = false;

@@ -56,11 +56,11 @@ namespace prune::collision {
       object.transform.x += hit->normal_x * hit->depth;
       object.transform.y += hit->normal_y * hit->depth;
 
-      const float into_solid = (object.motion.velocity.x * hit->normal_x) +
-                               (object.motion.velocity.y * hit->normal_y);
+      const float into_solid = (object.runtime.velocity.x * hit->normal_x) +
+                               (object.runtime.velocity.y * hit->normal_y);
       if (into_solid < 0.0f) {
-        object.motion.velocity.x -= into_solid * hit->normal_x;
-        object.motion.velocity.y -= into_solid * hit->normal_y;
+        object.runtime.velocity.x -= into_solid * hit->normal_x;
+        object.runtime.velocity.y -= into_solid * hit->normal_y;
       }
     }
 
@@ -176,10 +176,10 @@ namespace prune::collision {
 
       if (std::abs(resolve_x) < std::abs(resolve_y)) {
         object.transform.x += resolve_x;
-        object.motion.velocity.x = 0.0f;
+        object.runtime.velocity.x = 0.0f;
       } else {
         object.transform.y += resolve_y;
-        object.motion.velocity.y = 0.0f;
+        object.runtime.velocity.y = 0.0f;
       }
     }
   }

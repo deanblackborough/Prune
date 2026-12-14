@@ -496,7 +496,7 @@ namespace prune {
             selected->editor.cloneable);
         tooling::imgui::property_table::checkbox_readonly(
             "Runtime Persistent", "##runtime_persistent",
-            selected->runtime.persistent);
+            selected->behaviour.persistent);
 
         tooling::imgui::property_table::end();
       }

@@ -510,7 +510,7 @@ namespace prune {
         continue;
       }
 
-      if (!object.runtime.persistent || object.anchored_to_camera()) {
+      if (!object.behaviour.persistent || object.anchored_to_camera()) {
         continue;
       }
 

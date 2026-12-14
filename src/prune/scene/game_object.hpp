@@ -20,9 +20,9 @@ namespace prune {
     bool cloneable = true;
   };
 
-  struct RuntimeData {
+  struct ObjectBehaviour {
     bool persistent = true;
-    std::string behaviour;
+    std::string id;
   };
 
   enum class Direction { Up = 0, Down, Left, Right };
@@ -92,7 +92,7 @@ namespace prune {
   };
 
   // The authored concept this object represents (e.g. "platformer.player"),
-  // set once by the owning scene's factory. Distinct from runtime.behaviour:
+  // set once by the owning scene's factory. Distinct from behaviour.id:
   // this answers "what is this object", not "what runtime behaviour does it
   // currently run" — the two happen to share values today, but behaviour
   // toggles will need them to vary independently.
@@ -100,14 +100,14 @@ namespace prune {
     std::string concept_id;
   };
 
-  struct ObjectMotion {
+  struct ObjectRuntimeState {
     Velocity velocity{};
     Direction facing = Direction::Right;
+    float lifetime_remaining = 0.0f;
   };
 
   struct ObjectLifecycle {
     bool active = true;
-    float remaining = 0.0f;
   };
 
   struct GameObject {
@@ -115,15 +115,16 @@ namespace prune {
     ObjectSemantics semantics{};
 
     Transform transform{};
-    ObjectMotion motion{};
     Size size{};
 
     CollisionSettings collision{};
     RenderData render{};
 
     EditorFlags editor{};
-    RuntimeData runtime{};
+    ObjectBehaviour behaviour{};
     ObjectLifecycle lifecycle{};
+
+    ObjectRuntimeState runtime{};
 
     [[nodiscard]] RectF bounds() const noexcept;
     [[nodiscard]] bool anchored_to_camera() const noexcept;

@@ -236,7 +236,7 @@ namespace prune {
 
     bool object_is_persistable(const GameObject& object) noexcept {
       return object.identity.type != GameObjectType::Runtime &&
-             object.runtime.persistent;
+             object.behaviour.persistent;
     }
 
     YAML::Node make_object_node(const GameObject& object) {
@@ -295,8 +295,8 @@ namespace prune {
       node["editor"]["deletable"] = object.editor.deletable;
       node["editor"]["cloneable"] = object.editor.cloneable;
 
-      node["runtime"]["persistent"] = object.runtime.persistent;
-      node["runtime"]["behaviour"] = object.runtime.behaviour;
+      node["runtime"]["persistent"] = object.behaviour.persistent;
+      node["runtime"]["behaviour"] = object.behaviour.id;
 
       return node;
     }
@@ -526,8 +526,9 @@ namespace prune {
       return true;
     }
 
-    bool load_object_runtime_from_node(const YAML::Node& node,
-                                       GameObject& object, std::string& error) {
+    bool load_object_behaviour_from_node(const YAML::Node& node,
+                                         GameObject& object,
+                                         std::string& error) {
       const YAML::Node runtime = node["runtime"];
       if (!runtime || !runtime.IsMap()) {
         error = "Object is missing runtime.";
@@ -535,7 +536,7 @@ namespace prune {
       }
 
       if (!read_required_bool(runtime, "persistent",
-                              object.runtime.persistent)) {
+                              object.behaviour.persistent)) {
         error = "Object runtime.persistent is missing.";
         return false;
       }
@@ -545,7 +546,7 @@ namespace prune {
         return false;
       }
 
-      object.runtime.behaviour = runtime["behaviour"].as<std::string>();
+      object.behaviour.id = runtime["behaviour"].as<std::string>();
       return true;
     }
 
@@ -615,12 +616,11 @@ namespace prune {
         return false;
       }
 
-      if (!load_object_runtime_from_node(node, object, error)) {
+      if (!load_object_behaviour_from_node(node, object, error)) {
         return false;
       }
 
-      object.motion.velocity = {};
-      object.lifecycle.remaining = 0.0f;
+      object.runtime = {};
 
       return true;
     }

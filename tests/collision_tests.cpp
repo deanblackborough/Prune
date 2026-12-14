@@ -115,15 +115,15 @@ TEST_CASE("Resolving against a rotated wall pushes out of its visible face",
   objects.create_object(wall);
 
   prune::GameObject mover = make_box(128.0f, 100.0f, 16, 16);
-  mover.motion.velocity.x = 50.0f;
-  mover.motion.velocity.y = 10.0f;
+  mover.runtime.velocity.x = 50.0f;
+  mover.runtime.velocity.y = 10.0f;
 
   prune::collision::resolve_against_solids(mover, objects);
 
   CHECK_THAT(mover.transform.x, WithinAbs(124.0, k_tolerance));
   CHECK_THAT(mover.transform.y, WithinAbs(100.0, k_tolerance));
-  CHECK_THAT(mover.motion.velocity.x, WithinAbs(0.0, k_tolerance));
-  CHECK_THAT(mover.motion.velocity.y, WithinAbs(10.0, k_tolerance));
+  CHECK_THAT(mover.runtime.velocity.x, WithinAbs(0.0, k_tolerance));
+  CHECK_THAT(mover.runtime.velocity.y, WithinAbs(10.0, k_tolerance));
 }
 
 TEST_CASE("A solid text box blocks a mover and a non-solid one does not",
@@ -141,7 +141,7 @@ TEST_CASE("A solid text box blocks a mover and a non-solid one does not",
     objects.create_object(text);
 
     prune::GameObject mover = make_box(128.0f, 100.0f, 16, 16);
-    mover.motion.velocity.y = 30.0f;
+    mover.runtime.velocity.y = 30.0f;
 
     prune::collision::resolve_against_solids(mover, objects);
     return mover;
@@ -150,10 +150,10 @@ TEST_CASE("A solid text box blocks a mover and a non-solid one does not",
   const prune::GameObject blocked = resolve_against_text(true);
   CHECK_THAT(blocked.transform.x, WithinAbs(128.0, k_tolerance));
   CHECK_THAT(blocked.transform.y, WithinAbs(84.0, k_tolerance));
-  CHECK_THAT(blocked.motion.velocity.y, WithinAbs(0.0, k_tolerance));
+  CHECK_THAT(blocked.runtime.velocity.y, WithinAbs(0.0, k_tolerance));
 
   const prune::GameObject free = resolve_against_text(false);
   CHECK_THAT(free.transform.x, WithinAbs(128.0, k_tolerance));
   CHECK_THAT(free.transform.y, WithinAbs(100.0, k_tolerance));
-  CHECK_THAT(free.motion.velocity.y, WithinAbs(30.0, k_tolerance));
+  CHECK_THAT(free.runtime.velocity.y, WithinAbs(30.0, k_tolerance));
 }

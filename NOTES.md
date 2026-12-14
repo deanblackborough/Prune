@@ -29,10 +29,11 @@ something earlier:
 
 1. Animated sprites — sprite sheets with named clips (idle, run, jump, fall), a per-object
    playback frame, and the platformer picking the clip from state it already computes. The
-   platformer tracks `motion.facing`, but drawing only honours the authored `flip_x`, so the player
+   platformer tracks `runtime.facing`, but drawing only honours the authored `flip_x`, so the player
    does not mirror when running left; the runtime flip has to come from facing without touching the
-   authored value, and that gap closes here. Needs the authored vs. runtime field ownership step
-   (see "Carried over" below) first, because the current frame and timer are runtime data.
+   authored value, and that gap closes here. The authored vs. runtime field ownership step has
+   landed (see "Runtime state has one home on `GameObject`" in [DECISIONS.md](DECISIONS.md)), so the
+   current frame and timer go in `ObjectRuntimeState`.
    Clips must exist before events can trigger them (item 3), and animation is the biggest
    visible payoff for the sample scenes.
 2. Behaviour toggles for authored objects — unblocked by explicit object concept identity.
@@ -57,8 +58,8 @@ events. Build the full version with "Polished sample scenes" rather than twice.
 
 ## Carried over, feature-triggered
 
-Two follow-ups from the architecture refactor were deliberately deferred rather than done now,
-because they only make sense once the feature that needs them actually exists:
+A follow-up from the architecture refactor was deliberately deferred rather than done now, because
+it only makes sense once the feature that needs it actually exists:
 
 * **Concept policy vs. authored locks.** Editability is currently gated by
   `object.editor.selectable` (serialized), `ObjectConcept::selectable` / `editable` /
@@ -67,14 +68,6 @@ because they only make sense once the feature that needs them actually exists:
   concept* forbids it, or because *this authored object* was locked by the author — and keep
   those two policies conceptually distinct rather than letting the lock feature reuse/overload
   the existing selectability machinery. Trigger: starting that feature.
-* **`GameObject` authored vs. runtime field ownership.** `GameObject` mixes authored data
-  (`transform`, `size`, `render`, `collision`) and transient runtime data (`motion.velocity`,
-  `motion.facing`, `lifecycle.remaining`) in one struct. Make that ownership explicit before
-  Animated sprites, Behaviour toggles, Authored events, Grouping, or Prefabs (above) build
-  relationships or new per-object state on top of it. Animation is the first of these to add
-  runtime state that must not be saved, undone, or captured in the authored baseline (the current
-  frame and timer). Do not pre-emptively redesign `GameObject` or reach for an ECS. Trigger:
-  starting any one of those five.
 
 ## Build, portability, and CI
 
@@ -111,8 +104,8 @@ Pending:
 * Background extras: a background colour, a parallax scroll factor, and telling the user when a
   background image failed to load (the image itself has landed)
 * Simplified asset management
-* Text extras: runtime-driven text (the live string is runtime state, so it needs the authored vs.
-  runtime field ownership step in "Carried over"), wrapping and multiple lines, auto-sizing the box,
+* Text extras: runtime-driven text (the live string is runtime state and goes in `ObjectRuntimeState`),
+  wrapping and multiple lines, auto-sizing the box,
   alignment, outline or shadow, more fonts and a per-font minimum size (with the asset browser), and
   fallback fonts and emoji. For camera-anchored objects: corner and edge anchors (so a label can sit
   against the right or bottom of the view) and placing them by dragging on the canvas
@@ -121,8 +114,8 @@ Pending:
   children, and a possible scene option. Today a text object is one box that can already be made
   solid (Collision Solid on world-anchored text), so this means laying a string out per glyph or per
   word from the font's metrics, turning those pieces into objects with their own bounds, and deciding
-  how they are saved and edited. It needs the authored vs. runtime field ownership step (the pieces
-  are generated from the string, so they are runtime data) and probably behaviour toggles
+  how they are saved and edited. The pieces are generated from the string, so they are runtime
+  state and may outgrow `ObjectRuntimeState`; it probably needs behaviour toggles too
 * Behaviour toggles for authored objects
 * Polished sample scenes (the platformer's collectibles and a coin counter belong here once
   runtime-driven text and animated sprites exist; see "Next up")
@@ -138,14 +131,14 @@ Pending:
 
 ## Long term, in no particular order
 
-* Grouping (see "Carried over" above before starting this)
+* Grouping
 * Input mapping and rebinding
 * Scene settings panel for background colour, music, and other scene-wide options (the Background
   image section in the Scene tab is the seed of it and would fold in)
 * Game UI panels
 * Pathfinding support
 * Full audio mixer
-* Prefabs/templates (see "Carried over" above before starting this)
+* Prefabs/templates
 * Native playable export
 * WebAssembly playable export
 * Card scene

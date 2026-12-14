@@ -555,6 +555,62 @@ diverged state to reconcile, because editing never targets live state directly.
 
 ---
 
+## Runtime state has one home on `GameObject`, and the authored store never holds it
+
+### Decision
+
+Every field on `GameObject` is one of three kinds:
+
+- **Authored.** Saved, snapshotted by editor commands, and held by the authored store: `identity`,
+  `semantics`, `transform`, `size`, `collision`, `render`, `editor`, `behaviour` and `lifecycle.active`.
+- **Authored, but changed while the scene runs.** `transform` and `lifecycle.active` are the main
+  ones: the platformer moves the player, and a projectile hit clears `active`. The saved value is
+  the starting value. The live copy is allowed to drift, and Stop and Reset rebuild it from the
+  authored store (see "Authored state is authoritative"). Nothing extra is needed for these.
+- **Runtime state.** Lives in `GameObject::runtime` (`ObjectRuntimeState`): `velocity`, `facing` and
+  `lifetime_remaining`. It exists only in the live world, is never saved, and a loaded object starts
+  with the defaults.
+
+New per-object runtime state (an animation frame and timer, a bound text string) goes into
+`ObjectRuntimeState`, never in as a loose field on `GameObject`.
+
+`AuthoredStore` resets `runtime` on every object it stores, both when it captures the live world and
+when it applies a command's snapshot in either direction.
+
+The old `RuntimeData` struct was renamed `ObjectBehaviour` (`behaviour.persistent` and
+`behaviour.id`). It was authored data, written under the `runtime:` key of a saved object, and the
+name made it look like the opposite. The YAML key is unchanged.
+
+### Why
+
+Before this, "runtime state never reaches the authored store" was true only because editing is gated
+to Stopped, where those fields are at their defaults. Nothing in the structure said so, and `motion`,
+`lifecycle.remaining` and the authored fields all sat side by side. Animated sprites are the first
+feature to add per-object state that must not be saved, undone or captured in the baseline, so the
+boundary had to be named and enforced first.
+
+A separate `AuthoredObject` type, a side table keyed by object id, and an ECS were all considered.
+Each would touch most of the 150 or so places that read or write these fields, and none is needed
+while `ObjectRuntimeState` stays a handful of plain values copied along with the object.
+
+### Consequences
+
+- `GameObject` is still copied whole, which keeps commands, the manager and the store simple.
+  Command snapshots may carry runtime state; the store strips it at the boundary instead of every
+  command constructor doing so.
+- Undo and redo replay a snapshot into the live world as it is. While Stopped, runtime state is at
+  its defaults, so nothing is lost.
+- `authored_store_tests.cpp` covers capture, create, change, delete and the batch forms.
+
+### Revisit when
+
+- Runtime state gets large or needs a lifetime separate from its object, for example solid letters
+  generated from a string. A side table keyed by id, or a runtime-only world, would then be the
+  next step.
+- Editing while the scene runs ever becomes a goal, since this relies on the Stopped gate.
+
+---
+
 ## `EditorCommand` carries typed payloads, not a type enum plus optional fields
 
 ### Decision
@@ -1015,7 +1071,7 @@ One shared concept beat a concept per scene type because text means the same thi
 
 ### Revisit when
 
-- Text should show runtime state, such as a coin counter. The live string is then runtime data and belongs to the "authored vs. runtime field ownership" step in NOTES.md.
+- Text should show runtime state, such as a coin counter. The live string is then runtime state and goes in `ObjectRuntimeState` (see "Runtime state has one home on `GameObject`").
 - Wrapping, multiple lines or an auto-sized box are wanted.
 - Text over a busy background is hard to read, which would call for an outline or shadow.
 - A fallback font or emoji support is needed.

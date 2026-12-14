@@ -10,7 +10,7 @@ namespace prune::platformer_factory {
     GameObject player;
     player.identity.name = "Platformer Player";
     player.identity.type = GameObjectType::Authored;
-    player.runtime.behaviour = platformer_ids::player_behaviour;
+    player.behaviour.id = platformer_ids::player_behaviour;
     player.semantics.concept_id = platformer_ids::player_concept;
     player.editor.renameable = false;
     player.editor.movable = false;
@@ -34,7 +34,7 @@ namespace prune::platformer_factory {
     GameObject start;
     start.identity.name = "Player Start";
     start.identity.type = GameObjectType::Authored;
-    start.runtime.behaviour = platformer_ids::player_start_behaviour;
+    start.behaviour.id = platformer_ids::player_start_behaviour;
     start.semantics.concept_id = platformer_ids::player_start_concept;
     start.transform.x = x;
     start.transform.y = y;
@@ -55,7 +55,7 @@ namespace prune::platformer_factory {
     GameObject platform;
     platform.identity.name = name;
     platform.identity.type = GameObjectType::Authored;
-    platform.runtime.behaviour = platformer_ids::platform_behaviour;
+    platform.behaviour.id = platformer_ids::platform_behaviour;
     platform.semantics.concept_id = platformer_ids::platform_concept;
     platform.transform.x = x;
     platform.transform.y = y;
@@ -81,7 +81,7 @@ namespace prune::platformer_factory {
     GameObject hazard;
     hazard.identity.name = name;
     hazard.identity.type = GameObjectType::Authored;
-    hazard.runtime.behaviour = platformer_ids::hazard_behaviour;
+    hazard.behaviour.id = platformer_ids::hazard_behaviour;
     hazard.semantics.concept_id = platformer_ids::hazard_concept;
     hazard.transform.x = x;
     hazard.transform.y = y;

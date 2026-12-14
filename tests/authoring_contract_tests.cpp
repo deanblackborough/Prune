@@ -1036,7 +1036,7 @@ namespace prune {
     CHECK(text.render.z_index == 20);
     CHECK_FALSE(text.collision.solid);
     CHECK(text.semantics.concept_id == object_concepts::scene_text.id);
-    CHECK(text.runtime.behaviour.empty());
+    CHECK(text.behaviour.id.empty());
     CHECK(text.render.text.text == k_default_text);
     CHECK(text.render.text.font_key == k_default_font_key);
     CHECK(text.render.text.size_px >= k_min_text_size);

@@ -69,7 +69,7 @@ namespace prune {
     } else if (kind == artillery_concepts::ObjectKind::Projectile) {
       char velocity_buffer[64];
       std::snprintf(velocity_buffer, sizeof(velocity_buffer), "x %.1f, y %.1f",
-                    selected.motion.velocity.x, selected.motion.velocity.y);
+                    selected.runtime.velocity.x, selected.runtime.velocity.y);
       tooling::imgui::property_table::text("Velocity", velocity_buffer);
       tooling::imgui::property_table::text("Runtime Object", "Yes");
     } else {

@@ -47,9 +47,8 @@ namespace prune {
                                    [behaviour](const GameObject& object) {
                                      return object.identity.type ==
                                                 GameObjectType::Runtime &&
-                                            !object.runtime.persistent &&
-                                            object.runtime.behaviour ==
-                                                behaviour &&
+                                            !object.behaviour.persistent &&
+                                            object.behaviour.id == behaviour &&
                                             !object.lifecycle.active;
                                    }),
                     m_objects.end());
