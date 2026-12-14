@@ -133,6 +133,7 @@ Prune currently has:
 - A scene-wide background image in every scene type: choose an image, repeat it on either axis, and set its scale and offset (anchored to the world by its top-left corner, so it scrolls and zooms with the camera) from a Background section at the top of the Scene tab. Edits are undoable and saved with the scene, and an Image checkbox in the rail's Overlays block hides it while editing
 - Text objects in every scene type: add one from the Add menu, then set its string, font (Game or Debug), font size and colour from the Text section of the Render panel. The object's size is its box, so text is a single line cropped at the box edge, and it is drawn at screen resolution at any zoom. It moves, scales, rotates, clones and undoes like any other object
 - A camera anchor for generic objects such as text: set Anchor to Camera in the Render section and the object is positioned in pixels from the top-left of the view (typed as Screen X and Screen Y) and stays put as the camera moves or zooms, so it works as a HUD label. It draws on top of the world, and it is not picked or dragged on the canvas
+- Sprite sheets and animated sprites in every scene type: define a sheet in a Sprite Sheets tab (image, size, cells and gap), name sprites as ranges of cells by dragging across the image, then set an object's Render type to Sprite Sheet and pick a sheet and sprite. Each object sets its own speed, loop and flip. The sheets are saved with the scene, and deleting one that is in use is refused. The platformer's player swaps between idle, run, jump and fall sprites from the Animation section of its Scene tab, and is mirrored when it runs left
 - Basic code-driven audio playback and scene event hooks; authored audio UI is deferred until the broader effects/reaction workflow is designed
 - Shared scene renderer, interaction, camera, state, collision, serialization, and audio foundations
 - Shared `WorldScene` foundation for scene types
@@ -174,6 +175,7 @@ The Platformer slice currently proves:
 - Solid platforms
 - Hazards
 - Player reset
+- Animated player: idle, run, jump and fall sprites, and mirroring when facing left
 - Scene-specific tuning panel
 - Scene-specific save/load data
 
@@ -267,6 +269,8 @@ I will consider Prune ready for early external users when someone unfamiliar wit
 - [ ] Support other scene-wide configuration such as background colour and music.
 - [x] Support text objects placed in the world.
 - [x] Support HUD text anchored to the screen.
+- [x] Support sprite sheets, with named sprites picked visually and animated objects.
+- [x] Animate the platformer player by state (idle, run, jump and fall).
 - [ ] Support text driven by runtime state, such as a coin counter.
 - [ ] Introduce scene file versioning before external users create files that need long-term compatibility.
 
@@ -386,7 +390,7 @@ For Visual Studio generators, the executable will usually be under `build/Releas
 - [Irish Grover](https://fonts.google.com/specimen/Irish+Grover) by Sideshow — the Game font, under the Apache License 2.0 (`assets/fonts/IrishGrover-LICENSE.txt`)
 - [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono) — the Debug font, under the SIL Open Font License 1.1 (`assets/fonts/JetBrainsMono-LICENSE.txt`)
 - [The Cherno](https://www.youtube.com/@TheCherno) — C++ game engine architecture and editor design inspiration
-- [Kenny](https://kenney.nl/) — free game assets for prototyping
+- [Kenney](https://kenney.nl/) — free game assets for prototyping, including the 1-bit sprite sheet in `assets/sprite-sheets/` (CC0, so no credit is required)
 - [jsfxr](https://sfxr.me/) - free sound effect generator for prototyping
 
 ## Licence

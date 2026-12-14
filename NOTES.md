@@ -24,25 +24,22 @@ rectangles; picking and outlines use the bounding box" in [DECISIONS.md](DECISIO
 image support is the second (see "Scene backgrounds are scene-wide authored data, anchored to the
 world by their top-left corner"), and text objects the third (see "Text is an authored object whose
 size is its box, rasterised at screen size", and "Camera-anchored objects are positioned in view
-pixels and edited in the inspector" for HUD labels). Roughly in this order, since each later item leans on
-something earlier:
+pixels and edited in the inspector" for HUD labels). Animated sprites is the fourth: sprite sheets
+are scene data defined in a Sprite Sheets tab, and a sprite is a named range of cells (see "Sprite
+sheets are scene-owned data, and a sprite is a named range of cells"). An object picks a sheet and a
+sprite and sets its own speed, loop and flip, and the platformer swaps the player's sprite by state and
+mirrors it when facing left (see "Animation plays from runtime state, and the platformer picks its
+sprite through an override"). Roughly in this order, since each later item leans on something
+earlier:
 
-1. Animated sprites — sprite sheets with named clips (idle, run, jump, fall), a per-object
-   playback frame, and the platformer picking the clip from state it already computes. The
-   platformer tracks `runtime.facing`, but drawing only honours the authored `flip_x`, so the player
-   does not mirror when running left; the runtime flip has to come from facing without touching the
-   authored value, and that gap closes here. The authored vs. runtime field ownership step has
-   landed (see "Runtime state has one home on `GameObject`" in [DECISIONS.md](DECISIONS.md)), so the
-   current frame and timer go in `ObjectRuntimeState`.
-   Clips must exist before events can trigger them (item 3), and animation is the biggest
-   visible payoff for the sample scenes.
-2. Behaviour toggles for authored objects — unblocked by explicit object concept identity.
-3. Authored event management and event-driven reactions
-4. Scene layering, rendering, and collision
-5. Grouping
-6. Prefabs/templates
-7. Asset browser
-8. Playable export (native and WebAssembly) — architecturally unblocked now that
+1. Behaviour toggles for authored objects — unblocked by explicit object concept identity.
+2. Authored event management and event-driven reactions. Animations now exist for an event to play.
+3. Scene layering, rendering, and collision
+4. Grouping
+5. Prefabs/templates
+6. Asset browser. Sprite sheets are the first thing that wants it: a sheet is defined per scene today,
+   and would become an asset that scenes refer to.
+7. Playable export (native and WebAssembly) — architecturally unblocked now that
    `prune_runtime` has no editor/ImGui dependency.
 
 Platformer collectibles are not a numbered item. They are a platformer slice feature built on
@@ -53,8 +50,8 @@ state increments, and a scene event plays a sound. Reset and Stop bring pickups 
 live world is rebuilt from the authored store. The finished version waits on two items above and
 on text extras: text objects and a camera anchor for HUD labels now exist, so what is missing for
 a visible "Coins: 3" is a string that comes from runtime state (see "Text extras" below). A
-spinning coin needs animated sprites, and author-configurable reactions need authored
-events. Build the full version with "Polished sample scenes" rather than twice.
+spinning coin can now use a looping sprite-sheet object, and author-configurable reactions need
+authored events. Build the full version with "Polished sample scenes" rather than twice.
 
 ## Carried over, feature-triggered
 
@@ -118,11 +115,14 @@ Pending:
   state and may outgrow `ObjectRuntimeState`; it probably needs behaviour toggles too
 * Behaviour toggles for authored objects
 * Polished sample scenes (the platformer's collectibles and a coin counter belong here once
-  runtime-driven text and animated sprites exist; see "Next up")
+  runtime-driven text exists; animated sprites now do; see "Next up")
 * Authored event management and event-driven reactions (configure the existing audio path, spawn objects, play animation, screen effects, etc.)
 * Asset browser
-* Animated sprites/facing support (promoted to item 2 of "Next up"; per-scene clip tables can start
-  as hard-coded entries like the backgrounds table, without waiting for the asset browser)
+* Animation follow-ups: state-driven sprites for the simple shooter and artillery players (the
+  platformer's slot table and override would be lifted out of the platformer when a second scene
+  needs them), a live preview of the picked sprite playing in the Sprite Sheets panel, renaming a
+  sheet or sprite (which has to rewrite references as one undo step), and telling the author at load
+  time when an object names a sheet or sprite that is not there
 * Scene file versioning
 * Grid snapping support on all tools and UI option, not in settings
 * Object locking and protection (see "Carried over" above before starting this)

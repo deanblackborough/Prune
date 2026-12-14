@@ -567,12 +567,14 @@ Every field on `GameObject` is one of three kinds:
   ones: the platformer moves the player, and a projectile hit clears `active`. The saved value is
   the starting value. The live copy is allowed to drift, and Stop and Reset rebuild it from the
   authored store (see "Authored state is authoritative"). Nothing extra is needed for these.
-- **Runtime state.** Lives in `GameObject::runtime` (`ObjectRuntimeState`): `velocity`, `facing` and
-  `lifetime_remaining`. It exists only in the live world, is never saved, and a loaded object starts
-  with the defaults.
+- **Runtime state.** Lives in `GameObject::runtime` (`ObjectRuntimeState`): `velocity`, `facing`,
+  `lifetime_remaining`, and the animation fields `frame`, `frame_elapsed`, `flip_x` and
+  `sprite_sheet_override` (see "Animation plays from runtime state, and the platformer picks its
+  sprite through an override"). It exists only in the live world, is never saved, and a loaded
+  object starts with the defaults.
 
-New per-object runtime state (an animation frame and timer, a bound text string) goes into
-`ObjectRuntimeState`, never in as a loose field on `GameObject`.
+New per-object runtime state (a bound text string) goes into `ObjectRuntimeState`, never in as a
+loose field on `GameObject`.
 
 `AuthoredStore` resets `runtime` on every object it stores, both when it captures the live world and
 when it applies a command's snapshot in either direction.
@@ -1122,7 +1124,110 @@ The camera anchor is offered only for generic objects because the scenes' concep
 
 ---
 
+## Sprite sheets are scene-owned data, and a sprite is a named range of cells
+
+### Decision
+
+A scene has a library of sprite sheets, held on `SceneState` as `SpriteSheetLibrary` next to `background` and saved under its own `sprite_sheets:` key. A sheet is not a `GameObject` and is not in the authored store.
+
+- **A sheet is an image, its size and a grid.** Image file name (a `.png` in `assets/sprite-sheets/`), width and height in pixels, cells in x and cells in y, and a gap in pixels between cells. The cell size is derived, `(width - gap * (cells_x - 1)) / cells_x`, and a sheet whose numbers do not divide evenly is flagged in the panel rather than rounded.
+- **A sprite is a name and two cells.** Start row and column, end row and column, counted from 1 and read in reading order. A range wraps onto the next row, so 1:1 to 1:4 is four cells in the first row and 13:19 to 14:2 on a sheet 20 cells wide is four cells across a row end. The frames of a sprite are those cells in that order. Rectangular ranges are not supported.
+- **Named once, used by name.** An object with `render.type: sprite_sheet` stores a sheet name and a sprite name, plus its own `frames_per_second`, `loop` and `flip_x`. The sheet says what the frames are, the object says how it plays them (see "Animation plays from runtime state, and the platformer picks its sprite through an override").
+- **Edited in a Sprite Sheets tab beside Object and Scene.** It has an Add sheet section, a selector for existing sheets with their fields, a Cells view of the image, an Add sprite section and a selector for existing sprites. The two "add" sections sit apart from the selectors on purpose, so adding something new does not read as choosing something that exists.
+- **The Cells view is the editor for ranges.** The image is drawn with a grid overlay, hovering a cell names its row and column, and dragging across cells sets a sprite's range (shift-click extends it). The range is also typed as From and To row and column, for precision. A drag or shift-click is one undo step.
+- **Undo is a typed command.** `SpriteSheetsChange {before, after}` holds whole-library snapshots and goes through `record_editor_command`, as `BackgroundChange` does. `WorldScene` applies it on undo and redo, so every scene type gets it with no scene-specific code.
+- **Names are fixed once made.** There is no rename. Objects refer to sheets and sprites by name, so renaming would mean rewriting every reference. Delete and add again.
+- **Deleting is refused while something uses it.** The panel asks the scene (`Scene::sprite_sheet_users`) who uses a sheet or sprite and says so: "kenney is used by Platformer Player. Change those first." A scene adds its own users to the answer, so the platformer lists its animation slots as well as objects.
+- **The limits are 32 sheets, 256 sprites per sheet, 4096 px per side, 256 cells per axis, a gap of 0 to 64 and names of up to 32 characters** with no control characters.
+
+### Why
+
+The thing to avoid was defining the same sheet once per sprite. A scene with a hero, three enemies and a coin that all come from one image should say so once, in one place, and each object should only choose "this sheet, that sprite". With the definition on the object, changing a sheet's cell count would mean editing every object that used it.
+
+Scene-owned, not asset-owned, because there is no asset browser yet. A library shared between scenes needs an identity and a home for the image and its metadata, and that is the asset browser's job (see "Asset browser" in NOTES.md). Putting the data in the scene means a scene file still carries everything about how its sprites are cut, the same reasoning as the background. When assets arrive, a sheet moves out of the scene and the object's reference stays a name.
+
+The same shape as the background, for the same reasons. A sheet is never selected, moved, collided with or listed in the Outliner, so it is not an object. It does not belong in `WorldState`, which is what behaviour may see and change, and it is not session state, because it is saved. It is not in the authored store, because that holds objects and a sheet is never edited while a scene runs, so there is nothing to restore on Stop.
+
+Ranges in reading order rather than a rectangle or a list of cells, because an animation is a sequence. Real sheets lay a walk cycle along a row and sometimes wrap it. A range is two cells, easy to show, easy to pick with a drag and easy to type. A free-form list of cells is more general but harder to pick and to read back.
+
+Picking on the image rather than typing numbers, because counting cells on a 20 by 20 sheet is tedious and wrong often. The typed fields stay for exactness and for a keyboard.
+
+Whole-library snapshots for undo rather than a command per edit, because a library is small (at most 32 sheets) and snapshots cost nothing at that size. Adding a per-field command would multiply the payloads for no gain.
+
+### Consequences
+
+- The `sprite_sheets:` section is always written on save and is optional on load. Loading validates every field and rejects out-of-range numbers, bad names, duplicate sheet names and duplicate sprite names within a sheet. Save files are not a compatibility contract yet (see "Save compatibility decision").
+- An object that names a sheet or sprite that is not in the library still loads. It draws the fallback box instead, and so does a sprite whose cells fall outside the image. That keeps an old scene or a hand edit from becoming an unloadable file, at the price that nothing tells the author at load time. The panel shows a warning when a sheet's image size or cell size does not agree with the numbers.
+- Each scene type's `reset_runtime_state()` clears or reseeds the library for "New scene". The platformer reseeds it (see "Animation plays from runtime state, and the platformer picks its sprite through an override").
+- A sheet's width and height are filled from the image when it is chosen and can be edited afterwards, so a sheet with padding outside the grid can still be described. Nothing re-reads the image to check them later.
+- One texture per image is cached by the renderer, and the Sprite Sheets panel keeps its own preview texture, so a sheet image may be loaded twice. Both use nearest scaling.
+- Images are limited to the PNG files found in `assets/sprite-sheets/`, listed when the panel is drawn. A file added after a build appears after the next build, because the build copies that folder.
+- A cell can be inside more than one sprite, and nothing stops two sprites covering the same cells.
+- Left out on purpose: renaming, sharing a sheet between scenes, importing an image from outside `assets/sprite-sheets/`, rectangular ranges, a margin around the sheet, a default speed per sprite and animation events.
+
+### Revisit when
+
+- The asset browser arrives. A sheet is then an asset and the scene refers to it, and the `sprite_sheets:` section shrinks to a reference.
+- Two scenes want the same sheet. Today the answer is to define it twice.
+- Renaming matters. That means rewriting references in objects and in the platformer's slots as one undo step.
+- A sprite is wanted that is not a run of cells, such as a different-sized frame. That is a different model, with a rectangle per frame.
+- Authored events arrive and a sprite needs to play from one.
+- A missing sheet or sprite should be reported when a scene loads, not only drawn as a fallback.
+
+---
+
 # Runtime decisions
+
+## Animation plays from runtime state, and the platformer picks its sprite through an override
+
+### Decision
+
+An object with a sprite-sheet visual plays its sprite as a loop of frames. Which frame is showing is runtime state, not authored data.
+
+- **Playback lives in `ObjectRuntimeState`.** `frame` and `frame_elapsed` hold where the animation is, and `flip_x` is a runtime mirror. None are saved or undoable, and every Stop and Reset starts again from frame 0 (see "Runtime state has one home on `GameObject`").
+- **The object controls the playing.** Its authored `frames_per_second` (0.1 to 60, default 8), `loop` and `flip_x` say how its sprite plays. A sprite of one frame, or a sprite that cannot be found, simply stays on its first frame.
+- **A pure function does the stepping.** `advance_animation(state, frame_count, fps, loop, dt)` is plain data in and out, and `advance_sprite_animations` calls it for each active object. A frame hitch of several frames steps several frames, and a non-looping animation stops on its last frame. It runs once per update after the scene's own update, and only while playing, not while paused.
+- **The drawn mirror is the authored flip XOR the runtime flip.** The platformer sets the runtime flip from the way the player faces, so a player running left is mirrored without the authored `flip_x` ever changing. The art is assumed to face right.
+- **The platformer picks the sprite through `runtime.sprite_sheet_override`.** The player has four slots (idle, run, jump and fall) in `PlatformerSettings::animations`, each a sheet, a sprite, a speed and a loop flag. Each tick the behaviour works out the state from what it already computes (grounded and velocity) and writes the matching slot into the override. `GameObject::active_sprite_sheet()` is the one place that says what to draw and play, the override if set and the authored sprite-sheet visual otherwise, and both the renderer and the animation step use it.
+- **The state rules.** In the air, rising is jump and anything else is fall. On the ground, a horizontal speed above 1 is run and anything else is idle, so pushing against a wall shows idle, not run.
+- **A slot with no sheet or sprite does nothing.** The player keeps its own authored look. A state change restarts the frames, but two states that share a sprite keep playing it from where it was.
+- **The slots are scene settings.** They are saved under `platformer: animations:` and edited in an Animation section of the Scene tab, with the same undo as every other platformer setting, because that goes through the settings YAML snapshots.
+- **A new platformer scene comes seeded.** It has a `kenney` sheet over `assets/sprite-sheets/monochrome_tilemap_transparent.png` (20 by 20 cells of 16 px with a 1 px gap) and four sprites in row 13, and all four slots filled in. The player's authored look is the idle sprite, so the editor shows a creature while Stopped.
+
+### Why
+
+The frame is runtime state because it changes every tick while playing and means nothing while Stopped. If it were authored, every tick would dirty the scene and fill the undo history, and Stop could not simply discard it. `ObjectRuntimeState` was made first for exactly this reason (see "Runtime state has one home on `GameObject`"), so the frame, the timer and the mirror go there with no new machinery.
+
+The flip is its own runtime field, not a write to the authored `flip_x`, because the authored value is what the author set in the inspector and what is saved. A behaviour that edited it would dirty the scene the first time the player turned round, and Stop would have to put it back.
+
+An override, rather than the behaviour rewriting the player's `render`, for the same reason: `render` is authored. Writing the chosen sprite into the runtime state keeps the saved player at the idle sprite, keeps Stop from having to restore anything, and keeps the platformer from touching authored data. The alternative, a separate animation component, was left out because one optional value on the runtime state does the job.
+
+The state is a pure function of grounded and velocity, so it is tested without a scene: a table of inputs and the state each should give. The behaviour tests then only have to show that the state reaches the right slot.
+
+The slots are scene settings rather than per-object data because the platformer is what knows the player has these four states, and the generic object has no idea. This is the platformer-owns-its-own-data split from the editor model, and it gets undo and a save key from the existing settings path with no new command.
+
+A seeded sheet rather than an empty one, because the point of a new platformer scene is that it works. Without it the player would run as a still sprite and the author would have to build a sheet before seeing anything move. The sprites chosen are a first guess at that sheet and the author is expected to adjust them.
+
+### Consequences
+
+- The seeded sheet is a guess. Row 13 of the Kenney sheet is a creature with six frames across and a seventh, squashed pose. Idle is 13:1, run is 13:1 to 13:6 at 12 fps, jump is 13:5 and fall is 13:6. They are plain data in the Sprite Sheets tab and the Animation section, and nothing else depends on them.
+- A new platformer scene looks different to the old one: the player is a creature, not the 1-bit square. An existing platformer file without `sprite_sheets` or `animations` loads exactly as before, with empty slots and the player keeping its authored sprite. The `k_default_player_platformer_sprite_key` constant is no longer used by the factory and stays defined.
+- Deleting a sheet or sprite a slot uses is refused, the same as one an object uses. A slot that points at something missing shows a warning in the Animation section and draws the fallback box when it plays.
+- Editing is Stopped only, as for all settings. The Animation section is disabled while the scene runs.
+- The run threshold of 1 is a constant in the code, not a tuning setting.
+- The override and the mirror are cleared whenever the scene is rebuilt, so Stop shows the authored sprite and Reset starts facing right.
+- Only the platformer picks its sprite by state today. Any scene's objects can play a sprite of their own, set in the inspector, but a bullet or an enemy does not switch sprite by state.
+- Left out on purpose: blending, events on a frame, a different speed per frame, animation for the other scene types' players and a preview of the sprite playing in the panel.
+
+### Revisit when
+
+- The simple shooter or artillery want state-driven sprites. The slot table and the override are then worth lifting out of the platformer into something shared, and the state function stays per scene.
+- Authored events arrive. "Play this sprite" becomes something an event can do, and the override is the natural place for it to write.
+- A state needs more than four sprites, such as crouch, climb or hurt, or a transition between two.
+- The art faces left, or is not meant to mirror. That wants a per-scene or per-slot choice.
+- Players expect to see the animation in the panel before pressing Play.
+
+---
 
 ## Runtime objects are not authored objects
 

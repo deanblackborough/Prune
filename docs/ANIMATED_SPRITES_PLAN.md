@@ -1,6 +1,6 @@
 # Animated sprites: first-pass plan
 
-Status: agreed in review. Slices 0 to 3 are built; slice 4 is not.
+Status: agreed in review. All five slices are built, except that the pack's `License.txt` still has to be copied beside the sheet (see "The licence" below).
 
 ## Goal
 
