@@ -55,7 +55,8 @@ namespace prune {
     void draw_sprite_sheet_object(SDL_Renderer* renderer,
                                   const SceneState& state,
                                   const SceneCamera& camera,
-                                  const GameObject& object);
+                                  const GameObject& object,
+                                  const SpriteSheetVisual& visual);
     void draw_sprite_fallback(SDL_Renderer* renderer,
                               const SDL_Rect& rect) const;
     void draw_text_object(SDL_Renderer* renderer, const SceneState& state,

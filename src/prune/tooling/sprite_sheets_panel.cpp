@@ -499,12 +499,11 @@ namespace prune {
     }
 
     const std::vector<std::string> users =
-        objects_using_sheet(scene.get_object_manager(), m_selected_sheet);
+        scene.sprite_sheet_users(m_selected_sheet, {});
 
     if (!users.empty()) {
-      m_sheet_notice =
-          std::format("{} is used by {}. Change those objects first.",
-                      m_selected_sheet, join_names(users));
+      m_sheet_notice = std::format("{} is used by {}. Change those first.",
+                                   m_selected_sheet, join_names(users));
       return;
     }
 
@@ -896,13 +895,12 @@ namespace prune {
       return;
     }
 
-    const std::vector<std::string> users = objects_using_sprite(
-        scene.get_object_manager(), sheet.name, m_selected_sprite);
+    const std::vector<std::string> users =
+        scene.sprite_sheet_users(sheet.name, m_selected_sprite);
 
     if (!users.empty()) {
-      m_sprite_notice =
-          std::format("{} is used by {}. Change those objects first.",
-                      m_selected_sprite, join_names(users));
+      m_sprite_notice = std::format("{} is used by {}. Change those first.",
+                                    m_selected_sprite, join_names(users));
       return;
     }
 

@@ -3,6 +3,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include <SDL2/SDL.h>
 
@@ -169,6 +170,12 @@ namespace prune {
       return EditorTool::Select;
     }
     virtual void set_current_editor_tool(EditorTool) noexcept {}
+
+    [[nodiscard]] virtual std::vector<std::string>
+    sprite_sheet_users(std::string_view /*sheet_name*/,
+                       std::string_view /*sprite_name*/) const {
+      return {};
+    }
 
     [[nodiscard]] virtual WorldSceneContext world_scene_context() noexcept {
       return {};

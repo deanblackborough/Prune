@@ -1,6 +1,118 @@
 #include "prune/scene/platformer/platformer_serializer.hpp"
 
+#include <algorithm>
+#include <cmath>
+#include <string_view>
+
+#include "prune/scene/platformer/platformer_animation.hpp"
+#include "prune/scene/sprite_sheet.hpp"
+
 namespace prune {
+
+  namespace {
+
+    [[nodiscard]] YAML::Node
+    make_animation_slot_node(const PlatformerAnimationSlot& slot) {
+      YAML::Node node;
+      node["sheet"] = slot.sheet;
+      node["sprite"] = slot.sprite;
+      node["frames_per_second"] = slot.frames_per_second;
+      node["loop"] = slot.loop;
+      return node;
+    }
+
+    [[nodiscard]] bool read_slot_name(const YAML::Node& node, const char* key,
+                                      const std::string& context,
+                                      std::string& out, std::string& error) {
+      if (!node[key]) {
+        out.clear();
+        return true;
+      }
+
+      out = node[key].as<std::string>();
+
+      if (!has_valid_sheet_text(out)) {
+        error = context + "." + key + " must be a short single-line name.";
+        return false;
+      }
+
+      return true;
+    }
+
+    [[nodiscard]] bool load_animation_slot(const YAML::Node& animations,
+                                           PlatformerAnimationState state,
+                                           PlatformerAnimationSlot& out,
+                                           std::string& error) {
+      const std::string key(platformer_animation_state_name(state));
+      const std::string context = "platformer.animations." + key;
+      const YAML::Node node = animations[key];
+
+      out = {};
+
+      if (!node) {
+        return true;
+      }
+
+      if (!node.IsMap()) {
+        error = context + " is not a map.";
+        return false;
+      }
+
+      if (!read_slot_name(node, "sheet", context, out.sheet, error) ||
+          !read_slot_name(node, "sprite", context, out.sprite, error)) {
+        return false;
+      }
+
+      if (node["frames_per_second"]) {
+        const float frames_per_second = node["frames_per_second"].as<float>();
+
+        if (!std::isfinite(frames_per_second)) {
+          error = context + ".frames_per_second must be a finite number.";
+          return false;
+        }
+
+        out.frames_per_second =
+            std::clamp(frames_per_second, k_min_frames_per_second,
+                       k_max_frames_per_second);
+      }
+
+      if (node["loop"]) {
+        out.loop = node["loop"].as<bool>();
+      }
+
+      return true;
+    }
+
+    [[nodiscard]] bool load_animations(const YAML::Node& node,
+                                       PlatformerAnimations& out,
+                                       std::string& error) {
+      const YAML::Node animations = node["animations"];
+
+      if (!animations) {
+        out = {};
+        return true;
+      }
+
+      if (!animations.IsMap()) {
+        error = "platformer.animations is not a map.";
+        return false;
+      }
+
+      PlatformerAnimations loaded;
+
+      for (const PlatformerAnimationState state :
+           k_platformer_animation_states) {
+        if (!load_animation_slot(animations, state,
+                                 animation_slot(loaded, state), error)) {
+          return false;
+        }
+      }
+
+      out = std::move(loaded);
+      return true;
+    }
+
+  } // namespace
 
   void PlatformerSerializer::save_to_node(const PlatformerState& state,
                                           YAML::Node& root) {
@@ -47,6 +159,11 @@ namespace prune {
     node["max_fall_speed"] = settings.max_fall_speed;
     node["coyote_time_seconds"] = settings.coyote_time_seconds;
     node["jump_buffer_seconds"] = settings.jump_buffer_seconds;
+
+    for (const PlatformerAnimationState state : k_platformer_animation_states) {
+      node["animations"][std::string(platformer_animation_state_name(state))] =
+          make_animation_slot_node(animation_slot(settings.animations, state));
+    }
   }
 
   bool
@@ -72,7 +189,7 @@ namespace prune {
       settings.jump_buffer_seconds = node["jump_buffer_seconds"].as<float>();
     }
 
-    return true;
+    return load_animations(node, settings.animations, error);
   }
 
 } // namespace prune

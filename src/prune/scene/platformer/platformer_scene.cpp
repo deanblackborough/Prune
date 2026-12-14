@@ -1,9 +1,12 @@
 #include <array>
+#include <format>
 #include <stdexcept>
 #include <string>
+#include <vector>
 
 #include <yaml-cpp/yaml.h>
 
+#include "prune/scene/platformer/platformer_animation.hpp"
 #include "prune/scene/platformer/platformer_concepts.hpp"
 #include "prune/scene/platformer/platformer_factory.hpp"
 #include "prune/scene/platformer/platformer_scene.hpp"
@@ -100,6 +103,10 @@ namespace prune {
   void PlatformerScene::restore_defaults() {
     reset_runtime_state();
 
+    m_state.sprite_sheets = platformer_factory::create_default_sprite_sheets();
+    m_platformer_state.settings.animations =
+        platformer_factory::create_default_animations();
+
     m_platformer_state.player_start_id = m_state.world.objects.create_object(
         platformer_factory::create_player_start(32.0f, 112.0f));
 
@@ -162,6 +169,26 @@ namespace prune {
     }
 
     return k_invalid_game_object_id;
+  }
+
+  std::vector<std::string>
+  PlatformerScene::sprite_sheet_users(std::string_view sheet_name,
+                                      std::string_view sprite_name) const {
+    std::vector<std::string> users =
+        WorldScene::sprite_sheet_users(sheet_name, sprite_name);
+
+    for (const PlatformerAnimationState state : k_platformer_animation_states) {
+      const PlatformerAnimationSlot& slot =
+          animation_slot(m_platformer_state.settings.animations, state);
+
+      if (slot.sheet == sheet_name &&
+          (sprite_name.empty() || slot.sprite == sprite_name)) {
+        users.push_back(std::format("the Platformer {} animation",
+                                    platformer_animation_state_name(state)));
+      }
+    }
+
+    return users;
   }
 
   std::string_view PlatformerScene::default_file_path() const noexcept {

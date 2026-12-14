@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <optional>
 #include <string>
 
 #include "prune/core/defaults.hpp"
@@ -73,6 +74,8 @@ namespace prune {
     float frames_per_second = k_default_frames_per_second;
     bool loop = true;
     bool flip_x = false;
+
+    [[nodiscard]] bool operator==(const SpriteSheetVisual&) const = default;
   };
 
   struct TextVisual {
@@ -116,6 +119,7 @@ namespace prune {
     int frame = 0;
     float frame_elapsed = 0.0f;
     bool flip_x = false;
+    std::optional<SpriteSheetVisual> sprite_sheet_override;
   };
 
   struct ObjectLifecycle {
@@ -140,6 +144,7 @@ namespace prune {
 
     [[nodiscard]] RectF bounds() const noexcept;
     [[nodiscard]] bool anchored_to_camera() const noexcept;
+    [[nodiscard]] const SpriteSheetVisual* active_sprite_sheet() const noexcept;
   };
 
   [[nodiscard]] int max_object_size(const GameObject& object) noexcept;

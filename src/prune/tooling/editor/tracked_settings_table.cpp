@@ -64,4 +64,10 @@ namespace prune::tooling::editor::tracked_settings_table {
 
   void SceneSettingsEditTracker::reset() noexcept { m_tracker.reset(); }
 
+  void record_if_changed(Scene& scene, std::string_view label,
+                         const YAML::Node& before, const YAML::Node& after,
+                         std::string_view detail) {
+    commit_if_changed(scene, label, before, after, detail);
+  }
+
 } // namespace prune::tooling::editor::tracked_settings_table

@@ -1,9 +1,12 @@
 #include <algorithm>
 #include <cmath>
+#include <optional>
+#include <utility>
 
 #include <SDL2/SDL.h>
 
 #include "prune/scene/collision.hpp"
+#include "prune/scene/platformer/platformer_animation.hpp"
 #include "prune/scene/platformer/platformer_behaviour.hpp"
 #include "prune/scene/platformer/platformer_concepts.hpp"
 
@@ -205,9 +208,29 @@ namespace prune {
       reset_player(state, platformer_state);
     }
 
+    apply_player_appearance(*player, platformer_state);
+
     if (horizontal != 0.0f || player->runtime.velocity.y != 0.0f) {
       camera.activate_game();
     }
+  }
+
+  void PlatformerBehaviour::apply_player_appearance(
+      GameObject& player, const PlatformerState& platformer_state) const {
+    player.runtime.flip_x = player.runtime.facing == Direction::Left;
+
+    const PlatformerAnimationState animation_state = platformer_animation_state(
+        platformer_state.runtime.player_grounded, player.runtime.velocity);
+    std::optional<SpriteSheetVisual> chosen = animation_visual(
+        animation_slot(platformer_state.settings.animations, animation_state));
+
+    if (player.runtime.sprite_sheet_override == chosen) {
+      return;
+    }
+
+    player.runtime.sprite_sheet_override = std::move(chosen);
+    player.runtime.frame = 0;
+    player.runtime.frame_elapsed = 0.0f;
   }
 
   void PlatformerBehaviour::move_player_axis(WorldState& state,
@@ -306,6 +329,7 @@ namespace prune {
 
     player->runtime.velocity = {};
     player->runtime.facing = Direction::Right;
+    player->runtime.flip_x = false;
     platformer_state.runtime.player_grounded = false;
     platformer_state.runtime.coyote_time_remaining = 0.0f;
     platformer_state.runtime.jump_buffer_remaining = 0.0f;

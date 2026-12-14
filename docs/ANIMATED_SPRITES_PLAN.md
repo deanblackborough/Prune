@@ -1,6 +1,6 @@
 # Animated sprites: first-pass plan
 
-Status: agreed in review. Slices 0 to 2 are built; slices 3 and 4 are not.
+Status: agreed in review. Slices 0 to 3 are built; slice 4 is not.
 
 ## Goal
 
@@ -92,8 +92,8 @@ Slices 0 and 1 give visible animation with sheets written by hand in the scene f
    settings and edited in its scene tab. An empty slot uses the player object's own visual. A pure
    `platformer_state(grounded, velocity)` picks the slot, and the behaviour writes the choice into
    runtime state. A new platformer scene seeds the sheet and sprites and uses them. The panel's
-   refusal to delete a sheet or sprite that is in use must also count the platformer's slots, not
-   only objects (`objects_using_sheet` and `objects_using_sprite` are the place to extend).
+   refusal to delete a sheet or sprite that is in use also counts the platformer's slots:
+   `Scene::sprite_sheet_users` asks the scene, and the platformer adds its slots to the objects.
    * Done means: a test per state choice, a test that the authored sprite and `flip_x` are unchanged
      after the player has run left, and a click-through by hand.
 4. **Docs.** A decision in DECISIONS.md, NOTES.md updated, and the credit for the sheet.

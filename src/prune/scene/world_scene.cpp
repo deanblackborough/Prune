@@ -10,6 +10,7 @@
 #include "prune/scene/collision.hpp"
 #include "prune/scene/scene_serializer.hpp"
 #include "prune/scene/sprite_animation.hpp"
+#include "prune/scene/sprite_sheet_edit.hpp"
 #include "prune/scene/text_factory.hpp"
 
 namespace prune {
@@ -300,6 +301,16 @@ namespace prune {
 
   const EditorSelection& WorldScene::selection() const noexcept {
     return m_state.editor.selection;
+  }
+
+  std::vector<std::string>
+  WorldScene::sprite_sheet_users(std::string_view sheet_name,
+                                 std::string_view sprite_name) const {
+    if (sprite_name.empty()) {
+      return objects_using_sheet(m_state.world.objects, sheet_name);
+    }
+
+    return objects_using_sprite(m_state.world.objects, sheet_name, sprite_name);
   }
 
   void WorldScene::record_editor_command(EditorCommand command) {

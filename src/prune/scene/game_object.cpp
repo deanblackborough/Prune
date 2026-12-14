@@ -22,6 +22,18 @@ namespace prune {
     return render.anchor == RenderAnchor::Camera;
   }
 
+  const SpriteSheetVisual* GameObject::active_sprite_sheet() const noexcept {
+    if (runtime.sprite_sheet_override) {
+      return &*runtime.sprite_sheet_override;
+    }
+
+    if (render.type == RenderType::SpriteSheet) {
+      return &render.sprite_sheet;
+    }
+
+    return nullptr;
+  }
+
   RectF GameObject::bounds() const noexcept {
     const float w = static_cast<float>(size.width);
     const float h = static_cast<float>(size.height);

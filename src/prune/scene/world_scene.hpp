@@ -70,6 +70,10 @@ namespace prune {
     void set_current_editor_tool(EditorTool tool) noexcept final;
     bool execute_scene_creation_action(std::string_view action_id) final;
 
+    [[nodiscard]] std::vector<std::string>
+    sprite_sheet_users(std::string_view sheet_name,
+                       std::string_view sprite_name) const override;
+
     [[nodiscard]] WorldSceneContext world_scene_context() noexcept final;
     [[nodiscard]] ConstWorldSceneContext
     world_scene_context() const noexcept final;

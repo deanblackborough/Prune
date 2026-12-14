@@ -59,12 +59,13 @@ namespace prune {
   void advance_sprite_animations(GameObjectManager& objects,
                                  const SpriteSheetLibrary& library, float dt) {
     for (GameObject& object : objects.objects()) {
-      if (object.render.type != RenderType::SpriteSheet ||
-          !object.lifecycle.active) {
+      const SpriteSheetVisual* active = object.active_sprite_sheet();
+
+      if (active == nullptr || !object.lifecycle.active) {
         continue;
       }
 
-      const SpriteSheetVisual& visual = object.render.sprite_sheet;
+      const SpriteSheetVisual& visual = *active;
       std::optional<int> frame_count;
 
       if (const SpriteSheet* sheet = library.find_sheet(visual.sheet)) {

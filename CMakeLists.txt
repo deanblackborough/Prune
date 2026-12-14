@@ -91,6 +91,7 @@ add_library(prune_runtime STATIC
         src/prune/scene/platformer/platformer_scene.cpp
         src/prune/scene/platformer/platformer_factory.cpp
         src/prune/scene/platformer/platformer_behaviour.cpp
+        src/prune/scene/platformer/platformer_animation.cpp
         src/prune/scene/platformer/platformer_concepts.cpp
         src/prune/scene/platformer/platformer_serializer.cpp
 

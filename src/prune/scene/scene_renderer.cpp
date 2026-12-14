@@ -231,6 +231,11 @@ namespace prune {
                                   const SceneState& state,
                                   const SceneCamera& camera,
                                   const GameObject& object) {
+    if (const SpriteSheetVisual* visual = object.active_sprite_sheet()) {
+      draw_sprite_sheet_object(renderer, state, camera, object, *visual);
+      return;
+    }
+
     switch (object.render.type) {
     case RenderType::Rectangle:
       draw_rectangle_object(renderer, state, camera, object);
@@ -245,7 +250,6 @@ namespace prune {
       break;
 
     case RenderType::SpriteSheet:
-      draw_sprite_sheet_object(renderer, state, camera, object);
       break;
     }
   }
@@ -305,17 +309,16 @@ namespace prune {
     }
   }
 
-  void SceneRenderer::draw_sprite_sheet_object(SDL_Renderer* renderer,
-                                               const SceneState& state,
-                                               const SceneCamera& camera,
-                                               const GameObject& object) {
+  void SceneRenderer::draw_sprite_sheet_object(
+      SDL_Renderer* renderer, const SceneState& state,
+      const SceneCamera& camera, const GameObject& object,
+      const SpriteSheetVisual& visual) {
     const SDL_Rect rect = camera.screen_rect(object);
 
     if (!is_rect_visible(state.editor.viewport, camera.screen_bounds(object))) {
       return;
     }
 
-    const SpriteSheetVisual& visual = object.render.sprite_sheet;
     std::optional<ResolvedSpriteFrame> frame = resolve_sprite_sheet_frame(
         state.sprite_sheets, visual, object.runtime.frame);
 
