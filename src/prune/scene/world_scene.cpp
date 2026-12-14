@@ -438,6 +438,12 @@ namespace prune {
       return;
     }
 
+    if (const auto* sheets =
+            std::get_if<SpriteSheetsChange>(&command.payload)) {
+      m_state.sprite_sheets = use_after_state ? sheets->after : sheets->before;
+      return;
+    }
+
     WorldSceneCommandOps ops{m_state.world.objects, m_state.editor.selection};
     apply_object_payload(command, use_after_state, ops);
   }

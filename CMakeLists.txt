@@ -75,6 +75,7 @@ add_library(prune_runtime STATIC
         src/prune/scene/scene_serializer.cpp
         src/prune/scene/background_layout.cpp
         src/prune/scene/sprite_sheet_layout.cpp
+        src/prune/scene/sprite_sheet_edit.cpp
         src/prune/scene/sprite_animation.cpp
         src/prune/scene/text_factory.cpp
         src/prune/scene/text_layout.cpp
@@ -135,6 +136,7 @@ add_library(prune_editor STATIC
         src/prune/tooling/command_history.cpp
         src/prune/tooling/sprite_picker.cpp
         src/prune/tooling/background_panel.cpp
+        src/prune/tooling/sprite_sheets_panel.cpp
         src/prune/tooling/editor/tracked_property_table.cpp
         src/prune/tooling/editor/tracked_settings_table.cpp
         src/prune/tooling/controls.cpp

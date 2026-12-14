@@ -63,6 +63,59 @@ namespace prune {
                     size->height};
   }
 
+  std::optional<SheetCell> cell_at(const SpriteSheet& sheet, int x,
+                                   int y) noexcept {
+    const std::optional<CellSize> size = cell_size(sheet);
+
+    if (!size || !in_range(x, 0, sheet.width - 1) ||
+        !in_range(y, 0, sheet.height - 1)) {
+      return std::nullopt;
+    }
+
+    const int column_period = size->width + sheet.gap;
+    const int row_period = size->height + sheet.gap;
+
+    if (x % column_period >= size->width || y % row_period >= size->height) {
+      return std::nullopt;
+    }
+
+    return SheetCell{(y / row_period) + 1, (x / column_period) + 1};
+  }
+
+  std::optional<CellRange> reading_order_range(const SpriteSheet& sheet,
+                                               SheetCell a,
+                                               SheetCell b) noexcept {
+    if (!cell_in_grid(sheet, a.row, a.col) ||
+        !cell_in_grid(sheet, b.row, b.col)) {
+      return std::nullopt;
+    }
+
+    if (cell_index(sheet, b.row, b.col) < cell_index(sheet, a.row, a.col)) {
+      return CellRange{b, a};
+    }
+
+    return CellRange{a, b};
+  }
+
+  std::optional<int> sprite_frame_of_cell(const SpriteSheet& sheet,
+                                          const SheetSprite& sprite,
+                                          SheetCell cell) noexcept {
+    const std::optional<int> count = sprite_frame_count(sheet, sprite);
+
+    if (!count || !cell_in_grid(sheet, cell.row, cell.col)) {
+      return std::nullopt;
+    }
+
+    const int frame = cell_index(sheet, cell.row, cell.col) -
+                      cell_index(sheet, sprite.start_row, sprite.start_col);
+
+    if (!in_range(frame, 0, *count - 1)) {
+      return std::nullopt;
+    }
+
+    return frame;
+  }
+
   std::optional<int> sprite_frame_count(const SpriteSheet& sheet,
                                         const SheetSprite& sprite) noexcept {
     if (!cell_in_grid(sheet, sprite.start_row, sprite.start_col) ||

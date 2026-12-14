@@ -2647,4 +2647,90 @@ namespace prune {
     CHECK(live->render.sprite_sheet.frames_per_second == 8.0f);
   }
 
+  namespace {
+
+    [[nodiscard]] SpriteSheetLibrary make_edited_sprite_sheets() {
+      SpriteSheetLibrary library = make_test_sprite_sheets();
+      library.sheets.front().sprites.push_back(SheetSprite{"jump", 2, 1, 2, 2});
+      library.sheets.front().gap = 0;
+      return library;
+    }
+
+  } // namespace
+
+  TEMPLATE_TEST_CASE("a sprite sheets change marks dirty and undoes, redoes, "
+                     "saves and loads",
+                     "[authoring][sprite_sheet][undo]", PlatformerScene,
+                     ArtilleryScene, SimpleShooterScene) {
+    GridOptions grid_options{};
+    TestType scene(800, 600, grid_options);
+    scene.new_scene();
+    scene.on_enter();
+
+    const WorldSceneContext context = scene.world_scene_context();
+    REQUIRE(context.sprite_sheets != nullptr);
+
+    TempFile setup_save("sprite_sheets_change_setup");
+    std::string error;
+    REQUIRE(scene.save_to_file(setup_save.path, error));
+    CHECK_FALSE(scene.is_dirty());
+
+    const SpriteSheetLibrary before = *context.sprite_sheets;
+    *context.sprite_sheets = make_edited_sprite_sheets();
+    scene.record_editor_command(make_sprite_sheets_change(
+        "Add sprite sheet", before, *context.sprite_sheets));
+
+    CHECK(scene.is_dirty());
+    CHECK(*context.sprite_sheets == make_edited_sprite_sheets());
+
+    REQUIRE(scene.undo_editor_command());
+    CHECK(*context.sprite_sheets == before);
+
+    REQUIRE(scene.redo_editor_command());
+    CHECK(*context.sprite_sheets == make_edited_sprite_sheets());
+
+    TempFile redo_save("sprite_sheets_change_redo");
+    REQUIRE(scene.save_to_file(redo_save.path, error));
+    CHECK_FALSE(scene.is_dirty());
+
+    TestType loaded(800, 600, grid_options);
+    REQUIRE(loaded.load_from_file(redo_save.path, error));
+    CHECK(*loaded.world_scene_context().sprite_sheets ==
+          make_edited_sprite_sheets());
+
+    REQUIRE(scene.undo_editor_command());
+    CHECK(scene.is_dirty());
+
+    TempFile undo_save("sprite_sheets_change_undo");
+    REQUIRE(scene.save_to_file(undo_save.path, error));
+
+    TestType loaded_after_undo(800, 600, grid_options);
+    REQUIRE(loaded_after_undo.load_from_file(undo_save.path, error));
+    CHECK(*loaded_after_undo.world_scene_context().sprite_sheets == before);
+  }
+
+  TEMPLATE_TEST_CASE("sprite sheets cannot be undone while the scene is "
+                     "playing",
+                     "[authoring][sprite_sheet][undo]", PlatformerScene,
+                     ArtilleryScene, SimpleShooterScene) {
+    GridOptions grid_options{};
+    TestType scene(800, 600, grid_options);
+    scene.new_scene();
+    scene.on_enter();
+
+    const WorldSceneContext context = scene.world_scene_context();
+    const SpriteSheetLibrary before = *context.sprite_sheets;
+    *context.sprite_sheets = make_edited_sprite_sheets();
+    scene.record_editor_command(make_sprite_sheets_change(
+        "Add sprite sheet", before, *context.sprite_sheets));
+
+    scene.play_runtime();
+    CHECK_FALSE(scene.undo_editor_command());
+    CHECK(*context.sprite_sheets == make_edited_sprite_sheets());
+
+    scene.stop_runtime();
+    REQUIRE(scene.undo_editor_command());
+    CHECK(*context.sprite_sheets == before);
+  }
+
 } // namespace prune

@@ -30,6 +30,13 @@ namespace prune {
     [[nodiscard]] bool operator==(const SheetCell&) const = default;
   };
 
+  struct CellRange {
+    SheetCell first;
+    SheetCell last;
+
+    [[nodiscard]] bool operator==(const CellRange&) const = default;
+  };
+
   struct ResolvedSpriteFrame {
     const SpriteSheet* sheet = nullptr;
     CellRect rect{};
@@ -43,6 +50,17 @@ namespace prune {
 
   [[nodiscard]] std::optional<CellRect> cell_rect(const SpriteSheet& sheet,
                                                   int row, int col) noexcept;
+
+  [[nodiscard]] std::optional<SheetCell> cell_at(const SpriteSheet& sheet,
+                                                 int x, int y) noexcept;
+
+  [[nodiscard]] std::optional<CellRange>
+  reading_order_range(const SpriteSheet& sheet, SheetCell a,
+                      SheetCell b) noexcept;
+
+  [[nodiscard]] std::optional<int>
+  sprite_frame_of_cell(const SpriteSheet& sheet, const SheetSprite& sprite,
+                       SheetCell cell) noexcept;
 
   [[nodiscard]] std::optional<int>
   sprite_frame_count(const SpriteSheet& sheet,

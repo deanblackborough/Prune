@@ -1,4 +1,7 @@
+#include <filesystem>
+#include <fstream>
 #include <string>
+#include <vector>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -267,4 +270,154 @@ TEST_CASE("a sheet image path is the sheets folder plus the name",
   CHECK(sheet_image_path("sheet.png") == "assets/sprite-sheets/sheet.png");
   CHECK(sheet_image_path("../sheet.png").empty());
   CHECK(sheet_image_path("").empty());
+}
+
+TEST_CASE("the cell under a point accounts for the gap", "[sprite_sheet]") {
+  const SpriteSheet sheet = make_kenney_sheet();
+
+  CHECK(cell_at(sheet, 0, 0) == SheetCell{1, 1});
+  CHECK(cell_at(sheet, 15, 15) == SheetCell{1, 1});
+  CHECK(cell_at(sheet, 17, 0) == SheetCell{1, 2});
+  CHECK(cell_at(sheet, 0, 17) == SheetCell{2, 1});
+  CHECK(cell_at(sheet, 40, 90) == SheetCell{6, 3});
+  CHECK(cell_at(sheet, 338, 338) == SheetCell{20, 20});
+  CHECK(cell_at(sheet, 323, 323) == SheetCell{20, 20});
+  CHECK(cell_at(sheet, 321, 321) == SheetCell{19, 19});
+}
+
+TEST_CASE("a point in a gap or outside the sheet is not in any cell",
+          "[sprite_sheet]") {
+  const SpriteSheet sheet = make_kenney_sheet();
+
+  CHECK_FALSE(cell_at(sheet, 16, 0).has_value());
+  CHECK_FALSE(cell_at(sheet, 0, 16).has_value());
+  CHECK_FALSE(cell_at(sheet, 16, 16).has_value());
+  CHECK_FALSE(cell_at(sheet, 33, 5).has_value());
+  CHECK_FALSE(cell_at(sheet, -1, 0).has_value());
+  CHECK_FALSE(cell_at(sheet, 0, -1).has_value());
+  CHECK_FALSE(cell_at(sheet, 339, 0).has_value());
+  CHECK_FALSE(cell_at(sheet, 0, 339).has_value());
+}
+
+TEST_CASE("every cell found at a point matches that cell's rectangle",
+          "[sprite_sheet]") {
+  const SpriteSheet sheet = make_kenney_sheet();
+
+  for (int row = 1; row <= sheet.cells_y; ++row) {
+    for (int col = 1; col <= sheet.cells_x; ++col) {
+      const std::optional<CellRect> rect = cell_rect(sheet, row, col);
+      REQUIRE(rect.has_value());
+
+      const SheetCell expected{row, col};
+      CHECK(cell_at(sheet, rect->x, rect->y) == expected);
+      CHECK(cell_at(sheet, rect->x + rect->width - 1,
+                    rect->y + rect->height - 1) == expected);
+    }
+  }
+}
+
+TEST_CASE("a sheet without a cell size has no cell under any point",
+          "[sprite_sheet]") {
+  SpriteSheet sheet = make_kenney_sheet();
+  sheet.width = 340;
+
+  CHECK_FALSE(cell_at(sheet, 0, 0).has_value());
+  CHECK_FALSE(cell_at(sheet, 100, 100).has_value());
+}
+
+TEST_CASE("a sheet without a gap has no dead points", "[sprite_sheet]") {
+  SpriteSheet sheet;
+  sheet.width = 64;
+  sheet.height = 32;
+  sheet.cells_x = 4;
+  sheet.cells_y = 2;
+
+  CHECK(cell_at(sheet, 15, 15) == SheetCell{1, 1});
+  CHECK(cell_at(sheet, 16, 16) == SheetCell{2, 2});
+  CHECK(cell_at(sheet, 63, 31) == SheetCell{2, 4});
+}
+
+TEST_CASE("two cells make a range in reading order whichever way they are "
+          "given",
+          "[sprite_sheet]") {
+  const SpriteSheet sheet = make_kenney_sheet();
+
+  const CellRange forward{{13, 1}, {13, 4}};
+  CHECK(reading_order_range(sheet, {13, 1}, {13, 4}) == forward);
+  CHECK(reading_order_range(sheet, {13, 4}, {13, 1}) == forward);
+
+  const CellRange wrapped{{2, 19}, {3, 2}};
+  CHECK(reading_order_range(sheet, {3, 2}, {2, 19}) == wrapped);
+
+  const CellRange single{{5, 5}, {5, 5}};
+  CHECK(reading_order_range(sheet, {5, 5}, {5, 5}) == single);
+}
+
+TEST_CASE("a range needs both cells to be in the grid", "[sprite_sheet]") {
+  const SpriteSheet sheet = make_kenney_sheet();
+
+  CHECK_FALSE(reading_order_range(sheet, {0, 1}, {1, 1}).has_value());
+  CHECK_FALSE(reading_order_range(sheet, {1, 1}, {21, 1}).has_value());
+  CHECK_FALSE(reading_order_range(sheet, {1, 21}, {1, 1}).has_value());
+}
+
+TEST_CASE("a cell knows which frame of a sprite it is", "[sprite_sheet]") {
+  const SpriteSheet sheet = make_kenney_sheet();
+  const SheetSprite run = make_sprite("run", 13, 1, 13, 4);
+
+  CHECK(sprite_frame_of_cell(sheet, run, {13, 1}) == 0);
+  CHECK(sprite_frame_of_cell(sheet, run, {13, 4}) == 3);
+  CHECK_FALSE(sprite_frame_of_cell(sheet, run, {13, 5}).has_value());
+  CHECK_FALSE(sprite_frame_of_cell(sheet, run, {12, 20}).has_value());
+  CHECK_FALSE(sprite_frame_of_cell(sheet, run, {14, 1}).has_value());
+
+  const SheetSprite wrapped = make_sprite("wrapped", 2, 19, 3, 2);
+  CHECK(sprite_frame_of_cell(sheet, wrapped, {2, 19}) == 0);
+  CHECK(sprite_frame_of_cell(sheet, wrapped, {2, 20}) == 1);
+  CHECK(sprite_frame_of_cell(sheet, wrapped, {3, 1}) == 2);
+  CHECK(sprite_frame_of_cell(sheet, wrapped, {3, 2}) == 3);
+  CHECK_FALSE(sprite_frame_of_cell(sheet, wrapped, {3, 3}).has_value());
+}
+
+TEST_CASE("a cell is in no frame of an undrawable sprite", "[sprite_sheet]") {
+  const SpriteSheet sheet = make_kenney_sheet();
+
+  CHECK_FALSE(sprite_frame_of_cell(sheet, make_sprite("a", 5, 5, 4, 5), {5, 5})
+                  .has_value());
+  CHECK_FALSE(sprite_frame_of_cell(sheet, make_sprite("b", 1, 1, 1, 30), {1, 1})
+                  .has_value());
+  CHECK_FALSE(sprite_frame_of_cell(sheet, make_sprite("c", 1, 1, 1, 2), {0, 1})
+                  .has_value());
+}
+
+TEST_CASE("sheet images are listed from a folder, png files only, sorted",
+          "[sprite_sheet]") {
+  namespace fs = std::filesystem;
+
+  const fs::path folder =
+      fs::temp_directory_path() / "prune_sheet_image_listing_test";
+  fs::remove_all(folder);
+  fs::create_directories(folder / "nested.png");
+
+  const auto touch = [&](const char* name) {
+    std::ofstream(folder / name) << "x";
+  };
+
+  touch("b.png");
+  touch("a.PNG");
+  touch("notes.txt");
+  touch("sheet.jpg");
+  touch(".hidden.png");
+
+  const std::vector<std::string> images = list_sheet_images(folder);
+  const std::vector<std::string> expected{"a.PNG", "b.png"};
+  CHECK(images == expected);
+
+  fs::remove_all(folder);
+}
+
+TEST_CASE("listing images in a missing folder gives an empty list",
+          "[sprite_sheet]") {
+  CHECK(list_sheet_images(std::filesystem::path("no_such_folder_for_prune"))
+            .empty());
 }

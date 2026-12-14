@@ -11,6 +11,7 @@ add_executable(PruneTests
     background_layout_tests.cpp
     sprite_sheet_layout_tests.cpp
     sprite_animation_tests.cpp
+    sprite_sheet_edit_tests.cpp
     text_layout_tests.cpp
     screen_space_tests.cpp
 )

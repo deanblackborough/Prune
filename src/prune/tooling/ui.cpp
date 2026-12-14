@@ -109,6 +109,7 @@ namespace prune {
       m_has_scene_editor = true;
       m_scene_editor_scene = &scene;
       m_background_panel.reset();
+      m_sprite_sheets_panel.reset();
     }
 
     return *m_scene_editor;
@@ -136,7 +137,7 @@ namespace prune {
     draw_scene_viewport(scene, scene_editor, renderer);
     draw_tool_rail(scene);
     draw_outliner(scene);
-    draw_inspector(scene, scene_editor);
+    draw_inspector(scene, scene_editor, renderer);
     draw_status_bar(scene);
     draw_floating_windows(scene);
   }
@@ -378,7 +379,8 @@ namespace prune {
     ImGui::End();
   }
 
-  void Ui::draw_inspector(Scene& scene, SceneEditor& scene_editor) {
+  void Ui::draw_inspector(Scene& scene, SceneEditor& scene_editor,
+                          SDL_Renderer* renderer) {
     tooling::EditorLayout::inspector();
 
     if (ImGui::Begin("Inspector", nullptr,
@@ -387,6 +389,7 @@ namespace prune {
                          ImGuiWindowFlags_NoScrollWithMouse)) {
       bool show_object_tab = false;
       bool show_scene_tab = false;
+      bool show_sheets_tab = false;
 
       if (ImGui::BeginTabBar("##inspector_tabs")) {
         show_object_tab = ImGui::BeginTabItem("Object");
@@ -400,6 +403,13 @@ namespace prune {
           ImGui::EndTabItem();
         }
 
+        if (scene.world_scene_context().sprite_sheets != nullptr) {
+          show_sheets_tab = ImGui::BeginTabItem("Sprite Sheets");
+          if (show_sheets_tab) {
+            ImGui::EndTabItem();
+          }
+        }
+
         ImGui::EndTabBar();
       }
 
@@ -409,6 +419,8 @@ namespace prune {
         } else if (show_scene_tab) {
           m_background_panel.draw(scene);
           scene_editor.draw_scene_tools(scene);
+        } else if (show_sheets_tab) {
+          m_sprite_sheets_panel.draw(scene, renderer);
         }
       }
       ImGui::EndChild();

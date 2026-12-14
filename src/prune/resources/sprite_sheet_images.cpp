@@ -2,6 +2,8 @@
 
 #include <algorithm>
 #include <cctype>
+#include <system_error>
+#include <utility>
 
 #include "prune/core/defaults.hpp"
 
@@ -38,6 +40,37 @@ namespace prune {
            name.front() != '.' && has_png_extension(name) &&
            name.find("..") == std::string_view::npos &&
            std::ranges::all_of(name, is_allowed_character);
+  }
+
+  std::vector<std::string>
+  list_sheet_images(const std::filesystem::path& folder) {
+    std::vector<std::string> names;
+    std::error_code error;
+
+    std::filesystem::directory_iterator entry(folder, error);
+    const std::filesystem::directory_iterator end;
+
+    while (!error && entry != end) {
+      std::error_code status_error;
+
+      if (entry->is_regular_file(status_error) && !status_error) {
+        std::string name = entry->path().filename().string();
+
+        if (is_valid_sheet_image_name(name)) {
+          names.push_back(std::move(name));
+        }
+      }
+
+      entry.increment(error);
+    }
+
+    std::ranges::sort(names);
+    return names;
+  }
+
+  std::vector<std::string> list_sheet_images() {
+    return list_sheet_images(
+        std::filesystem::path(k_sprite_sheet_image_folder));
   }
 
   std::string sheet_image_path(std::string_view name) {
