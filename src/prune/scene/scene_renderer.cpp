@@ -295,7 +295,9 @@ namespace prune {
 
     if (texture) {
       const SDL_RendererFlip flip =
-          object.render.sprite.flip_x ? SDL_FLIP_HORIZONTAL : SDL_FLIP_NONE;
+          (object.render.sprite.flip_x != object.runtime.flip_x)
+              ? SDL_FLIP_HORIZONTAL
+              : SDL_FLIP_NONE;
       SDL_RenderCopyEx(renderer, texture, nullptr, &rect,
                        object.transform.rotation_degrees, nullptr, flip);
     } else {
@@ -314,8 +316,12 @@ namespace prune {
     }
 
     const SpriteSheetVisual& visual = object.render.sprite_sheet;
-    const std::optional<ResolvedSpriteFrame> frame =
-        resolve_sprite_sheet_frame(state.sprite_sheets, visual, 0);
+    std::optional<ResolvedSpriteFrame> frame = resolve_sprite_sheet_frame(
+        state.sprite_sheets, visual, object.runtime.frame);
+
+    if (!frame) {
+      frame = resolve_sprite_sheet_frame(state.sprite_sheets, visual, 0);
+    }
 
     if (!frame) {
       draw_sprite_fallback(renderer, rect);
@@ -332,8 +338,9 @@ namespace prune {
     }
 
     const SDL_Rect source{cell.x, cell.y, cell.width, cell.height};
-    const SDL_RendererFlip flip =
-        visual.flip_x ? SDL_FLIP_HORIZONTAL : SDL_FLIP_NONE;
+    const SDL_RendererFlip flip = (visual.flip_x != object.runtime.flip_x)
+                                      ? SDL_FLIP_HORIZONTAL
+                                      : SDL_FLIP_NONE;
 
     SDL_RenderCopyEx(renderer, image.texture, &source, &rect,
                      object.transform.rotation_degrees, nullptr, flip);

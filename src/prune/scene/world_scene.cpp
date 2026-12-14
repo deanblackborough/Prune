@@ -9,6 +9,7 @@
 
 #include "prune/scene/collision.hpp"
 #include "prune/scene/scene_serializer.hpp"
+#include "prune/scene/sprite_animation.hpp"
 #include "prune/scene/text_factory.hpp"
 
 namespace prune {
@@ -25,6 +26,11 @@ namespace prune {
 
   void WorldScene::update(float dt, const Input& input) {
     update_runtime(m_state.world, dt, input, scene_keyboard_input_enabled());
+
+    if (!m_state.world.paused) {
+      advance_sprite_animations(m_state.world.objects, m_state.sprite_sheets,
+                                dt);
+    }
 
     const std::size_t removal_generation =
         m_state.world.objects.removal_generation();

@@ -514,6 +514,10 @@ namespace prune {
             object.render.sprite_sheet.sheet;
         node["render"]["sprite_sheet"]["sprite"] =
             object.render.sprite_sheet.sprite;
+        node["render"]["sprite_sheet"]["frames_per_second"] =
+            object.render.sprite_sheet.frames_per_second;
+        node["render"]["sprite_sheet"]["loop"] =
+            object.render.sprite_sheet.loop;
         node["render"]["sprite_sheet"]["flip_x"] =
             object.render.sprite_sheet.flip_x;
         break;
@@ -682,8 +686,24 @@ namespace prune {
         return false;
       }
 
+      float frames_per_second = k_default_frames_per_second;
+
+      if (visual["frames_per_second"]) {
+        frames_per_second = visual["frames_per_second"].as<float>();
+
+        if (!std::isfinite(frames_per_second)) {
+          error = "Object sprite_sheet.frames_per_second must be a finite "
+                  "number.";
+          return false;
+        }
+      }
+
       object.render.sprite_sheet.sheet = sheet;
       object.render.sprite_sheet.sprite = sprite;
+      object.render.sprite_sheet.frames_per_second = std::clamp(
+          frames_per_second, k_min_frames_per_second, k_max_frames_per_second);
+      object.render.sprite_sheet.loop =
+          visual["loop"] ? visual["loop"].as<bool>() : true;
       object.render.sprite_sheet.flip_x =
           visual["flip_x"] ? visual["flip_x"].as<bool>() : false;
       return true;

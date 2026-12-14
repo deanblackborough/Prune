@@ -2032,6 +2032,8 @@ namespace prune {
       object.render.type = RenderType::SpriteSheet;
       object.render.sprite_sheet.sheet = "kenney";
       object.render.sprite_sheet.sprite = "hero-run";
+      object.render.sprite_sheet.frames_per_second = 12.5f;
+      object.render.sprite_sheet.loop = false;
       object.render.sprite_sheet.flip_x = true;
       return object;
     }
@@ -2055,6 +2057,10 @@ namespace prune {
             expected.render.sprite_sheet.sheet);
       CHECK(object->render.sprite_sheet.sprite ==
             expected.render.sprite_sheet.sprite);
+      CHECK(object->render.sprite_sheet.frames_per_second ==
+            expected.render.sprite_sheet.frames_per_second);
+      CHECK(object->render.sprite_sheet.loop ==
+            expected.render.sprite_sheet.loop);
       CHECK(object->render.sprite_sheet.flip_x ==
             expected.render.sprite_sheet.flip_x);
     }
@@ -2329,6 +2335,8 @@ namespace prune {
       found = true;
       CHECK(render["sprite_sheet"]["sheet"].as<std::string>() == "kenney");
       CHECK(render["sprite_sheet"]["sprite"].as<std::string>() == "hero-run");
+      CHECK(render["sprite_sheet"]["frames_per_second"].as<float>() == 12.5f);
+      CHECK_FALSE(render["sprite_sheet"]["loop"].as<bool>());
       CHECK(render["sprite_sheet"]["flip_x"].as<bool>());
     }
     CHECK(found);
@@ -2477,6 +2485,166 @@ namespace prune {
     REQUIRE(loaded.load_from_file(save_file.path, error));
     check_sprite_sheet_object(loaded.get_object_manager().get_by_id(id),
                               expected);
+  }
+
+  namespace {
+
+    [[nodiscard]] const GameObject*
+    find_sprite_sheet_object(AuthoringTestScene& scene) {
+      for (const GameObject& object : scene.get_object_manager().objects()) {
+        if (object.render.type == RenderType::SpriteSheet) {
+          return &object;
+        }
+      }
+      return nullptr;
+    }
+
+  } // namespace
+
+  TEST_CASE("a sprite sheet object without speed or loop loads with the "
+            "defaults",
+            "[authoring][sprite_sheet]") {
+    TempFile save_file("sheet_object_defaults");
+    save_with_sprite_sheets(save_file.path);
+    edit_saved_scene(save_file.path, [](YAML::Node& root) {
+      for (auto object_node : root["objects"]) {
+        if (object_node["render"]["type"].as<std::string>() == "sprite_sheet") {
+          object_node["render"]["sprite_sheet"].remove("frames_per_second");
+          object_node["render"]["sprite_sheet"].remove("loop");
+        }
+      }
+    });
+
+    GridOptions grid_options{};
+    AuthoringTestScene loaded(grid_options);
+    std::string error;
+    REQUIRE(loaded.load_from_file(save_file.path, error));
+
+    const GameObject* object = find_sprite_sheet_object(loaded);
+    REQUIRE(object != nullptr);
+    CHECK(object->render.sprite_sheet.frames_per_second ==
+          k_default_frames_per_second);
+    CHECK(object->render.sprite_sheet.loop);
+  }
+
+  TEST_CASE("sprite sheet speed is clamped on load and a non-finite speed "
+            "is rejected",
+            "[authoring][sprite_sheet]") {
+    TempFile save_file("sheet_object_speed");
+
+    const auto load_with_speed = [&](const std::string& value,
+                                     std::string& error) {
+      save_with_sprite_sheets(save_file.path);
+      edit_saved_scene(save_file.path, [&](YAML::Node& root) {
+        for (auto object_node : root["objects"]) {
+          if (object_node["render"]["type"].as<std::string>() ==
+              "sprite_sheet") {
+            object_node["render"]["sprite_sheet"]["frames_per_second"] = value;
+          }
+        }
+      });
+
+      GridOptions grid_options{};
+      AuthoringTestScene loaded(grid_options);
+      const bool ok = loaded.load_from_file(save_file.path, error);
+      if (!ok) {
+        return -1.0f;
+      }
+
+      const GameObject* object = find_sprite_sheet_object(loaded);
+      REQUIRE(object != nullptr);
+      return object->render.sprite_sheet.frames_per_second;
+    };
+
+    std::string error;
+    CHECK(load_with_speed("1000", error) == k_max_frames_per_second);
+    CHECK(load_with_speed("0", error) == k_min_frames_per_second);
+    CHECK(load_with_speed("-5", error) == k_min_frames_per_second);
+    CHECK(load_with_speed("24", error) == 24.0f);
+
+    CHECK(load_with_speed(".nan", error) == -1.0f);
+    CHECK(error.find("frames_per_second") != std::string::npos);
+  }
+
+  TEMPLATE_TEST_CASE("a sprite sheet object animates while playing, holds "
+                     "when paused and restarts on stop and reset",
+                     "[authoring][sprite_sheet][animation]", PlatformerScene,
+                     ArtilleryScene, SimpleShooterScene) {
+    GridOptions grid_options{};
+    TestType scene(800, 600, grid_options);
+    scene.new_scene();
+    scene.on_enter();
+
+    SpriteSheet sheet;
+    sheet.name = "sheet";
+    sheet.image = "sheet.png";
+    sheet.width = 64;
+    sheet.height = 16;
+    sheet.cells_x = 4;
+    sheet.cells_y = 1;
+    sheet.gap = 0;
+    sheet.sprites.push_back(SheetSprite{"run", 1, 1, 1, 4});
+    scene.world_scene_context().sprite_sheets->sheets.push_back(sheet);
+
+    GameObject object = make_test_object("Runner", 500.0f, 20.0f);
+    object.render.type = RenderType::SpriteSheet;
+    object.render.sprite_sheet.sheet = "sheet";
+    object.render.sprite_sheet.sprite = "run";
+    object.render.sprite_sheet.frames_per_second = 8.0f;
+    object.render.sprite_sheet.loop = true;
+    const GameObjectId id = create_authored_sprite_sheet_object(scene, object);
+
+    const auto frame = [&] {
+      const GameObject* live = scene.get_object_manager().get_by_id(id);
+      REQUIRE(live != nullptr);
+      return live->runtime.frame;
+    };
+
+    Input input;
+    constexpr float k_one_frame = 0.125f;
+
+    REQUIRE(scene.runtime_stopped());
+    scene.update(k_one_frame, input);
+    CHECK(frame() == 0);
+
+    scene.play_runtime();
+    scene.update(k_one_frame, input);
+    scene.update(k_one_frame, input);
+    scene.update(k_one_frame, input);
+    CHECK(frame() == 3);
+
+    scene.update(k_one_frame, input);
+    CHECK(frame() == 0);
+
+    scene.update(k_one_frame, input);
+    CHECK(frame() == 1);
+
+    scene.pause_runtime();
+    scene.update(k_one_frame, input);
+    scene.update(k_one_frame, input);
+    CHECK(frame() == 1);
+
+    scene.play_runtime();
+    scene.update(k_one_frame, input);
+    CHECK(frame() == 2);
+
+    scene.stop_runtime();
+    CHECK(frame() == 0);
+
+    scene.play_runtime();
+    scene.update(k_one_frame, input);
+    CHECK(frame() == 1);
+
+    scene.reset_runtime();
+    CHECK(frame() == 0);
+
+    scene.update(k_one_frame, input);
+    CHECK(frame() == 1);
+
+    const GameObject* live = scene.get_object_manager().get_by_id(id);
+    REQUIRE(live != nullptr);
+    CHECK(live->render.sprite_sheet.sprite == "run");
+    CHECK(live->render.sprite_sheet.frames_per_second == 8.0f);
   }
 
 } // namespace prune

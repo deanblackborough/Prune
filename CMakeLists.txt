@@ -75,6 +75,7 @@ add_library(prune_runtime STATIC
         src/prune/scene/scene_serializer.cpp
         src/prune/scene/background_layout.cpp
         src/prune/scene/sprite_sheet_layout.cpp
+        src/prune/scene/sprite_animation.cpp
         src/prune/scene/text_factory.cpp
         src/prune/scene/text_layout.cpp
         src/prune/scene/text_cache.cpp

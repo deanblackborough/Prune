@@ -28,6 +28,9 @@ namespace prune {
   constexpr int k_max_sheet_gap = 64;
   constexpr std::string_view k_sprite_sheet_image_folder =
       "assets/sprite-sheets/";
+  constexpr float k_default_frames_per_second = 8.0f;
+  constexpr float k_min_frames_per_second = 0.1f;
+  constexpr float k_max_frames_per_second = 60.0f;
 
   constexpr std::string_view k_default_sprite_key = "tank-red";
   constexpr std::string_view k_default_player_simple_shooter_sprite_key =

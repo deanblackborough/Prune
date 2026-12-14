@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <array>
 #include <cstdio>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -468,6 +469,27 @@ namespace prune {
             "", "No cell to draw, so a placeholder is shown.");
       }
     }
+
+    if (library) {
+      if (const SpriteSheet* sheet = library->find_sheet(visual.sheet)) {
+        if (const SheetSprite* sprite = sheet->find_sprite(visual.sprite)) {
+          if (const std::optional<int> count =
+                  sprite_frame_count(*sheet, *sprite)) {
+            const std::string frames = std::to_string(*count);
+            tooling::imgui::property_table::text("Frames", frames.c_str());
+          }
+        }
+      }
+    }
+
+    tooling::editor::tracked_property_table::drag_float(
+        m_object_edit_tracker, scene, TrackedField::SpriteSheet, selected,
+        "Speed (fps)", "##sprite_sheet_fps", visual.frames_per_second, 0.1f,
+        k_min_frames_per_second, k_max_frames_per_second, "%.1f", "Speed");
+
+    tooling::editor::tracked_property_table::checkbox(
+        scene, TrackedField::SpriteSheet, selected, "Loop",
+        "##sprite_sheet_loop", visual.loop, "Loop");
 
     tooling::editor::tracked_property_table::checkbox(
         scene, TrackedField::SpriteSheet, selected, "Flip X",

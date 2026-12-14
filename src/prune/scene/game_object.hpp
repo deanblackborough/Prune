@@ -70,6 +70,8 @@ namespace prune {
   struct SpriteSheetVisual {
     std::string sheet;
     std::string sprite;
+    float frames_per_second = k_default_frames_per_second;
+    bool loop = true;
     bool flip_x = false;
   };
 
@@ -111,6 +113,9 @@ namespace prune {
     Velocity velocity{};
     Direction facing = Direction::Right;
     float lifetime_remaining = 0.0f;
+    int frame = 0;
+    float frame_elapsed = 0.0f;
+    bool flip_x = false;
   };
 
   struct ObjectLifecycle {
