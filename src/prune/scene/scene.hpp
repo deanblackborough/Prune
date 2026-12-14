@@ -21,6 +21,7 @@ namespace prune {
     GridOptions* grid_options = nullptr;
     SceneCamera* camera = nullptr;
     SceneBackground* background = nullptr;
+    SpriteSheetLibrary* sprite_sheets = nullptr;
 
     [[nodiscard]] bool available() const noexcept {
       return grid_options != nullptr && camera != nullptr;
@@ -31,6 +32,7 @@ namespace prune {
     const GridOptions* grid_options = nullptr;
     const SceneCamera* camera = nullptr;
     const SceneBackground* background = nullptr;
+    const SpriteSheetLibrary* sprite_sheets = nullptr;
 
     [[nodiscard]] bool available() const noexcept {
       return grid_options != nullptr && camera != nullptr;

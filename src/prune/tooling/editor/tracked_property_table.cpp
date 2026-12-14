@@ -52,6 +52,14 @@ namespace prune::tooling::editor::tracked_property_table {
                    after.render.sprite.sprite_key ||
                before.render.sprite.flip_x != after.render.sprite.flip_x;
 
+      case TrackedField::SpriteSheet:
+        return before.render.sprite_sheet.sheet !=
+                   after.render.sprite_sheet.sheet ||
+               before.render.sprite_sheet.sprite !=
+                   after.render.sprite_sheet.sprite ||
+               before.render.sprite_sheet.flip_x !=
+                   after.render.sprite_sheet.flip_x;
+
       case TrackedField::Rename:
         return before.identity.name != after.identity.name;
 
@@ -90,6 +98,8 @@ namespace prune::tooling::editor::tracked_property_table {
         return "Change object flag";
       case TrackedField::Sprite:
         return "Change sprite";
+      case TrackedField::SpriteSheet:
+        return "Change sprite sheet";
       case TrackedField::Rename:
         return "Rename object";
       case TrackedField::Text:

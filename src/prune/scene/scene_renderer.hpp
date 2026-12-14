@@ -14,6 +14,12 @@ namespace prune {
 
   class Scene;
 
+  struct SheetTexture {
+    SDL_Texture* texture = nullptr;
+    int width = 0;
+    int height = 0;
+  };
+
   class SceneRenderer {
   public:
     SceneRenderer() = default;
@@ -46,6 +52,10 @@ namespace prune {
     void draw_sprite_object(SDL_Renderer* renderer, const SceneState& state,
                             const SceneCamera& camera,
                             const GameObject& object);
+    void draw_sprite_sheet_object(SDL_Renderer* renderer,
+                                  const SceneState& state,
+                                  const SceneCamera& camera,
+                                  const GameObject& object);
     void draw_sprite_fallback(SDL_Renderer* renderer,
                               const SDL_Rect& rect) const;
     void draw_text_object(SDL_Renderer* renderer, const SceneState& state,
@@ -73,12 +83,15 @@ namespace prune {
 
     [[nodiscard]] SDL_Texture* sprite_texture(SDL_Renderer* renderer,
                                               const std::string& sprite_key);
+    [[nodiscard]] const SheetTexture& sheet_texture(SDL_Renderer* renderer,
+                                                    const std::string& image);
     [[nodiscard]] SDL_Texture* rectangle_texture(SDL_Renderer* renderer);
     [[nodiscard]] SDL_Texture* background_texture(SDL_Renderer* renderer,
                                                   const std::string& key);
     void release_background_texture() noexcept;
 
     std::unordered_map<std::string, SDL_Texture*> m_sprite_textures;
+    std::unordered_map<std::string, SheetTexture> m_sheet_textures;
     SDL_Texture* m_rectangle_texture = nullptr;
     std::string m_background_key;
     SDL_Texture* m_background_texture = nullptr;

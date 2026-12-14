@@ -27,7 +27,7 @@ namespace prune {
 
   enum class Direction { Up = 0, Down, Left, Right };
 
-  enum class RenderType { Rectangle = 0, Sprite, Text };
+  enum class RenderType { Rectangle = 0, Sprite, Text, SpriteSheet };
 
   enum class RenderAnchor { World = 0, Camera };
 
@@ -67,6 +67,12 @@ namespace prune {
     bool flip_x = false;
   };
 
+  struct SpriteSheetVisual {
+    std::string sheet;
+    std::string sprite;
+    bool flip_x = false;
+  };
+
   struct TextVisual {
     std::string text = std::string(k_default_text);
     std::string font_key = std::string(k_default_font_key);
@@ -83,6 +89,7 @@ namespace prune {
     RectangleVisual rectangle{};
     SpriteVisual sprite{};
     TextVisual text{};
+    SpriteSheetVisual sprite_sheet{};
   };
 
   struct ObjectIdentity {

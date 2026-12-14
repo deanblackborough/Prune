@@ -9,6 +9,7 @@ add_executable(PruneTests
     platformer_rotation_tests.cpp
     collision_tests.cpp
     background_layout_tests.cpp
+    sprite_sheet_layout_tests.cpp
     text_layout_tests.cpp
     screen_space_tests.cpp
 )

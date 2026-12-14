@@ -19,6 +19,16 @@ namespace prune {
   constexpr std::string_view k_default_text = "Text";
   constexpr std::string_view k_default_font_key = "game";
 
+  constexpr std::size_t k_max_sprite_sheets = 32;
+  constexpr std::size_t k_max_sprites_per_sheet = 256;
+  constexpr std::size_t k_max_sheet_name_length = 32;
+  constexpr std::size_t k_max_sheet_image_name_length = 64;
+  constexpr int k_max_sheet_pixels = 4096;
+  constexpr int k_max_sheet_cells = 256;
+  constexpr int k_max_sheet_gap = 64;
+  constexpr std::string_view k_sprite_sheet_image_folder =
+      "assets/sprite-sheets/";
+
   constexpr std::string_view k_default_sprite_key = "tank-red";
   constexpr std::string_view k_default_player_simple_shooter_sprite_key =
       "tank-green";

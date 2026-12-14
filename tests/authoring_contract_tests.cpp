@@ -66,6 +66,9 @@ namespace prune {
       [[nodiscard]] SceneBackground& background() noexcept {
         return m_state.background;
       }
+      [[nodiscard]] SpriteSheetLibrary& sprite_sheets() noexcept {
+        return m_state.sprite_sheets;
+      }
 
       [[nodiscard]] static YAML::Node settings_snapshot(float value) {
         YAML::Node node;
@@ -1992,6 +1995,488 @@ namespace prune {
     TestType loaded(800, 600, grid_options);
     REQUIRE(loaded.load_from_file(save_file.path, error));
     check_hud_text(loaded.get_object_manager().get_by_id(id), expected);
+  }
+
+  namespace {
+
+    [[nodiscard]] SpriteSheetLibrary make_test_sprite_sheets() {
+      SpriteSheet kenney;
+      kenney.name = "kenney";
+      kenney.image = "monochrome_tilemap_transparent.png";
+      kenney.width = 339;
+      kenney.height = 339;
+      kenney.cells_x = 20;
+      kenney.cells_y = 20;
+      kenney.gap = 1;
+      kenney.sprites.push_back(SheetSprite{"hero-idle", 13, 1, 13, 1});
+      kenney.sprites.push_back(SheetSprite{"hero-run", 13, 1, 13, 4});
+
+      SpriteSheet small;
+      small.name = "small";
+      small.image = "small.png";
+      small.width = 64;
+      small.height = 32;
+      small.cells_x = 4;
+      small.cells_y = 2;
+      small.gap = 0;
+      small.sprites.push_back(SheetSprite{"all", 1, 1, 2, 4});
+
+      SpriteSheetLibrary library;
+      library.sheets.push_back(kenney);
+      library.sheets.push_back(small);
+      return library;
+    }
+
+    [[nodiscard]] GameObject make_test_sprite_sheet_object() {
+      GameObject object = make_test_object("Sheet Box", 24.0f, 48.0f);
+      object.render.type = RenderType::SpriteSheet;
+      object.render.sprite_sheet.sheet = "kenney";
+      object.render.sprite_sheet.sprite = "hero-run";
+      object.render.sprite_sheet.flip_x = true;
+      return object;
+    }
+
+    template <typename SceneT>
+    [[nodiscard]] GameObjectId
+    create_authored_sprite_sheet_object(SceneT& scene,
+                                        const GameObject& object) {
+      const GameObjectId id = scene.get_object_manager().create_object(object);
+      const GameObject* created = scene.get_object_manager().get_by_id(id);
+      REQUIRE(created != nullptr);
+      scene.record_editor_command(make_object_create(*created, "create"));
+      return id;
+    }
+
+    void check_sprite_sheet_object(const GameObject* object,
+                                   const GameObject& expected) {
+      REQUIRE(object != nullptr);
+      CHECK(object->render.type == RenderType::SpriteSheet);
+      CHECK(object->render.sprite_sheet.sheet ==
+            expected.render.sprite_sheet.sheet);
+      CHECK(object->render.sprite_sheet.sprite ==
+            expected.render.sprite_sheet.sprite);
+      CHECK(object->render.sprite_sheet.flip_x ==
+            expected.render.sprite_sheet.flip_x);
+    }
+
+    void save_with_sprite_sheets(const std::string& path) {
+      GridOptions grid_options{};
+      AuthoringTestScene scene(grid_options);
+      scene.new_scene();
+      scene.on_enter();
+      scene.sprite_sheets() = make_test_sprite_sheets();
+      [[maybe_unused]] const GameObjectId id =
+          create_authored_sprite_sheet_object(scene,
+                                              make_test_sprite_sheet_object());
+
+      std::string error;
+      REQUIRE(scene.save_to_file(path, error));
+    }
+
+    constexpr const char* k_test_sheet_yaml = R"(
+- name: kenney
+  image: monochrome_tilemap_transparent.png
+  width: 339
+  height: 339
+  cells_x: 20
+  cells_y: 20
+  gap: 1
+  sprites:
+    - name: idle
+      from: {row: 1, col: 1}
+      to: {row: 1, col: 1}
+)";
+
+  } // namespace
+
+  TEST_CASE("sprite sheets round-trip through save and load",
+            "[authoring][sprite_sheet]") {
+    TempFile save_file("sheets_round_trip");
+    save_with_sprite_sheets(save_file.path);
+
+    GridOptions grid_options{};
+    AuthoringTestScene loaded(grid_options);
+    std::string error;
+    REQUIRE(loaded.load_from_file(save_file.path, error));
+
+    CHECK(loaded.sprite_sheets() == make_test_sprite_sheets());
+  }
+
+  TEST_CASE("sprite sheets are saved in a section beside the background",
+            "[authoring][sprite_sheet]") {
+    TempFile save_file("sheets_section");
+    save_with_sprite_sheets(save_file.path);
+
+    const YAML::Node saved = YAML::LoadFile(save_file.path);
+    const YAML::Node sheets = saved["sprite_sheets"];
+    REQUIRE(sheets.IsSequence());
+    REQUIRE(sheets.size() == 2);
+
+    CHECK(sheets[0]["name"].as<std::string>() == "kenney");
+    CHECK(sheets[0]["image"].as<std::string>() ==
+          "monochrome_tilemap_transparent.png");
+    CHECK(sheets[0]["width"].as<int>() == 339);
+    CHECK(sheets[0]["cells_x"].as<int>() == 20);
+    CHECK(sheets[0]["gap"].as<int>() == 1);
+    REQUIRE(sheets[0]["sprites"].size() == 2);
+    CHECK(sheets[0]["sprites"][1]["name"].as<std::string>() == "hero-run");
+    CHECK(sheets[0]["sprites"][1]["from"]["row"].as<int>() == 13);
+    CHECK(sheets[0]["sprites"][1]["to"]["col"].as<int>() == 4);
+  }
+
+  TEST_CASE("a scene file without sprite sheets loads with none",
+            "[authoring][sprite_sheet]") {
+    TempFile save_file("sheets_absent");
+    save_with_sprite_sheets(save_file.path);
+    edit_saved_scene(save_file.path,
+                     [](YAML::Node& root) { root.remove("sprite_sheets"); });
+
+    GridOptions grid_options{};
+    AuthoringTestScene loaded(grid_options);
+    loaded.sprite_sheets() = make_test_sprite_sheets();
+
+    std::string error;
+    REQUIRE(loaded.load_from_file(save_file.path, error));
+    CHECK(loaded.sprite_sheets().empty());
+  }
+
+  TEMPLATE_TEST_CASE("a new scene clears the sprite sheets",
+                     "[authoring][sprite_sheet]", PlatformerScene,
+                     ArtilleryScene, SimpleShooterScene) {
+    GridOptions grid_options{};
+    TestType scene(800, 600, grid_options);
+    scene.new_scene();
+    scene.on_enter();
+
+    TempFile save_file("sheets_new_scene");
+    std::string error;
+    REQUIRE(scene.save_to_file(save_file.path, error));
+    edit_saved_scene(save_file.path, [](YAML::Node& root) {
+      root["sprite_sheets"] = YAML::Load(k_test_sheet_yaml);
+    });
+    REQUIRE(scene.load_from_file(save_file.path, error));
+
+    REQUIRE(scene.save_to_file(save_file.path, error));
+    REQUIRE(YAML::LoadFile(save_file.path)["sprite_sheets"].size() == 1);
+
+    scene.new_scene();
+    REQUIRE(scene.save_to_file(save_file.path, error));
+
+    const YAML::Node saved = YAML::LoadFile(save_file.path);
+    REQUIRE(saved["sprite_sheets"]);
+    CHECK(saved["sprite_sheets"].size() == 0);
+  }
+
+  TEST_CASE("invalid sprite sheet data fails to load and leaves the scene "
+            "untouched",
+            "[authoring][sprite_sheet]") {
+    TempFile save_file("sheets_invalid");
+
+    const auto load_with = [&](auto&& edit, std::string& error) {
+      save_with_sprite_sheets(save_file.path);
+      edit_saved_scene(save_file.path, [&](YAML::Node& root) { edit(root); });
+
+      GridOptions grid_options{};
+      AuthoringTestScene loaded(grid_options);
+      loaded.new_scene();
+      loaded.on_enter();
+      const GameObjectId existing =
+          create_authored_object(loaded, "Existing", 0.0f, 0.0f);
+
+      const bool ok = loaded.load_from_file(save_file.path, error);
+      if (!ok) {
+        CHECK(loaded.get_object_manager().objects().size() == 1);
+        CHECK(loaded.get_object_manager().get_by_id(existing) != nullptr);
+        CHECK(loaded.sprite_sheets().empty());
+      }
+      return ok;
+    };
+
+    const auto fails_mentioning = [&](auto&& edit, const char* expected) {
+      std::string error;
+      CHECK_FALSE(load_with(edit, error));
+      CHECK(error.find(expected) != std::string::npos);
+    };
+
+    fails_mentioning(
+        [](YAML::Node& root) { root["sprite_sheets"] = std::string("nope"); },
+        "sprite_sheets is not a list");
+
+    fails_mentioning(
+        [](YAML::Node& root) {
+          root["sprite_sheets"][1]["name"] = std::string("kenney");
+        },
+        "used twice");
+
+    fails_mentioning(
+        [](YAML::Node& root) { root["sprite_sheets"][0].remove("name"); },
+        "sprite_sheets[0].name");
+
+    fails_mentioning(
+        [](YAML::Node& root) {
+          root["sprite_sheets"][0]["name"] = std::string("two\nlines");
+        },
+        "sprite_sheets[0].name");
+
+    fails_mentioning(
+        [](YAML::Node& root) {
+          root["sprite_sheets"][0]["name"] =
+              std::string(k_max_sheet_name_length + 1, 'a');
+        },
+        "sprite_sheets[0].name");
+
+    fails_mentioning(
+        [](YAML::Node& root) {
+          root["sprite_sheets"][0]["image"] = std::string("../evil.png");
+        },
+        "sprite_sheets[0].image");
+
+    fails_mentioning(
+        [](YAML::Node& root) { root["sprite_sheets"][0].remove("image"); },
+        "sprite_sheets[0].image");
+
+    fails_mentioning(
+        [](YAML::Node& root) { root["sprite_sheets"][0]["width"] = 0; },
+        "sprite_sheets[0].width");
+
+    fails_mentioning(
+        [](YAML::Node& root) {
+          root["sprite_sheets"][0]["height"] = k_max_sheet_pixels + 1;
+        },
+        "sprite_sheets[0].height");
+
+    fails_mentioning(
+        [](YAML::Node& root) { root["sprite_sheets"][0]["cells_x"] = 0; },
+        "sprite_sheets[0].cells_x");
+
+    fails_mentioning(
+        [](YAML::Node& root) {
+          root["sprite_sheets"][0]["gap"] = k_max_sheet_gap + 1;
+        },
+        "sprite_sheets[0].gap");
+
+    fails_mentioning(
+        [](YAML::Node& root) { root["sprite_sheets"][0].remove("gap"); },
+        "sprite_sheets[0].gap is missing");
+
+    fails_mentioning(
+        [](YAML::Node& root) {
+          root["sprite_sheets"][0]["sprites"] = std::string("nope");
+        },
+        "sprites is not a list");
+
+    fails_mentioning(
+        [](YAML::Node& root) {
+          root["sprite_sheets"][0]["sprites"][1]["name"] =
+              std::string("hero-idle");
+        },
+        "sprites[1].name");
+
+    fails_mentioning(
+        [](YAML::Node& root) {
+          root["sprite_sheets"][0]["sprites"][0]["from"]["row"] = 0;
+        },
+        "from.row");
+
+    fails_mentioning(
+        [](YAML::Node& root) {
+          root["sprite_sheets"][0]["sprites"][0]["to"]["col"] =
+              k_max_sheet_cells + 1;
+        },
+        "to.col");
+
+    fails_mentioning(
+        [](YAML::Node& root) {
+          root["sprite_sheets"][0]["sprites"][0].remove("to");
+        },
+        "to is missing");
+  }
+
+  TEST_CASE("a sheet that cannot be drawn is still a valid scene file",
+            "[authoring][sprite_sheet]") {
+    TempFile save_file("sheets_undrawable");
+    save_with_sprite_sheets(save_file.path);
+    edit_saved_scene(save_file.path, [](YAML::Node& root) {
+      root["sprite_sheets"][0]["width"] = 340;
+      root["sprite_sheets"][0]["sprites"][0]["from"]["row"] = 99;
+    });
+
+    GridOptions grid_options{};
+    AuthoringTestScene loaded(grid_options);
+    std::string error;
+    REQUIRE(loaded.load_from_file(save_file.path, error));
+    CHECK(loaded.sprite_sheets().sheets.size() == 2);
+  }
+
+  TEST_CASE("a sprite sheet object saves only its own render block and "
+            "round-trips",
+            "[authoring][sprite_sheet]") {
+    TempFile save_file("sheet_object");
+    save_with_sprite_sheets(save_file.path);
+
+    const YAML::Node saved = YAML::LoadFile(save_file.path);
+    bool found = false;
+    for (const YAML::Node object_node : saved["objects"]) {
+      const YAML::Node render = object_node["render"];
+      CHECK_FALSE(render["sprite"]);
+      CHECK_FALSE(render["text"]);
+
+      if (render["type"].as<std::string>() != "sprite_sheet") {
+        CHECK_FALSE(render["sprite_sheet"]);
+        continue;
+      }
+
+      found = true;
+      CHECK(render["sprite_sheet"]["sheet"].as<std::string>() == "kenney");
+      CHECK(render["sprite_sheet"]["sprite"].as<std::string>() == "hero-run");
+      CHECK(render["sprite_sheet"]["flip_x"].as<bool>());
+    }
+    CHECK(found);
+
+    GridOptions grid_options{};
+    AuthoringTestScene loaded(grid_options);
+    std::string error;
+    REQUIRE(loaded.load_from_file(save_file.path, error));
+
+    const GameObject expected = make_test_sprite_sheet_object();
+    const GameObject* loaded_object = nullptr;
+    for (const GameObject& object : loaded.get_object_manager().objects()) {
+      if (object.render.type == RenderType::SpriteSheet) {
+        loaded_object = &object;
+      }
+    }
+
+    check_sprite_sheet_object(loaded_object, expected);
+  }
+
+  TEST_CASE("an object that names a missing sheet or sprite still loads",
+            "[authoring][sprite_sheet]") {
+    TempFile save_file("sheet_object_missing");
+    save_with_sprite_sheets(save_file.path);
+    edit_saved_scene(save_file.path, [](YAML::Node& root) {
+      for (auto object_node : root["objects"]) {
+        if (object_node["render"]["type"].as<std::string>() == "sprite_sheet") {
+          object_node["render"]["sprite_sheet"]["sheet"] = std::string("gone");
+          object_node["render"]["sprite_sheet"]["sprite"] = std::string();
+        }
+      }
+    });
+
+    GridOptions grid_options{};
+    AuthoringTestScene loaded(grid_options);
+    std::string error;
+    REQUIRE(loaded.load_from_file(save_file.path, error));
+
+    const GameObject* loaded_object = nullptr;
+    for (const GameObject& object : loaded.get_object_manager().objects()) {
+      if (object.render.type == RenderType::SpriteSheet) {
+        loaded_object = &object;
+      }
+    }
+
+    REQUIRE(loaded_object != nullptr);
+    CHECK(loaded_object->render.sprite_sheet.sheet == "gone");
+    CHECK(loaded_object->render.sprite_sheet.sprite.empty());
+  }
+
+  TEST_CASE("invalid sprite sheet object data fails to load and leaves the "
+            "scene untouched",
+            "[authoring][sprite_sheet]") {
+    TempFile save_file("sheet_object_invalid");
+
+    const auto load_with = [&](auto&& edit, std::string& error) {
+      save_with_sprite_sheets(save_file.path);
+      edit_saved_scene(save_file.path, [&](YAML::Node& root) {
+        for (auto object_node : root["objects"]) {
+          if (object_node["render"]["type"].as<std::string>() ==
+              "sprite_sheet") {
+            edit(object_node["render"]);
+          }
+        }
+      });
+
+      GridOptions grid_options{};
+      AuthoringTestScene loaded(grid_options);
+      loaded.new_scene();
+      loaded.on_enter();
+      const GameObjectId existing =
+          create_authored_object(loaded, "Existing", 0.0f, 0.0f);
+
+      const bool ok = loaded.load_from_file(save_file.path, error);
+      if (!ok) {
+        CHECK(loaded.get_object_manager().objects().size() == 1);
+        CHECK(loaded.get_object_manager().get_by_id(existing) != nullptr);
+      }
+      return ok;
+    };
+
+    std::string error;
+
+    CHECK_FALSE(load_with(
+        [](YAML::Node render) { render.remove("sprite_sheet"); }, error));
+    CHECK(error.find("sprite sheet render data") != std::string::npos);
+
+    CHECK_FALSE(load_with(
+        [](YAML::Node render) { render["sprite_sheet"].remove("sheet"); },
+        error));
+    CHECK(error.find("sprite_sheet.sheet") != std::string::npos);
+
+    CHECK_FALSE(load_with(
+        [](YAML::Node render) { render["sprite_sheet"].remove("sprite"); },
+        error));
+    CHECK(error.find("sprite_sheet.sprite") != std::string::npos);
+
+    CHECK_FALSE(load_with(
+        [](YAML::Node render) {
+          render["sprite_sheet"]["sheet"] = std::string("two\nlines");
+        },
+        error));
+    CHECK(error.find("sprite_sheet.sheet") != std::string::npos);
+
+    CHECK_FALSE(load_with(
+        [](YAML::Node render) {
+          render["sprite_sheet"]["sprite"] =
+              std::string(k_max_sheet_name_length + 1, 'a');
+        },
+        error));
+    CHECK(error.find("sprite_sheet.sprite") != std::string::npos);
+  }
+
+  TEMPLATE_TEST_CASE("a sprite sheet object survives play, stop, reset, save "
+                     "and load",
+                     "[authoring][sprite_sheet]", PlatformerScene,
+                     ArtilleryScene, SimpleShooterScene) {
+    GridOptions grid_options{};
+    TestType scene(800, 600, grid_options);
+    scene.new_scene();
+    scene.on_enter();
+
+    const GameObject expected = make_test_sprite_sheet_object();
+    const GameObjectId id =
+        create_authored_sprite_sheet_object(scene, expected);
+
+    scene.play_runtime();
+    Input input;
+    for (int i = 0; i < 3; ++i) {
+      scene.update(1.0f / 60.0f, input);
+    }
+    scene.stop_runtime();
+    check_sprite_sheet_object(scene.get_object_manager().get_by_id(id),
+                              expected);
+
+    scene.reset_runtime();
+    scene.stop_runtime();
+    check_sprite_sheet_object(scene.get_object_manager().get_by_id(id),
+                              expected);
+
+    TempFile save_file("sheet_object_scene_types");
+    std::string error;
+    REQUIRE(scene.save_to_file(save_file.path, error));
+
+    TestType loaded(800, 600, grid_options);
+    REQUIRE(loaded.load_from_file(save_file.path, error));
+    check_sprite_sheet_object(loaded.get_object_manager().get_by_id(id),
+                              expected);
   }
 
 } // namespace prune

@@ -1,6 +1,6 @@
 # Animated sprites: first-pass plan
 
-Status: draft, for review. Nothing is built yet.
+Status: agreed in review. Slice 0 is built; slices 1 to 4 are not.
 
 ## Goal
 

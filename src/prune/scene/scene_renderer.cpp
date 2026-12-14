@@ -8,11 +8,13 @@
 
 #include "prune/editor/tools/transform_gizmo.hpp"
 #include "prune/resources/backgrounds.hpp"
+#include "prune/resources/sprite_sheet_images.hpp"
 #include "prune/resources/sprites.hpp"
 #include "prune/scene/background_layout.hpp"
 #include "prune/scene/collision.hpp"
 #include "prune/scene/scene.hpp"
 #include "prune/scene/scene_renderer.hpp"
+#include "prune/scene/sprite_sheet_layout.hpp"
 #include "prune/scene/text_layout.hpp"
 
 namespace prune {
@@ -53,6 +55,14 @@ namespace prune {
     }
 
     m_sprite_textures.clear();
+
+    for (auto& [image, sheet] : m_sheet_textures) {
+      if (sheet.texture) {
+        SDL_DestroyTexture(sheet.texture);
+      }
+    }
+
+    m_sheet_textures.clear();
 
     if (m_rectangle_texture) {
       SDL_DestroyTexture(m_rectangle_texture);
@@ -234,7 +244,8 @@ namespace prune {
       draw_text_object(renderer, state, camera, object);
       break;
 
-    default:
+    case RenderType::SpriteSheet:
+      draw_sprite_sheet_object(renderer, state, camera, object);
       break;
     }
   }
@@ -290,6 +301,42 @@ namespace prune {
     } else {
       draw_sprite_fallback(renderer, rect);
     }
+  }
+
+  void SceneRenderer::draw_sprite_sheet_object(SDL_Renderer* renderer,
+                                               const SceneState& state,
+                                               const SceneCamera& camera,
+                                               const GameObject& object) {
+    const SDL_Rect rect = camera.screen_rect(object);
+
+    if (!is_rect_visible(state.editor.viewport, camera.screen_bounds(object))) {
+      return;
+    }
+
+    const SpriteSheetVisual& visual = object.render.sprite_sheet;
+    const std::optional<ResolvedSpriteFrame> frame =
+        resolve_sprite_sheet_frame(state.sprite_sheets, visual, 0);
+
+    if (!frame) {
+      draw_sprite_fallback(renderer, rect);
+      return;
+    }
+
+    const SheetTexture& image = sheet_texture(renderer, frame->sheet->image);
+    const CellRect& cell = frame->rect;
+
+    if (!image.texture || cell.x + cell.width > image.width ||
+        cell.y + cell.height > image.height) {
+      draw_sprite_fallback(renderer, rect);
+      return;
+    }
+
+    const SDL_Rect source{cell.x, cell.y, cell.width, cell.height};
+    const SDL_RendererFlip flip =
+        visual.flip_x ? SDL_FLIP_HORIZONTAL : SDL_FLIP_NONE;
+
+    SDL_RenderCopyEx(renderer, image.texture, &source, &rect,
+                     object.transform.rotation_degrees, nullptr, flip);
   }
 
   void SceneRenderer::draw_text_object(SDL_Renderer* renderer,
@@ -649,6 +696,30 @@ namespace prune {
     m_sprite_textures.emplace(sprite_key, texture);
 
     return texture;
+  }
+
+  const SheetTexture& SceneRenderer::sheet_texture(SDL_Renderer* renderer,
+                                                   const std::string& image) {
+    if (const auto existing = m_sheet_textures.find(image);
+        existing != m_sheet_textures.end()) {
+      return existing->second;
+    }
+
+    SheetTexture loaded{};
+    const std::string path = sheet_image_path(image);
+
+    if (!path.empty()) {
+      loaded.texture = IMG_LoadTexture(renderer, path.c_str());
+    }
+
+    if (loaded.texture &&
+        SDL_QueryTexture(loaded.texture, nullptr, nullptr, &loaded.width,
+                         &loaded.height) != 0) {
+      SDL_DestroyTexture(loaded.texture);
+      loaded = {};
+    }
+
+    return m_sheet_textures.emplace(image, loaded).first->second;
   }
 
   SDL_Texture* SceneRenderer::background_texture(SDL_Renderer* renderer,

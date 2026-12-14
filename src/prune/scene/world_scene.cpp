@@ -371,12 +371,13 @@ namespace prune {
   }
 
   WorldSceneContext WorldScene::world_scene_context() noexcept {
-    return WorldSceneContext{m_grid_options, &m_camera, &m_state.background};
+    return WorldSceneContext{m_grid_options, &m_camera, &m_state.background,
+                             &m_state.sprite_sheets};
   }
 
   ConstWorldSceneContext WorldScene::world_scene_context() const noexcept {
     return ConstWorldSceneContext{m_grid_options, &m_camera,
-                                  &m_state.background};
+                                  &m_state.background, &m_state.sprite_sheets};
   }
 
   namespace {
