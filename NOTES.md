@@ -32,14 +32,26 @@ mirrors it when facing left (see "Animation plays from runtime state, and the pl
 sprite through an override"). Roughly in this order, since each later item leans on something
 earlier:
 
-1. Behaviour toggles for authored objects — unblocked by explicit object concept identity.
-2. Authored event management and event-driven reactions. Animations now exist for an event to play.
-3. Scene layering, rendering, and collision
-4. Grouping
-5. Prefabs/templates
-6. Asset browser. Sprite sheets are the first thing that wants it: a sheet is defined per scene today,
-   and would become an asset that scenes refer to.
-7. Playable export (native and WebAssembly) — architecturally unblocked now that
+1. Player states and state-driven sprites, the first slice of the events plan
+   ([docs/EVENTS_PLAN.md](docs/EVENTS_PLAN.md)). Each scene type's player reports named states
+   (running, jumping, standing, aiming) and a sprite is set per state, which lifts the platformer's
+   animation slots out of the platformer so the shooter and artillery players can animate too. It
+   leans only on animated sprites, and it is the one slice that reworks built code, including a
+   saved key, so it is cheapest now, before scene file versioning makes a save change costly.
+2. Behaviour toggles for authored objects — unblocked by explicit object concept identity.
+3. Authored event management and event-driven reactions, the rest of the events plan. Each scene
+   type defines its events in code, and a new Events tab binds them, once per scene, to reactions: a
+   sound first, then screen shake, flash or fade, and a one-shot animation. It leans on item 1, and
+   it brings the first piece of the asset browser forward (a list of the sounds in
+   `assets/sound-effects/`). It does not need behaviour toggles, so items 2 and 3 can swap.
+   Spawning an object as a reaction waits for prefabs.
+4. Scene layering, rendering, and collision
+5. Grouping
+6. Prefabs/templates
+7. Asset browser. Sprite sheets are the first thing that wants it: a sheet is defined per scene today,
+   and would become an asset that scenes refer to. Sounds are the second: the events plan lists the
+   files in `assets/sound-effects/` until the browser takes that over.
+8. Playable export (native and WebAssembly) — architecturally unblocked now that
    `prune_runtime` has no editor/ImGui dependency.
 
 Platformer collectibles are not a numbered item. They are a platformer slice feature built on
@@ -47,11 +59,13 @@ the same pattern as hazards (an authored, non-solid object with a concept, a fac
 overlap test, like `touches_hazard`), so they need no engine work. A bare version is possible
 now: overlap deactivates the pickup in the live world, a counter in the platformer's runtime
 state increments, and a scene event plays a sound. Reset and Stop bring pickups back because the
-live world is rebuilt from the authored store. The finished version waits on two items above and
+live world is rebuilt from the authored store. The finished version waits on authored events and
 on text extras: text objects and a camera anchor for HUD labels now exist, so what is missing for
 a visible "Coins: 3" is a string that comes from runtime state (see "Text extras" below). A
 spinning coin can now use a looping sprite-sheet object, and author-configurable reactions need
-authored events. Build the full version with "Polished sample scenes" rather than twice.
+authored events. Build the full version with "Polished sample scenes" rather than twice. A bare
+version would add one more hard-coded sound mapping, so it is better to wait for slice 1 of the
+[events plan](docs/EVENTS_PLAN.md), where the pickup's sound is an event the author binds.
 
 ## Carried over, feature-triggered
 
@@ -116,13 +130,14 @@ Pending:
 * Behaviour toggles for authored objects
 * Polished sample scenes (the platformer's collectibles and a coin counter belong here once
   runtime-driven text exists; animated sprites now do; see "Next up")
-* Authored event management and event-driven reactions (configure the existing audio path, spawn objects, play animation, screen effects, etc.)
+* Authored event management and event-driven reactions: a sound first, then screen effects and a
+  one-shot animation (see [docs/EVENTS_PLAN.md](docs/EVENTS_PLAN.md)). Spawning objects waits for
+  prefabs
 * Asset browser
-* Animation follow-ups: state-driven sprites for the simple shooter and artillery players (the
-  platformer's slot table and override would be lifted out of the platformer when a second scene
-  needs them), a live preview of the picked sprite playing in the Sprite Sheets panel, renaming a
-  sheet or sprite (which has to rewrite references as one undo step), and telling the author at load
-  time when an object names a sheet or sprite that is not there
+* Animation follow-ups: a live preview of the picked sprite playing in the Sprite Sheets panel,
+  renaming a sheet or sprite (which has to rewrite references as one undo step), and telling the
+  author at load time when an object names a sheet or sprite that is not there. State-driven sprites
+  for the shooter and artillery players have moved to item 1 of "Next up"
 * Scene file versioning
 * Grid snapping support on all tools and UI option, not in settings
 * Object locking and protection (see "Carried over" above before starting this)
