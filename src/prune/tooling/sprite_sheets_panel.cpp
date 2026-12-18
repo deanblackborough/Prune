@@ -15,6 +15,7 @@
 #include "prune/scene/scene.hpp"
 #include "prune/scene/sprite_sheet_edit.hpp"
 #include "prune/tooling/imgui/layout.hpp"
+#include "prune/tooling/imgui/literal.hpp"
 #include "prune/tooling/imgui/property_table.hpp"
 
 namespace prune {
@@ -421,11 +422,14 @@ namespace prune {
       if (tooling::imgui::property_table::begin("##sprite_sheet_pick")) {
         tooling::imgui::property_table::begin_row("Sheet");
 
-        if (ImGui::BeginCombo("##sprite_sheet", m_selected_sheet.c_str())) {
+        tooling::imgui::literal::combo("##sprite_sheet", m_selected_sheet, [&] {
+          int id = 0;
+
           for (const SpriteSheet& sheet : library.sheets) {
             const bool selected = sheet.name == m_selected_sheet;
 
-            if (ImGui::Selectable(sheet.name.c_str(), selected)) {
+            if (tooling::imgui::literal::selectable(sheet.name, selected,
+                                                    id++)) {
               select_sheet(library, sheet.name);
             }
 
@@ -433,9 +437,7 @@ namespace prune {
               ImGui::SetItemDefaultFocus();
             }
           }
-
-          ImGui::EndCombo();
-        }
+        });
 
         tooling::imgui::property_table::end();
       }
@@ -819,18 +821,17 @@ namespace prune {
         ImGui::TextDisabled("No sprites yet.");
       }
 
+      int id = 0;
+
       for (const SheetSprite& sprite : sheet.sprites) {
         const bool selected = sprite.name == m_selected_sprite;
         const std::string label =
             std::format("{}   {}", sprite.name, range_text(sheet, sprite));
 
-        ImGui::PushID(sprite.name.c_str());
-
-        if (ImGui::Selectable(label.c_str(), selected) && !selected) {
+        if (tooling::imgui::literal::selectable(label, selected, id++) &&
+            !selected) {
           select_sprite(sprite.name);
         }
-
-        ImGui::PopID();
       }
     }
 

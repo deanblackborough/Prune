@@ -394,6 +394,18 @@ Floating windows positioned with `ImGuiCond_FirstUseEver` drifted through `imgui
 
 ---
 
+## Author-typed names are drawn as literal text
+
+### Decision
+
+Sheet, sprite and object names are drawn through `tooling/imgui/literal`, not through ImGui labels. Its `combo` and `selectable` draw the name with the draw list and give the widget its own index-based ID. Any new widget that shows a name the author typed uses it too.
+
+### Why
+
+Dear ImGui treats `##` in a label as the start of an ID, so a valid name such as `Hero##Run` drew as `Hero` and could not be told apart from `Hero##Idle`. Names stay as permissive as the scene file allows, so the drawing is what changes. IDs come from a row index or the object id because `###` also resets the ID hash, so a name is not a safe ID either. The preview is drawn after the popup block, so the combo takes it by value.
+
+---
+
 ## Godot-style sparse z-index for authored render order
 
 ### Decision

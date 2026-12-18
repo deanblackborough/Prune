@@ -6,6 +6,7 @@
 #include "prune/scene/platformer/platformer_animation.hpp"
 #include "prune/scene/platformer/platformer_serializer.hpp"
 #include "prune/tooling/imgui/layout.hpp"
+#include "prune/tooling/imgui/literal.hpp"
 #include "prune/tooling/imgui/property_table.hpp"
 #include "prune/tooling/platformer/platformer.hpp"
 
@@ -195,32 +196,34 @@ namespace prune {
 
     tooling::imgui::property_table::begin_row("Sheet");
 
-    const char* preview = slot.sheet.empty() ? "None" : slot.sheet.c_str();
+    tooling::imgui::literal::combo(
+        "##slot_sheet", slot.sheet.empty() ? std::string("None") : slot.sheet,
+        [&] {
+          if (ImGui::Selectable("None", slot.sheet.empty())) {
+            slot.sheet.clear();
+            slot.sprite.clear();
+            record_slot_change(scene, state, before, slot_name);
+          }
 
-    if (!ImGui::BeginCombo("##slot_sheet", preview)) {
-      return;
-    }
+          if (library == nullptr) {
+            return;
+          }
 
-    if (ImGui::Selectable("None", slot.sheet.empty())) {
-      slot.sheet.clear();
-      slot.sprite.clear();
-      record_slot_change(scene, state, before, slot_name);
-    }
+          int id = 0;
 
-    if (library != nullptr) {
-      for (const SpriteSheet& sheet : library->sheets) {
-        const bool selected = sheet.name == slot.sheet;
+          for (const SpriteSheet& sheet : library->sheets) {
+            const bool selected = sheet.name == slot.sheet;
 
-        if (ImGui::Selectable(sheet.name.c_str(), selected) && !selected) {
-          slot.sheet = sheet.name;
-          slot.sprite = sheet.sprites.empty() ? std::string()
-                                              : sheet.sprites.front().name;
-          record_slot_change(scene, state, before, slot_name);
-        }
-      }
-    }
-
-    ImGui::EndCombo();
+            if (tooling::imgui::literal::selectable(sheet.name, selected,
+                                                    id++) &&
+                !selected) {
+              slot.sheet = sheet.name;
+              slot.sprite = sheet.sprites.empty() ? std::string()
+                                                  : sheet.sprites.front().name;
+              record_slot_change(scene, state, before, slot_name);
+            }
+          }
+        });
   }
 
   void Platformer::draw_slot_sprite_row(Scene& scene, PlatformerState& state,
@@ -235,22 +238,26 @@ namespace prune {
 
     ImGui::BeginDisabled(sheet == nullptr);
 
-    const char* preview = slot.sprite.empty() ? "None" : slot.sprite.c_str();
-
-    if (ImGui::BeginCombo("##slot_sprite", preview)) {
-      if (sheet != nullptr) {
-        for (const SheetSprite& sprite : sheet->sprites) {
-          const bool selected = sprite.name == slot.sprite;
-
-          if (ImGui::Selectable(sprite.name.c_str(), selected) && !selected) {
-            slot.sprite = sprite.name;
-            record_slot_change(scene, state, before, slot_name);
+    tooling::imgui::literal::combo(
+        "##slot_sprite",
+        slot.sprite.empty() ? std::string("None") : slot.sprite, [&] {
+          if (sheet == nullptr) {
+            return;
           }
-        }
-      }
 
-      ImGui::EndCombo();
-    }
+          int id = 0;
+
+          for (const SheetSprite& sprite : sheet->sprites) {
+            const bool selected = sprite.name == slot.sprite;
+
+            if (tooling::imgui::literal::selectable(sprite.name, selected,
+                                                    id++) &&
+                !selected) {
+              slot.sprite = sprite.name;
+              record_slot_change(scene, state, before, slot_name);
+            }
+          }
+        });
 
     ImGui::EndDisabled();
   }

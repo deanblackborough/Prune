@@ -150,6 +150,7 @@ add_library(prune_editor STATIC
 
         src/prune/tooling/imgui/property_table.cpp
         src/prune/tooling/imgui/layout.cpp
+        src/prune/tooling/imgui/literal.cpp
         src/prune/tooling/imgui/shortcut.cpp
 
         external/imgui/imgui.cpp

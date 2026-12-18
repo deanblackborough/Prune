@@ -5,6 +5,7 @@
 #include "prune/scene/game_object.hpp"
 #include "prune/scene/game_object_manager.hpp"
 #include "prune/scene/scene.hpp"
+#include "prune/tooling/imgui/literal.hpp"
 #include "prune/tooling/outliner.hpp"
 
 namespace prune {
@@ -38,19 +39,18 @@ namespace prune {
             object_concept.selectable && object.editor.selectable;
         const bool is_selected = selection.is_selected(object.identity.id);
 
-        ImGui::PushID(static_cast<int>(object.identity.id));
         ImGui::TableNextRow();
 
         ImGui::TableSetColumnIndex(0);
         ImGui::BeginDisabled(!selectable);
-        const bool clicked =
-            ImGui::Selectable(object.identity.name.c_str(), is_selected,
-                              ImGuiSelectableFlags_SpanAllColumns);
+        const bool clicked = tooling::imgui::literal::selectable(
+            object.identity.name, is_selected,
+            static_cast<int>(object.identity.id),
+            ImGuiSelectableFlags_SpanAllColumns);
         ImGui::EndDisabled();
 
         ImGui::TableSetColumnIndex(1);
         ImGui::TextDisabled("%s", detail.c_str());
-        ImGui::PopID();
 
         if (clicked) {
           if (ImGui::GetIO().KeyShift) {

@@ -14,6 +14,7 @@
 #include "prune/scene/object_concept.hpp"
 #include "prune/scene/sprite_sheet_layout.hpp"
 #include "prune/tooling/imgui/layout.hpp"
+#include "prune/tooling/imgui/literal.hpp"
 #include "prune/tooling/imgui/property_table.hpp"
 #include "prune/tooling/inspector.hpp"
 
@@ -398,66 +399,62 @@ namespace prune {
       tooling::imgui::property_table::text_wrapped(
           "Sheet", "This scene has no sprite sheets.");
     } else {
-      std::vector<const char*> sheet_labels;
-      sheet_labels.reserve(library->sheets.size());
-      int current_sheet = -1;
+      tooling::imgui::property_table::begin_row("Sheet");
+      tooling::imgui::literal::combo("##sprite_sheet_sheet", visual.sheet, [&] {
+        for (std::size_t i = 0; i < library->sheets.size(); ++i) {
+          const SpriteSheet& chosen = library->sheets[i];
+          const bool current = chosen.name == visual.sheet;
 
-      for (std::size_t i = 0; i < library->sheets.size(); ++i) {
-        sheet_labels.push_back(library->sheets[i].name.c_str());
+          if (tooling::imgui::literal::selectable(chosen.name, current,
+                                                  static_cast<int>(i)) &&
+              !current) {
+            const GameObject before = selected;
 
-        if (library->sheets[i].name == visual.sheet) {
-          current_sheet = static_cast<int>(i);
+            visual.sheet = chosen.name;
+            visual.sprite = chosen.sprites.empty()
+                                ? std::string{}
+                                : chosen.sprites.front().name;
+
+            tooling::editor::tracked_property_table::commit_if_changed(
+                scene, TrackedField::SpriteSheet, before, selected,
+                chosen.name);
+          }
+
+          if (current) {
+            ImGui::SetItemDefaultFocus();
+          }
         }
-      }
-
-      if (tooling::imgui::property_table::combo(
-              "Sheet", "##sprite_sheet_sheet", current_sheet,
-              sheet_labels.data(), static_cast<int>(sheet_labels.size())) &&
-          current_sheet >= 0) {
-        const GameObject before = selected;
-        const SpriteSheet& chosen =
-            library->sheets[static_cast<std::size_t>(current_sheet)];
-
-        visual.sheet = chosen.name;
-        visual.sprite = chosen.sprites.empty() ? std::string{}
-                                               : chosen.sprites.front().name;
-
-        tooling::editor::tracked_property_table::commit_if_changed(
-            scene, TrackedField::SpriteSheet, before, selected, chosen.name);
-      }
+      });
 
       if (const SpriteSheet* sheet = library->find_sheet(visual.sheet)) {
         if (sheet->sprites.empty()) {
           tooling::imgui::property_table::text_wrapped(
               "Sprite", "This sheet has no sprites.");
         } else {
-          std::vector<const char*> sprite_labels;
-          sprite_labels.reserve(sheet->sprites.size());
-          int current_sprite = -1;
+          tooling::imgui::property_table::begin_row("Sprite");
+          tooling::imgui::literal::combo(
+              "##sprite_sheet_sprite", visual.sprite, [&] {
+                for (std::size_t i = 0; i < sheet->sprites.size(); ++i) {
+                  const SheetSprite& chosen = sheet->sprites[i];
+                  const bool current = chosen.name == visual.sprite;
 
-          for (std::size_t i = 0; i < sheet->sprites.size(); ++i) {
-            sprite_labels.push_back(sheet->sprites[i].name.c_str());
+                  if (tooling::imgui::literal::selectable(
+                          chosen.name, current, static_cast<int>(i)) &&
+                      !current) {
+                    const GameObject before = selected;
 
-            if (sheet->sprites[i].name == visual.sprite) {
-              current_sprite = static_cast<int>(i);
-            }
-          }
+                    visual.sprite = chosen.name;
 
-          if (tooling::imgui::property_table::combo(
-                  "Sprite", "##sprite_sheet_sprite", current_sprite,
-                  sprite_labels.data(),
-                  static_cast<int>(sprite_labels.size())) &&
-              current_sprite >= 0) {
-            const GameObject before = selected;
-            const SheetSprite& chosen =
-                sheet->sprites[static_cast<std::size_t>(current_sprite)];
+                    tooling::editor::tracked_property_table::commit_if_changed(
+                        scene, TrackedField::SpriteSheet, before, selected,
+                        chosen.name);
+                  }
 
-            visual.sprite = chosen.name;
-
-            tooling::editor::tracked_property_table::commit_if_changed(
-                scene, TrackedField::SpriteSheet, before, selected,
-                chosen.name);
-          }
+                  if (current) {
+                    ImGui::SetItemDefaultFocus();
+                  }
+                }
+              });
         }
       } else if (!visual.sheet.empty()) {
         tooling::imgui::property_table::text_wrapped(
