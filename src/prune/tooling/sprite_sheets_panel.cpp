@@ -480,9 +480,7 @@ namespace prune {
       return;
     }
 
-    if (!m_images_scanned) {
-      refresh_images();
-    }
+    refresh_images();
 
     if (m_images.empty()) {
       m_sheet_notice =
