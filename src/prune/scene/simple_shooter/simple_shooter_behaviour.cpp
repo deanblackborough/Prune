@@ -137,23 +137,24 @@ namespace prune {
     }
 
     if (!keyboard_input_enabled) {
-      player->motion.velocity = {};
+      player->runtime.velocity = {};
       return;
     }
 
-    player->motion.velocity = shooter_state.player_controller.movement_velocity(
-        input, shooter_state.settings.player_speed);
+    player->runtime.velocity =
+        shooter_state.player_controller.movement_velocity(
+            input, shooter_state.settings.player_speed);
 
-    const bool is_moving =
-        player->motion.velocity.x != 0.0f || player->motion.velocity.y != 0.0f;
+    const bool is_moving = player->runtime.velocity.x != 0.0f ||
+                           player->runtime.velocity.y != 0.0f;
 
     if (is_moving) {
       camera.activate_game();
       update_player_facing(*player);
     }
 
-    move_object(state, *player, player->motion.velocity.x * dt,
-                player->motion.velocity.y * dt, true);
+    move_object(state, *player, player->runtime.velocity.x * dt,
+                player->runtime.velocity.y * dt, true);
   }
 
   void SimpleShooterBehaviour::move_object(WorldState& state,
@@ -170,16 +171,16 @@ namespace prune {
 
   void SimpleShooterBehaviour::update_player_facing(
       GameObject& player) const noexcept {
-    if (std::abs(player.motion.velocity.x) >
-        std::abs(player.motion.velocity.y)) {
-      player.motion.facing =
-          player.motion.velocity.x < 0.0f ? Direction::Left : Direction::Right;
+    if (std::abs(player.runtime.velocity.x) >
+        std::abs(player.runtime.velocity.y)) {
+      player.runtime.facing =
+          player.runtime.velocity.x < 0.0f ? Direction::Left : Direction::Right;
       return;
     }
 
-    if (player.motion.velocity.y != 0.0f) {
-      player.motion.facing =
-          player.motion.velocity.y < 0.0f ? Direction::Up : Direction::Down;
+    if (player.runtime.velocity.y != 0.0f) {
+      player.runtime.facing =
+          player.runtime.velocity.y < 0.0f ? Direction::Up : Direction::Down;
     }
   }
 
@@ -239,20 +240,20 @@ namespace prune {
           std::sqrt((direction_x * direction_x) + (direction_y * direction_y));
 
       if (length <= 0.001f) {
-        enemy.motion.velocity = {};
+        enemy.runtime.velocity = {};
         continue;
       }
 
       direction_x /= length;
       direction_y /= length;
 
-      enemy.motion.velocity.x =
+      enemy.runtime.velocity.x =
           direction_x * shooter_state.settings.enemy_speed;
-      enemy.motion.velocity.y =
+      enemy.runtime.velocity.y =
           direction_y * shooter_state.settings.enemy_speed;
 
-      move_object(state, enemy, enemy.motion.velocity.x * dt,
-                  enemy.motion.velocity.y * dt, true);
+      move_object(state, enemy, enemy.runtime.velocity.x * dt,
+                  enemy.runtime.velocity.y * dt, true);
     }
   }
 
@@ -263,11 +264,11 @@ namespace prune {
         continue;
       }
 
-      object.transform.x += object.motion.velocity.x * dt;
-      object.transform.y += object.motion.velocity.y * dt;
-      object.lifecycle.remaining -= dt;
+      object.transform.x += object.runtime.velocity.x * dt;
+      object.transform.y += object.runtime.velocity.y * dt;
+      object.runtime.lifetime_remaining -= dt;
 
-      if (object.lifecycle.remaining <= 0.0f) {
+      if (object.runtime.lifetime_remaining <= 0.0f) {
         object.lifecycle.active = false;
       }
     }
@@ -316,7 +317,7 @@ namespace prune {
         projectile.lifecycle.active = false;
         enemy.lifecycle.active = false;
         enemy.render.visible = false;
-        enemy.motion.velocity = {};
+        enemy.runtime.velocity = {};
         state.events.emit(scene_events::enemy_destroyed);
         break;
       }
@@ -337,7 +338,7 @@ namespace prune {
       if (live_enemy_count >= target_enemy_count) {
         object.lifecycle.active = false;
         object.render.visible = false;
-        object.motion.velocity = {};
+        object.runtime.velocity = {};
         continue;
       }
 
@@ -374,7 +375,7 @@ namespace prune {
     enemy.identity.name =
         state.objects.make_unique_name("Enemy", k_invalid_game_object_id);
     enemy.identity.type = GameObjectType::Runtime;
-    enemy.runtime.persistent = false;
+    enemy.behaviour.persistent = false;
     enemy.editor.selectable = false;
     enemy.editor.renameable = false;
     enemy.editor.movable = false;
@@ -399,7 +400,7 @@ namespace prune {
       enemy.transform.y = 128.0f;
     }
 
-    enemy.motion.velocity = {};
+    enemy.runtime.velocity = {};
     enemy.lifecycle.active = true;
     enemy.render.visible = true;
   }

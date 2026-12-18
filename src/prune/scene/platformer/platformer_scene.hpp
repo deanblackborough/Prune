@@ -3,6 +3,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include <yaml-cpp/yaml.h>
 
@@ -34,6 +35,9 @@ namespace prune {
     [[nodiscard]] std::span<const SceneCreationAction>
     scene_creation_actions() const noexcept override;
     GameObjectId create_scene_object(std::string_view action_id) override;
+    [[nodiscard]] std::vector<std::string>
+    sprite_sheet_users(std::string_view sheet_name,
+                       std::string_view sprite_name) const override;
 
     // Exposed for PlatformerEditor, which owns the ImGui-facing tools and
     // inspector panels. The scene still owns the data; the editor just binds

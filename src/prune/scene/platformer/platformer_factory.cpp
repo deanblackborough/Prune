@@ -1,4 +1,6 @@
 #include <string>
+#include <string_view>
+#include <utility>
 
 #include "prune/core/defaults.hpp"
 #include "prune/scene/platformer/platformer_factory.hpp"
@@ -6,11 +8,65 @@
 
 namespace prune::platformer_factory {
 
+  namespace {
+
+    constexpr std::string_view k_sheet_name = "kenney";
+    constexpr std::string_view k_sheet_image =
+        "monochrome_tilemap_transparent.png";
+    constexpr int k_sheet_pixels = 339;
+    constexpr int k_sheet_cells = 20;
+    constexpr int k_sheet_gap = 1;
+    constexpr int k_creature_row = 13;
+    constexpr float k_run_frames_per_second = 12.0f;
+
+    [[nodiscard]] PlatformerAnimationSlot make_slot(std::string_view sprite,
+                                                    float frames_per_second) {
+      PlatformerAnimationSlot slot;
+      slot.sheet = std::string(k_sheet_name);
+      slot.sprite = std::string(sprite);
+      slot.frames_per_second = frames_per_second;
+      return slot;
+    }
+
+  } // namespace
+
+  SpriteSheetLibrary create_default_sprite_sheets() {
+    SpriteSheet sheet;
+    sheet.name = std::string(k_sheet_name);
+    sheet.image = std::string(k_sheet_image);
+    sheet.width = k_sheet_pixels;
+    sheet.height = k_sheet_pixels;
+    sheet.cells_x = k_sheet_cells;
+    sheet.cells_y = k_sheet_cells;
+    sheet.gap = k_sheet_gap;
+    sheet.sprites.push_back(
+        SheetSprite{"creature-idle", k_creature_row, 1, k_creature_row, 1});
+    sheet.sprites.push_back(
+        SheetSprite{"creature-run", k_creature_row, 1, k_creature_row, 6});
+    sheet.sprites.push_back(
+        SheetSprite{"creature-jump", k_creature_row, 5, k_creature_row, 5});
+    sheet.sprites.push_back(
+        SheetSprite{"creature-fall", k_creature_row, 6, k_creature_row, 6});
+
+    SpriteSheetLibrary library;
+    library.sheets.push_back(std::move(sheet));
+    return library;
+  }
+
+  PlatformerAnimations create_default_animations() {
+    PlatformerAnimations animations;
+    animations.idle = make_slot("creature-idle", k_default_frames_per_second);
+    animations.run = make_slot("creature-run", k_run_frames_per_second);
+    animations.jump = make_slot("creature-jump", k_default_frames_per_second);
+    animations.fall = make_slot("creature-fall", k_default_frames_per_second);
+    return animations;
+  }
+
   GameObject create_player() {
     GameObject player;
     player.identity.name = "Platformer Player";
     player.identity.type = GameObjectType::Authored;
-    player.runtime.behaviour = platformer_ids::player_behaviour;
+    player.behaviour.id = platformer_ids::player_behaviour;
     player.semantics.concept_id = platformer_ids::player_concept;
     player.editor.renameable = false;
     player.editor.movable = false;
@@ -18,9 +74,9 @@ namespace prune::platformer_factory {
     player.editor.cloneable = false;
     player.size.width = k_default_object_size;
     player.size.height = k_default_object_size;
-    player.render.type = RenderType::Sprite;
-    player.render.sprite.sprite_key =
-        std::string(k_default_player_platformer_sprite_key);
+    player.render.type = RenderType::SpriteSheet;
+    player.render.sprite_sheet.sheet = std::string(k_sheet_name);
+    player.render.sprite_sheet.sprite = "creature-idle";
     player.render.z_index = 10;
     player.transform.x = 32.0f;
     player.transform.y = 112.0f;
@@ -34,7 +90,7 @@ namespace prune::platformer_factory {
     GameObject start;
     start.identity.name = "Player Start";
     start.identity.type = GameObjectType::Authored;
-    start.runtime.behaviour = platformer_ids::player_start_behaviour;
+    start.behaviour.id = platformer_ids::player_start_behaviour;
     start.semantics.concept_id = platformer_ids::player_start_concept;
     start.transform.x = x;
     start.transform.y = y;
@@ -55,7 +111,7 @@ namespace prune::platformer_factory {
     GameObject platform;
     platform.identity.name = name;
     platform.identity.type = GameObjectType::Authored;
-    platform.runtime.behaviour = platformer_ids::platform_behaviour;
+    platform.behaviour.id = platformer_ids::platform_behaviour;
     platform.semantics.concept_id = platformer_ids::platform_concept;
     platform.transform.x = x;
     platform.transform.y = y;
@@ -81,7 +137,7 @@ namespace prune::platformer_factory {
     GameObject hazard;
     hazard.identity.name = name;
     hazard.identity.type = GameObjectType::Authored;
-    hazard.runtime.behaviour = platformer_ids::hazard_behaviour;
+    hazard.behaviour.id = platformer_ids::hazard_behaviour;
     hazard.semantics.concept_id = platformer_ids::hazard_concept;
     hazard.transform.x = x;
     hazard.transform.y = y;

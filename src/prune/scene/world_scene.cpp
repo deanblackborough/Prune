@@ -9,6 +9,8 @@
 
 #include "prune/scene/collision.hpp"
 #include "prune/scene/scene_serializer.hpp"
+#include "prune/scene/sprite_animation.hpp"
+#include "prune/scene/sprite_sheet_edit.hpp"
 #include "prune/scene/text_factory.hpp"
 
 namespace prune {
@@ -25,6 +27,11 @@ namespace prune {
 
   void WorldScene::update(float dt, const Input& input) {
     update_runtime(m_state.world, dt, input, scene_keyboard_input_enabled());
+
+    if (!m_state.world.paused) {
+      advance_sprite_animations(m_state.world.objects, m_state.sprite_sheets,
+                                dt);
+    }
 
     const std::size_t removal_generation =
         m_state.world.objects.removal_generation();
@@ -296,6 +303,16 @@ namespace prune {
     return m_state.editor.selection;
   }
 
+  std::vector<std::string>
+  WorldScene::sprite_sheet_users(std::string_view sheet_name,
+                                 std::string_view sprite_name) const {
+    if (sprite_name.empty()) {
+      return objects_using_sheet(m_state.world.objects, sheet_name);
+    }
+
+    return objects_using_sprite(m_state.world.objects, sheet_name, sprite_name);
+  }
+
   void WorldScene::record_editor_command(EditorCommand command) {
     m_authored_store.apply(command, true);
 
@@ -371,12 +388,13 @@ namespace prune {
   }
 
   WorldSceneContext WorldScene::world_scene_context() noexcept {
-    return WorldSceneContext{m_grid_options, &m_camera, &m_state.background};
+    return WorldSceneContext{m_grid_options, &m_camera, &m_state.background,
+                             &m_state.sprite_sheets};
   }
 
   ConstWorldSceneContext WorldScene::world_scene_context() const noexcept {
     return ConstWorldSceneContext{m_grid_options, &m_camera,
-                                  &m_state.background};
+                                  &m_state.background, &m_state.sprite_sheets};
   }
 
   namespace {
@@ -428,6 +446,12 @@ namespace prune {
             std::get_if<BackgroundChange>(&command.payload)) {
       m_state.background =
           use_after_state ? background->after : background->before;
+      return;
+    }
+
+    if (const auto* sheets =
+            std::get_if<SpriteSheetsChange>(&command.payload)) {
+      m_state.sprite_sheets = use_after_state ? sheets->after : sheets->before;
       return;
     }
 
@@ -510,7 +534,7 @@ namespace prune {
         continue;
       }
 
-      if (!object.runtime.persistent || object.anchored_to_camera()) {
+      if (!object.behaviour.persistent || object.anchored_to_camera()) {
         continue;
       }
 

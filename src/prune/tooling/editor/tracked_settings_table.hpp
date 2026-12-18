@@ -1,5 +1,7 @@
 #pragma once
 
+#include <algorithm>
+#include <cmath>
 #include <string_view>
 
 #include <yaml-cpp/yaml.h>
@@ -35,6 +37,48 @@ namespace prune::tooling::editor::tracked_settings_table {
   private:
     EditTracker<YAML::Node> m_tracker;
   };
+
+  void record_if_changed(Scene& scene, std::string_view label,
+                         const YAML::Node& before, const YAML::Node& after,
+                         std::string_view detail = {});
+
+  template <typename Snapshot>
+  bool drag_float(SceneSettingsEditTracker& tracker, Scene& scene,
+                  Snapshot&& snapshot, std::string_view label,
+                  const char* imgui_label, const char* id, float& value,
+                  float speed, float min, float max,
+                  const char* format = "%.2f", std::string_view detail = {}) {
+    const YAML::Node before = snapshot();
+    const float previous = value;
+    const bool changed = ::prune::tooling::imgui::property_table::drag_float(
+        imgui_label, id, value, speed, min, max, format);
+
+    value = std::isfinite(value) ? std::clamp(value, min, max) : previous;
+
+    tracker.capture_if_activated(before);
+
+    if (ImGui::IsItemDeactivatedAfterEdit()) {
+      tracker.commit_if_deactivated_after_edit(scene, label, snapshot(),
+                                               detail);
+    }
+
+    return changed;
+  }
+
+  template <typename Snapshot>
+  bool checkbox(Scene& scene, Snapshot&& snapshot, std::string_view label,
+                const char* imgui_label, const char* id, bool& value,
+                std::string_view detail = {}) {
+    const YAML::Node before = snapshot();
+
+    if (!::prune::tooling::imgui::property_table::checkbox(imgui_label, id,
+                                                           value)) {
+      return false;
+    }
+
+    record_if_changed(scene, label, before, snapshot(), detail);
+    return true;
+  }
 
   template <typename Snapshot>
   bool slider_float(SceneSettingsEditTracker& tracker, Scene& scene,

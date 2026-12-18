@@ -1,9 +1,12 @@
 #include <algorithm>
 #include <cmath>
+#include <optional>
+#include <utility>
 
 #include <SDL2/SDL.h>
 
 #include "prune/scene/collision.hpp"
+#include "prune/scene/platformer/platformer_animation.hpp"
 #include "prune/scene/platformer/platformer_behaviour.hpp"
 #include "prune/scene/platformer/platformer_concepts.hpp"
 
@@ -35,8 +38,8 @@ namespace prune {
 
       if (hit->normal_y <= -k_min_floor_normal_y) {
         player.transform.y -= hit->depth / -hit->normal_y;
-        if (player.motion.velocity.y > 0.0f) {
-          player.motion.velocity.y = 0.0f;
+        if (player.runtime.velocity.y > 0.0f) {
+          player.runtime.velocity.y = 0.0f;
         }
         grounded = true;
         return;
@@ -44,16 +47,16 @@ namespace prune {
 
       if (hit->normal_y >= k_min_floor_normal_y) {
         player.transform.y += hit->depth / hit->normal_y;
-        if (player.motion.velocity.y < 0.0f) {
-          player.motion.velocity.y = 0.0f;
+        if (player.runtime.velocity.y < 0.0f) {
+          player.runtime.velocity.y = 0.0f;
         }
         return;
       }
 
       const float direction = hit->normal_x < 0.0f ? -1.0f : 1.0f;
       player.transform.x += direction * hit->depth / std::abs(hit->normal_x);
-      if (direction * player.motion.velocity.x < 0.0f) {
-        player.motion.velocity.x = 0.0f;
+      if (direction * player.runtime.velocity.x < 0.0f) {
+        player.runtime.velocity.x = 0.0f;
       }
     }
 
@@ -129,9 +132,9 @@ namespace prune {
       }
 
       if (horizontal < 0.0f) {
-        player->motion.facing = Direction::Left;
+        player->runtime.facing = Direction::Left;
       } else if (horizontal > 0.0f) {
-        player->motion.facing = Direction::Right;
+        player->runtime.facing = Direction::Right;
       }
 
       // was_key_pressed_for_update (not was_key_pressed): the render loop
@@ -148,7 +151,7 @@ namespace prune {
       // not "about to land" — buffering it too would let a jump taken
       // mid-air get remembered and silently replayed on some later,
       // unrelated landing.
-      if (jump_pressed && player->motion.velocity.y >= 0.0f) {
+      if (jump_pressed && player->runtime.velocity.y >= 0.0f) {
         platformer_state.runtime.jump_buffer_remaining =
             platformer_state.settings.jump_buffer_seconds;
       }
@@ -159,10 +162,10 @@ namespace prune {
     const bool can_jump =
         runtime.player_grounded || runtime.coyote_time_remaining > 0.0f;
 
-    if (((jump_pressed && player->motion.velocity.y >= 0.0f) ||
+    if (((jump_pressed && player->runtime.velocity.y >= 0.0f) ||
          runtime.jump_buffer_remaining > 0.0f) &&
         can_jump) {
-      player->motion.velocity.y = -platformer_state.settings.jump_velocity;
+      player->runtime.velocity.y = -platformer_state.settings.jump_velocity;
       runtime.player_grounded = false;
       runtime.coyote_time_remaining = 0.0f;
       runtime.jump_buffer_remaining = 0.0f;
@@ -172,17 +175,17 @@ namespace prune {
           std::max(0.0f, runtime.jump_buffer_remaining - dt);
     }
 
-    player->motion.velocity.x =
+    player->runtime.velocity.x =
         horizontal * platformer_state.settings.move_speed;
-    player->motion.velocity.y = std::min(
-        player->motion.velocity.y + (platformer_state.settings.gravity * dt),
+    player->runtime.velocity.y = std::min(
+        player->runtime.velocity.y + (platformer_state.settings.gravity * dt),
         platformer_state.settings.max_fall_speed);
 
     bool grounded = false;
 
-    move_player_axis(state, *player, player->motion.velocity.x * dt, 0.0f,
+    move_player_axis(state, *player, player->runtime.velocity.x * dt, 0.0f,
                      grounded);
-    move_player_axis(state, *player, 0.0f, player->motion.velocity.y * dt,
+    move_player_axis(state, *player, 0.0f, player->runtime.velocity.y * dt,
                      grounded);
 
     grounded = grounded || is_resting_on_solid(state, *player);
@@ -196,8 +199,8 @@ namespace prune {
           std::max(0.0f, runtime.coyote_time_remaining - dt);
     }
 
-    if (grounded && player->motion.velocity.y > 0.0f) {
-      player->motion.velocity.y = 0.0f;
+    if (grounded && player->runtime.velocity.y > 0.0f) {
+      player->runtime.velocity.y = 0.0f;
     }
 
     if (touches_hazard(state, *player) || player->transform.y > 512.0f) {
@@ -205,9 +208,29 @@ namespace prune {
       reset_player(state, platformer_state);
     }
 
-    if (horizontal != 0.0f || player->motion.velocity.y != 0.0f) {
+    apply_player_appearance(*player, platformer_state);
+
+    if (horizontal != 0.0f || player->runtime.velocity.y != 0.0f) {
       camera.activate_game();
     }
+  }
+
+  void PlatformerBehaviour::apply_player_appearance(
+      GameObject& player, const PlatformerState& platformer_state) const {
+    player.runtime.flip_x = player.runtime.facing == Direction::Left;
+
+    const PlatformerAnimationState animation_state = platformer_animation_state(
+        platformer_state.runtime.player_grounded, player.runtime.velocity);
+    std::optional<SpriteSheetVisual> chosen = animation_visual(
+        animation_slot(platformer_state.settings.animations, animation_state));
+
+    if (player.runtime.sprite_sheet_override == chosen) {
+      return;
+    }
+
+    player.runtime.sprite_sheet_override = std::move(chosen);
+    player.runtime.frame = 0;
+    player.runtime.frame_elapsed = 0.0f;
   }
 
   void PlatformerBehaviour::move_player_axis(WorldState& state,
@@ -236,19 +259,19 @@ namespace prune {
 
       if (delta_x > 0.0f) {
         player.transform.x = solid.x - static_cast<float>(player.size.width);
-        player.motion.velocity.x = 0.0f;
+        player.runtime.velocity.x = 0.0f;
       } else if (delta_x < 0.0f) {
         player.transform.x = solid.x + solid.width;
-        player.motion.velocity.x = 0.0f;
+        player.runtime.velocity.x = 0.0f;
       }
 
       if (delta_y > 0.0f) {
         player.transform.y = solid.y - static_cast<float>(player.size.height);
-        player.motion.velocity.y = 0.0f;
+        player.runtime.velocity.y = 0.0f;
         grounded = true;
       } else if (delta_y < 0.0f) {
         player.transform.y = solid.y + solid.height;
-        player.motion.velocity.y = 0.0f;
+        player.runtime.velocity.y = 0.0f;
       }
     }
   }
@@ -304,8 +327,9 @@ namespace prune {
       player->transform.y = 112.0f;
     }
 
-    player->motion.velocity = {};
-    player->motion.facing = Direction::Right;
+    player->runtime.velocity = {};
+    player->runtime.facing = Direction::Right;
+    player->runtime.flip_x = false;
     platformer_state.runtime.player_grounded = false;
     platformer_state.runtime.coyote_time_remaining = 0.0f;
     platformer_state.runtime.jump_buffer_remaining = 0.0f;

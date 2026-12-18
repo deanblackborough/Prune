@@ -101,7 +101,7 @@ namespace prune {
         player_one->lifecycle.active = true;
         player_one->transform.x = layout.player_one_x;
         player_one->transform.y = layout.player_one_y;
-        player_one->motion.velocity = {};
+        player_one->runtime.velocity = {};
       }
 
       if (GameObject* player_two =
@@ -109,7 +109,7 @@ namespace prune {
         player_two->lifecycle.active = true;
         player_two->transform.x = layout.player_two_x;
         player_two->transform.y = layout.player_two_y;
-        player_two->motion.velocity = {};
+        player_two->runtime.velocity = {};
       }
 
       int index = 1;
@@ -207,9 +207,9 @@ namespace prune {
     const float radians = aim.angle_degrees * k_degrees_to_radians;
     const float direction = firing_right ? 1.0f : -1.0f;
 
-    projectile.motion.velocity.x = std::cos(radians) * aim.power * direction;
-    projectile.motion.velocity.y = -std::sin(radians) * aim.power;
-    projectile.lifecycle.remaining =
+    projectile.runtime.velocity.x = std::cos(radians) * aim.power * direction;
+    projectile.runtime.velocity.y = -std::sin(radians) * aim.power;
+    projectile.runtime.lifetime_remaining =
         artillery_state.settings.projectile_lifetime;
 
     artillery_state.runtime.projectile_id =
@@ -235,13 +235,13 @@ namespace prune {
       return;
     }
 
-    projectile->motion.velocity.y += artillery_state.settings.gravity * dt;
-    projectile->transform.x += projectile->motion.velocity.x * dt;
-    projectile->transform.y += projectile->motion.velocity.y * dt;
-    projectile->lifecycle.remaining -= dt;
+    projectile->runtime.velocity.y += artillery_state.settings.gravity * dt;
+    projectile->transform.x += projectile->runtime.velocity.x * dt;
+    projectile->transform.y += projectile->runtime.velocity.y * dt;
+    projectile->runtime.lifetime_remaining -= dt;
 
     GameObjectId hit_id = k_invalid_game_object_id;
-    if (projectile->lifecycle.remaining <= 0.0f ||
+    if (projectile->runtime.lifetime_remaining <= 0.0f ||
         projectile->transform.y > 360.0f ||
         projectile_hit_solid(state, *projectile,
                              artillery_state.runtime.projectile_owner_id,

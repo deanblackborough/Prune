@@ -26,6 +26,7 @@ namespace prune::tooling::editor::tracked_property_table {
     ZIndex,
     Flag,
     Sprite,
+    SpriteSheet,
     Rename,
     Text,
     FontSize,

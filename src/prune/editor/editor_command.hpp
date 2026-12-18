@@ -13,6 +13,7 @@
 #include "prune/scene/game_object.hpp"
 #include "prune/scene/scene_background.hpp"
 #include "prune/scene/scene_camera.hpp"
+#include "prune/scene/sprite_sheet.hpp"
 
 namespace prune {
 
@@ -57,10 +58,15 @@ namespace prune {
     SceneBackground after;
   };
 
+  struct SpriteSheetsChange {
+    SpriteSheetLibrary before;
+    SpriteSheetLibrary after;
+  };
+
   using EditorCommandPayload =
       std::variant<ObjectChange, ObjectsChange, ObjectCreate, ObjectDelete,
                    ObjectsDelete, ViewportChange, SceneSettingsChange,
-                   BackgroundChange>;
+                   BackgroundChange, SpriteSheetsChange>;
 
   struct EditorCommand {
     std::string label;
@@ -139,6 +145,7 @@ namespace prune {
                    [](const ViewportChange&) {},
                    [](const SceneSettingsChange&) {},
                    [](const BackgroundChange&) {},
+                   [](const SpriteSheetsChange&) {},
                    [&](const ObjectChange& payload) {
                      ops.restore_one(use_after_state ? payload.after
                                                      : payload.before);
@@ -179,5 +186,9 @@ namespace prune {
   make_background_change(std::string_view label, const SceneBackground& before,
                          const SceneBackground& after,
                          std::string_view detail = {});
+
+  [[nodiscard]] EditorCommand make_sprite_sheets_change(
+      std::string_view label, const SpriteSheetLibrary& before,
+      const SpriteSheetLibrary& after, std::string_view detail = {});
 
 } // namespace prune

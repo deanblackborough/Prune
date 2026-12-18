@@ -27,7 +27,8 @@ namespace prune {
                 sink(object.identity.id);
               }
             } else if constexpr (std::is_same_v<Payload, SceneSettingsChange> ||
-                                 std::is_same_v<Payload, BackgroundChange>) {
+                                 std::is_same_v<Payload, BackgroundChange> ||
+                                 std::is_same_v<Payload, SpriteSheetsChange>) {
             } else {
               static_assert(std::is_same_v<Payload, ViewportChange>);
             }
@@ -209,6 +210,18 @@ namespace prune {
     command.label = std::string(label);
     command.detail = std::string(detail);
     command.payload = BackgroundChange{before, after};
+
+    return command;
+  }
+
+  EditorCommand make_sprite_sheets_change(std::string_view label,
+                                          const SpriteSheetLibrary& before,
+                                          const SpriteSheetLibrary& after,
+                                          std::string_view detail) {
+    EditorCommand command{};
+    command.label = std::string(label);
+    command.detail = std::string(detail);
+    command.payload = SpriteSheetsChange{before, after};
 
     return command;
   }

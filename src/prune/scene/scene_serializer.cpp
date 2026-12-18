@@ -7,6 +7,7 @@
 
 #include "prune/resources/backgrounds.hpp"
 #include "prune/resources/fonts.hpp"
+#include "prune/resources/sprite_sheet_images.hpp"
 #include "prune/resources/sprites.hpp"
 #include "prune/scene/scene_serializer.hpp"
 
@@ -19,6 +20,7 @@ namespace prune {
       GameObjectId selected_id = k_invalid_game_object_id;
       bool highlight_selected = true;
       SceneBackground background{};
+      SpriteSheetLibrary sprite_sheets{};
     };
 
     const char* to_string(GameObjectType type) noexcept {
@@ -57,6 +59,8 @@ namespace prune {
         return "sprite";
       case RenderType::Text:
         return "text";
+      case RenderType::SpriteSheet:
+        return "sprite_sheet";
       case RenderType::Rectangle:
       default:
         return "rectangle";
@@ -113,6 +117,11 @@ namespace prune {
 
       if (value == "text") {
         out = RenderType::Text;
+        return true;
+      }
+
+      if (value == "sprite_sheet") {
+        out = RenderType::SpriteSheet;
         return true;
       }
 
@@ -234,9 +243,222 @@ namespace prune {
       return true;
     }
 
+    YAML::Node make_sprite_sheets_node(const SpriteSheetLibrary& library) {
+      YAML::Node sheets(YAML::NodeType::Sequence);
+
+      for (const SpriteSheet& sheet : library.sheets) {
+        YAML::Node node;
+        node["name"] = sheet.name;
+        node["image"] = sheet.image;
+        node["width"] = sheet.width;
+        node["height"] = sheet.height;
+        node["cells_x"] = sheet.cells_x;
+        node["cells_y"] = sheet.cells_y;
+        node["gap"] = sheet.gap;
+
+        YAML::Node sprites(YAML::NodeType::Sequence);
+
+        for (const SheetSprite& sprite : sheet.sprites) {
+          YAML::Node sprite_node;
+          sprite_node["name"] = sprite.name;
+          sprite_node["from"]["row"] = sprite.start_row;
+          sprite_node["from"]["col"] = sprite.start_col;
+          sprite_node["to"]["row"] = sprite.end_row;
+          sprite_node["to"]["col"] = sprite.end_col;
+          sprite_node["from"].SetStyle(YAML::EmitterStyle::Flow);
+          sprite_node["to"].SetStyle(YAML::EmitterStyle::Flow);
+          sprites.push_back(sprite_node);
+        }
+
+        node["sprites"] = sprites;
+        sheets.push_back(node);
+      }
+
+      return sheets;
+    }
+
+    bool read_bounded_int(const YAML::Node& node, const char* key,
+                          const std::string& context, int min, int max,
+                          int& out, std::string& error) {
+      if (!node[key]) {
+        error = context + "." + key + " is missing.";
+        return false;
+      }
+
+      const int value = node[key].as<int>();
+
+      if (value < min || value > max) {
+        error = context + "." + key + " must be between " +
+                std::to_string(min) + " and " + std::to_string(max) + ".";
+        return false;
+      }
+
+      out = value;
+      return true;
+    }
+
+    bool read_sheet_cell(const YAML::Node& sprite, const char* key,
+                         const std::string& context, int& row, int& col,
+                         std::string& error) {
+      const YAML::Node cell = sprite[key];
+      const std::string cell_context = context + "." + key;
+
+      if (!cell || !cell.IsMap()) {
+        error = cell_context + " is missing.";
+        return false;
+      }
+
+      return read_bounded_int(cell, "row", cell_context, 1, k_max_sheet_cells,
+                              row, error) &&
+             read_bounded_int(cell, "col", cell_context, 1, k_max_sheet_cells,
+                              col, error);
+    }
+
+    bool load_sheet_sprite_from_node(const YAML::Node& node,
+                                     const SpriteSheet& sheet,
+                                     const std::string& context,
+                                     SheetSprite& out, std::string& error) {
+      if (!node.IsMap() || !node["name"]) {
+        error = context + ".name is missing.";
+        return false;
+      }
+
+      out.name = node["name"].as<std::string>();
+
+      if (!is_valid_sheet_name(out.name)) {
+        error = context + ".name must be a short single-line name.";
+        return false;
+      }
+
+      if (sheet.find_sprite(out.name) != nullptr) {
+        error = context + ".name is used twice in this sheet: " + out.name;
+        return false;
+      }
+
+      return read_sheet_cell(node, "from", context, out.start_row,
+                             out.start_col, error) &&
+             read_sheet_cell(node, "to", context, out.end_row, out.end_col,
+                             error);
+    }
+
+    bool load_sprite_sheet_from_node(const YAML::Node& node,
+                                     const SpriteSheetLibrary& library,
+                                     const std::string& context,
+                                     SpriteSheet& out, std::string& error) {
+      if (!node.IsMap() || !node["name"]) {
+        error = context + ".name is missing.";
+        return false;
+      }
+
+      out.name = node["name"].as<std::string>();
+
+      if (!is_valid_sheet_name(out.name)) {
+        error = context + ".name must be a short single-line name.";
+        return false;
+      }
+
+      if (library.find_sheet(out.name) != nullptr) {
+        error = context + ".name is used twice: " + out.name;
+        return false;
+      }
+
+      if (!node["image"]) {
+        error = context + ".image is missing.";
+        return false;
+      }
+
+      out.image = node["image"].as<std::string>();
+
+      if (!is_valid_sheet_image_name(out.image)) {
+        error = context + ".image must be the name of a .png file.";
+        return false;
+      }
+
+      if (!read_bounded_int(node, "width", context, 1, k_max_sheet_pixels,
+                            out.width, error) ||
+          !read_bounded_int(node, "height", context, 1, k_max_sheet_pixels,
+                            out.height, error) ||
+          !read_bounded_int(node, "cells_x", context, 1, k_max_sheet_cells,
+                            out.cells_x, error) ||
+          !read_bounded_int(node, "cells_y", context, 1, k_max_sheet_cells,
+                            out.cells_y, error) ||
+          !read_bounded_int(node, "gap", context, 0, k_max_sheet_gap, out.gap,
+                            error)) {
+        return false;
+      }
+
+      const YAML::Node sprites = node["sprites"];
+
+      if (!sprites) {
+        return true;
+      }
+
+      if (!sprites.IsSequence()) {
+        error = context + ".sprites is not a list.";
+        return false;
+      }
+
+      if (sprites.size() > k_max_sprites_per_sheet) {
+        error = context + ".sprites has more than " +
+                std::to_string(k_max_sprites_per_sheet) + " entries.";
+        return false;
+      }
+
+      for (std::size_t i = 0; i < sprites.size(); ++i) {
+        SheetSprite sprite{};
+
+        if (!load_sheet_sprite_from_node(sprites[i], out,
+                                         context + ".sprites[" +
+                                             std::to_string(i) + "]",
+                                         sprite, error)) {
+          return false;
+        }
+
+        out.sprites.push_back(std::move(sprite));
+      }
+
+      return true;
+    }
+
+    bool load_sprite_sheets_from_node(const YAML::Node& root,
+                                      SpriteSheetLibrary& out,
+                                      std::string& error) {
+      out = {};
+
+      const YAML::Node node = root["sprite_sheets"];
+      if (!node) {
+        return true;
+      }
+
+      if (!node.IsSequence()) {
+        error = "sprite_sheets is not a list.";
+        return false;
+      }
+
+      if (node.size() > k_max_sprite_sheets) {
+        error = "sprite_sheets has more than " +
+                std::to_string(k_max_sprite_sheets) + " entries.";
+        return false;
+      }
+
+      for (std::size_t i = 0; i < node.size(); ++i) {
+        SpriteSheet sheet{};
+
+        if (!load_sprite_sheet_from_node(
+                node[i], out, "sprite_sheets[" + std::to_string(i) + "]", sheet,
+                error)) {
+          return false;
+        }
+
+        out.sheets.push_back(std::move(sheet));
+      }
+
+      return true;
+    }
+
     bool object_is_persistable(const GameObject& object) noexcept {
       return object.identity.type != GameObjectType::Runtime &&
-             object.runtime.persistent;
+             object.behaviour.persistent;
     }
 
     YAML::Node make_object_node(const GameObject& object) {
@@ -287,6 +509,18 @@ namespace prune {
         node["render"]["text"]["colour"] = colour;
         break;
       }
+      case RenderType::SpriteSheet:
+        node["render"]["sprite_sheet"]["sheet"] =
+            object.render.sprite_sheet.sheet;
+        node["render"]["sprite_sheet"]["sprite"] =
+            object.render.sprite_sheet.sprite;
+        node["render"]["sprite_sheet"]["frames_per_second"] =
+            object.render.sprite_sheet.frames_per_second;
+        node["render"]["sprite_sheet"]["loop"] =
+            object.render.sprite_sheet.loop;
+        node["render"]["sprite_sheet"]["flip_x"] =
+            object.render.sprite_sheet.flip_x;
+        break;
       }
 
       node["editor"]["selectable"] = object.editor.selectable;
@@ -295,8 +529,8 @@ namespace prune {
       node["editor"]["deletable"] = object.editor.deletable;
       node["editor"]["cloneable"] = object.editor.cloneable;
 
-      node["runtime"]["persistent"] = object.runtime.persistent;
-      node["runtime"]["behaviour"] = object.runtime.behaviour;
+      node["runtime"]["persistent"] = object.behaviour.persistent;
+      node["runtime"]["behaviour"] = object.behaviour.id;
 
       return node;
     }
@@ -428,6 +662,54 @@ namespace prune {
       return true;
     }
 
+    bool load_object_sprite_sheet_from_node(const YAML::Node& render,
+                                            GameObject& object,
+                                            std::string& error) {
+      const YAML::Node visual = render["sprite_sheet"];
+      if (!visual || !visual.IsMap()) {
+        error = "Object sprite sheet render data is missing.";
+        return false;
+      }
+
+      if (!visual["sheet"] || !visual["sprite"]) {
+        error = "Object sprite_sheet.sheet and sprite_sheet.sprite are "
+                "required.";
+        return false;
+      }
+
+      const std::string sheet = visual["sheet"].as<std::string>();
+      const std::string sprite = visual["sprite"].as<std::string>();
+
+      if (!is_valid_sheet_name_or_empty(sheet) ||
+          !is_valid_sheet_name_or_empty(sprite)) {
+        error = "Object sprite_sheet.sheet and sprite_sheet.sprite must be "
+                "short single-line names.";
+        return false;
+      }
+
+      float frames_per_second = k_default_frames_per_second;
+
+      if (visual["frames_per_second"]) {
+        frames_per_second = visual["frames_per_second"].as<float>();
+
+        if (!std::isfinite(frames_per_second)) {
+          error = "Object sprite_sheet.frames_per_second must be a finite "
+                  "number.";
+          return false;
+        }
+      }
+
+      object.render.sprite_sheet.sheet = sheet;
+      object.render.sprite_sheet.sprite = sprite;
+      object.render.sprite_sheet.frames_per_second = std::clamp(
+          frames_per_second, k_min_frames_per_second, k_max_frames_per_second);
+      object.render.sprite_sheet.loop =
+          visual["loop"] ? visual["loop"].as<bool>() : true;
+      object.render.sprite_sheet.flip_x =
+          visual["flip_x"] ? visual["flip_x"].as<bool>() : false;
+      return true;
+    }
+
     bool load_object_render_from_node(const YAML::Node& node,
                                       GameObject& object, std::string& error) {
       const YAML::Node render = node["render"];
@@ -501,6 +783,12 @@ namespace prune {
           return false;
         }
         break;
+
+      case RenderType::SpriteSheet:
+        if (!load_object_sprite_sheet_from_node(render, object, error)) {
+          return false;
+        }
+        break;
       }
 
       return true;
@@ -526,8 +814,9 @@ namespace prune {
       return true;
     }
 
-    bool load_object_runtime_from_node(const YAML::Node& node,
-                                       GameObject& object, std::string& error) {
+    bool load_object_behaviour_from_node(const YAML::Node& node,
+                                         GameObject& object,
+                                         std::string& error) {
       const YAML::Node runtime = node["runtime"];
       if (!runtime || !runtime.IsMap()) {
         error = "Object is missing runtime.";
@@ -535,7 +824,7 @@ namespace prune {
       }
 
       if (!read_required_bool(runtime, "persistent",
-                              object.runtime.persistent)) {
+                              object.behaviour.persistent)) {
         error = "Object runtime.persistent is missing.";
         return false;
       }
@@ -545,7 +834,7 @@ namespace prune {
         return false;
       }
 
-      object.runtime.behaviour = runtime["behaviour"].as<std::string>();
+      object.behaviour.id = runtime["behaviour"].as<std::string>();
       return true;
     }
 
@@ -615,12 +904,11 @@ namespace prune {
         return false;
       }
 
-      if (!load_object_runtime_from_node(node, object, error)) {
+      if (!load_object_behaviour_from_node(node, object, error)) {
         return false;
       }
 
-      object.motion.velocity = {};
-      object.lifecycle.remaining = 0.0f;
+      object.runtime = {};
 
       return true;
     }
@@ -635,6 +923,7 @@ namespace prune {
         state.editor.scene_options.highlight_selected;
 
     root["background"] = make_background_node(state.background);
+    root["sprite_sheets"] = make_sprite_sheets_node(state.sprite_sheets);
 
     YAML::Node objects = YAML::Node(YAML::NodeType::Sequence);
 
@@ -677,6 +966,10 @@ namespace prune {
     }
 
     if (!load_background_from_node(root, loaded.background, error)) {
+      return false;
+    }
+
+    if (!load_sprite_sheets_from_node(root, loaded.sprite_sheets, error)) {
       return false;
     }
 
@@ -726,6 +1019,7 @@ namespace prune {
                                            loaded.selected_id);
     state.editor.scene_options.highlight_selected = loaded.highlight_selected;
     state.background = std::move(loaded.background);
+    state.sprite_sheets = std::move(loaded.sprite_sheets);
 
     return true;
   }

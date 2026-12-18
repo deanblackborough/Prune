@@ -10,7 +10,7 @@ namespace prune::simple_shooter_factory {
     GameObject player;
     player.identity.name = "Player";
     player.identity.type = GameObjectType::Authored;
-    player.runtime.behaviour = simple_shooter_ids::player_behaviour;
+    player.behaviour.id = simple_shooter_ids::player_behaviour;
     player.semantics.concept_id = simple_shooter_ids::player_concept;
     player.editor.renameable = false;
     player.editor.movable = false;
@@ -44,7 +44,7 @@ namespace prune::simple_shooter_factory {
     GameObject wall;
     wall.identity.name = name;
     wall.identity.type = GameObjectType::Authored;
-    wall.runtime.behaviour = simple_shooter_ids::wall_behaviour;
+    wall.behaviour.id = simple_shooter_ids::wall_behaviour;
     wall.semantics.concept_id = simple_shooter_ids::wall_concept;
     wall.transform.x = x;
     wall.transform.y = y;
@@ -65,7 +65,7 @@ namespace prune::simple_shooter_factory {
     GameObject enemy;
     enemy.identity.name = "Enemy";
     enemy.identity.type = GameObjectType::Authored;
-    enemy.runtime.behaviour = simple_shooter_ids::enemy_behaviour;
+    enemy.behaviour.id = simple_shooter_ids::enemy_behaviour;
     enemy.semantics.concept_id = simple_shooter_ids::enemy_concept;
     enemy.transform.x = 256.0f;
     enemy.transform.y = 128.0f;
@@ -89,7 +89,7 @@ namespace prune::simple_shooter_factory {
     GameObject spawn;
     spawn.identity.name = "Enemy Spawn";
     spawn.identity.type = GameObjectType::Authored;
-    spawn.runtime.behaviour = simple_shooter_ids::spawn_behaviour;
+    spawn.behaviour.id = simple_shooter_ids::spawn_behaviour;
     spawn.semantics.concept_id = simple_shooter_ids::spawn_concept;
     spawn.editor.renameable = false;
     spawn.editor.deletable = false;
@@ -115,9 +115,9 @@ namespace prune::simple_shooter_factory {
     GameObject projectile;
     projectile.identity.name = "Projectile";
     projectile.identity.type = GameObjectType::Runtime;
-    projectile.runtime.behaviour = simple_shooter_ids::projectile_behaviour;
+    projectile.behaviour.id = simple_shooter_ids::projectile_behaviour;
     projectile.semantics.concept_id = simple_shooter_ids::projectile_concept;
-    projectile.runtime.persistent = false;
+    projectile.behaviour.persistent = false;
 
     projectile.editor.selectable = false;
     projectile.editor.renameable = false;
@@ -134,8 +134,8 @@ namespace prune::simple_shooter_factory {
     projectile.collision.solid = false;
     projectile.lifecycle.active = true;
     projectile.render.visible = true;
-    projectile.motion.facing = player.motion.facing;
-    projectile.lifecycle.remaining = projectile_lifetime;
+    projectile.runtime.facing = player.runtime.facing;
+    projectile.runtime.lifetime_remaining = projectile_lifetime;
 
     const float player_center_x =
         player.transform.x + (static_cast<float>(player.size.width) * 0.5f);
@@ -147,18 +147,18 @@ namespace prune::simple_shooter_factory {
     projectile.transform.y =
         player_center_y - (static_cast<float>(projectile.size.height) * 0.5f);
 
-    switch (player.motion.facing) {
+    switch (player.runtime.facing) {
     case Direction::Up:
-      projectile.motion.velocity.y = -projectile_speed;
+      projectile.runtime.velocity.y = -projectile_speed;
       break;
     case Direction::Down:
-      projectile.motion.velocity.y = projectile_speed;
+      projectile.runtime.velocity.y = projectile_speed;
       break;
     case Direction::Left:
-      projectile.motion.velocity.x = -projectile_speed;
+      projectile.runtime.velocity.x = -projectile_speed;
       break;
     case Direction::Right:
-      projectile.motion.velocity.x = projectile_speed;
+      projectile.runtime.velocity.x = projectile_speed;
       break;
     }
 

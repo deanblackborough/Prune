@@ -10,6 +10,7 @@
 #include "prune/scene/game_object_manager.hpp"
 #include "prune/scene/scene_background.hpp"
 #include "prune/scene/scene_event.hpp"
+#include "prune/scene/sprite_sheet.hpp"
 
 #include <vector>
 
@@ -90,6 +91,7 @@ namespace prune {
     WorldState world;
     EditorSceneState editor;
     SceneBackground background;
+    SpriteSheetLibrary sprite_sheets;
   };
 
 } // namespace prune

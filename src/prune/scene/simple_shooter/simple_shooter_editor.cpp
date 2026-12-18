@@ -58,7 +58,7 @@ namespace prune {
 
     if (kind == simple_shooter_concepts::ObjectKind::Player) {
       tooling::imgui::property_table::text(
-          "Facing", direction_label(selected.motion.facing));
+          "Facing", direction_label(selected.runtime.facing));
       tooling::imgui::property_table::text(
           "Controller Speed",
           std::to_string(static_cast<int>(state.settings.player_speed))
@@ -86,7 +86,7 @@ namespace prune {
     } else if (kind == simple_shooter_concepts::ObjectKind::Projectile) {
       char lifetime_buffer[32];
       std::snprintf(lifetime_buffer, sizeof(lifetime_buffer), "%.2fs",
-                    selected.lifecycle.remaining);
+                    selected.runtime.lifetime_remaining);
 
       tooling::imgui::property_table::text("Remaining", lifetime_buffer);
       tooling::imgui::property_table::text(

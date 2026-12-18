@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <optional>
 #include <string>
 
 #include "prune/core/defaults.hpp"
@@ -20,14 +21,14 @@ namespace prune {
     bool cloneable = true;
   };
 
-  struct RuntimeData {
+  struct ObjectBehaviour {
     bool persistent = true;
-    std::string behaviour;
+    std::string id;
   };
 
   enum class Direction { Up = 0, Down, Left, Right };
 
-  enum class RenderType { Rectangle = 0, Sprite, Text };
+  enum class RenderType { Rectangle = 0, Sprite, Text, SpriteSheet };
 
   enum class RenderAnchor { World = 0, Camera };
 
@@ -67,6 +68,16 @@ namespace prune {
     bool flip_x = false;
   };
 
+  struct SpriteSheetVisual {
+    std::string sheet;
+    std::string sprite;
+    float frames_per_second = k_default_frames_per_second;
+    bool loop = true;
+    bool flip_x = false;
+
+    [[nodiscard]] bool operator==(const SpriteSheetVisual&) const = default;
+  };
+
   struct TextVisual {
     std::string text = std::string(k_default_text);
     std::string font_key = std::string(k_default_font_key);
@@ -83,6 +94,7 @@ namespace prune {
     RectangleVisual rectangle{};
     SpriteVisual sprite{};
     TextVisual text{};
+    SpriteSheetVisual sprite_sheet{};
   };
 
   struct ObjectIdentity {
@@ -92,7 +104,7 @@ namespace prune {
   };
 
   // The authored concept this object represents (e.g. "platformer.player"),
-  // set once by the owning scene's factory. Distinct from runtime.behaviour:
+  // set once by the owning scene's factory. Distinct from behaviour.id:
   // this answers "what is this object", not "what runtime behaviour does it
   // currently run" — the two happen to share values today, but behaviour
   // toggles will need them to vary independently.
@@ -100,14 +112,18 @@ namespace prune {
     std::string concept_id;
   };
 
-  struct ObjectMotion {
+  struct ObjectRuntimeState {
     Velocity velocity{};
     Direction facing = Direction::Right;
+    float lifetime_remaining = 0.0f;
+    int frame = 0;
+    float frame_elapsed = 0.0f;
+    bool flip_x = false;
+    std::optional<SpriteSheetVisual> sprite_sheet_override;
   };
 
   struct ObjectLifecycle {
     bool active = true;
-    float remaining = 0.0f;
   };
 
   struct GameObject {
@@ -115,18 +131,20 @@ namespace prune {
     ObjectSemantics semantics{};
 
     Transform transform{};
-    ObjectMotion motion{};
     Size size{};
 
     CollisionSettings collision{};
     RenderData render{};
 
     EditorFlags editor{};
-    RuntimeData runtime{};
+    ObjectBehaviour behaviour{};
     ObjectLifecycle lifecycle{};
+
+    ObjectRuntimeState runtime{};
 
     [[nodiscard]] RectF bounds() const noexcept;
     [[nodiscard]] bool anchored_to_camera() const noexcept;
+    [[nodiscard]] const SpriteSheetVisual* active_sprite_sheet() const noexcept;
   };
 
   [[nodiscard]] int max_object_size(const GameObject& object) noexcept;

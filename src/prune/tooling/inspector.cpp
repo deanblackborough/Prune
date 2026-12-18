@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <array>
 #include <cstdio>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -11,7 +12,9 @@
 #include "prune/editor/editor_actions.hpp"
 #include "prune/resources/fonts.hpp"
 #include "prune/scene/object_concept.hpp"
+#include "prune/scene/sprite_sheet_layout.hpp"
 #include "prune/tooling/imgui/layout.hpp"
+#include "prune/tooling/imgui/literal.hpp"
 #include "prune/tooling/imgui/property_table.hpp"
 #include "prune/tooling/inspector.hpp"
 
@@ -21,10 +24,11 @@ namespace prune {
 
   namespace {
 
-    constexpr std::array<RenderType, 3> k_render_types{
-        RenderType::Rectangle, RenderType::Sprite, RenderType::Text};
-    constexpr std::array<const char*, 3> k_render_type_labels{"Rectangle",
-                                                              "Sprite", "Text"};
+    constexpr std::array<RenderType, 4> k_render_types{
+        RenderType::Rectangle, RenderType::Sprite, RenderType::Text,
+        RenderType::SpriteSheet};
+    constexpr std::array<const char*, 4> k_render_type_labels{
+        "Rectangle", "Sprite", "Text", "Sprite Sheet"};
 
     constexpr std::array<RenderAnchor, 2> k_render_anchors{
         RenderAnchor::World, RenderAnchor::Camera};
@@ -328,6 +332,10 @@ namespace prune {
         case RenderType::Text:
           draw_text_properties(scene, *selected, text_field_was_active);
           break;
+
+        case RenderType::SpriteSheet:
+          draw_sprite_sheet_properties(scene, *selected);
+          break;
         }
 
         if (object_concepts::supports_camera_anchor(*selected) ||
@@ -379,6 +387,110 @@ namespace prune {
         tooling::imgui::property_table::end();
       }
     }
+  }
+
+  void Inspector::draw_sprite_sheet_properties(Scene& scene,
+                                               GameObject& selected) {
+    SpriteSheetVisual& visual = selected.render.sprite_sheet;
+    const SpriteSheetLibrary* library =
+        std::as_const(scene).world_scene_context().sprite_sheets;
+
+    if (!library || library->empty()) {
+      tooling::imgui::property_table::text_wrapped(
+          "Sheet", "This scene has no sprite sheets.");
+    } else {
+      tooling::imgui::property_table::begin_row("Sheet");
+      tooling::imgui::literal::combo("##sprite_sheet_sheet", visual.sheet, [&] {
+        for (std::size_t i = 0; i < library->sheets.size(); ++i) {
+          const SpriteSheet& chosen = library->sheets[i];
+          const bool current = chosen.name == visual.sheet;
+
+          if (tooling::imgui::literal::selectable(chosen.name, current,
+                                                  static_cast<int>(i)) &&
+              !current) {
+            const GameObject before = selected;
+
+            visual.sheet = chosen.name;
+            visual.sprite = chosen.sprites.empty()
+                                ? std::string{}
+                                : chosen.sprites.front().name;
+
+            tooling::editor::tracked_property_table::commit_if_changed(
+                scene, TrackedField::SpriteSheet, before, selected,
+                chosen.name);
+          }
+
+          if (current) {
+            ImGui::SetItemDefaultFocus();
+          }
+        }
+      });
+
+      if (const SpriteSheet* sheet = library->find_sheet(visual.sheet)) {
+        if (sheet->sprites.empty()) {
+          tooling::imgui::property_table::text_wrapped(
+              "Sprite", "This sheet has no sprites.");
+        } else {
+          tooling::imgui::property_table::begin_row("Sprite");
+          tooling::imgui::literal::combo(
+              "##sprite_sheet_sprite", visual.sprite, [&] {
+                for (std::size_t i = 0; i < sheet->sprites.size(); ++i) {
+                  const SheetSprite& chosen = sheet->sprites[i];
+                  const bool current = chosen.name == visual.sprite;
+
+                  if (tooling::imgui::literal::selectable(
+                          chosen.name, current, static_cast<int>(i)) &&
+                      !current) {
+                    const GameObject before = selected;
+
+                    visual.sprite = chosen.name;
+
+                    tooling::editor::tracked_property_table::commit_if_changed(
+                        scene, TrackedField::SpriteSheet, before, selected,
+                        chosen.name);
+                  }
+
+                  if (current) {
+                    ImGui::SetItemDefaultFocus();
+                  }
+                }
+              });
+        }
+      } else if (!visual.sheet.empty()) {
+        tooling::imgui::property_table::text_wrapped(
+            "", "This object names a sheet the scene does not have.");
+      }
+
+      if (!resolve_sprite_sheet_frame(*library, visual, 0)) {
+        tooling::imgui::property_table::text_wrapped(
+            "", "No cell to draw, so a placeholder is shown.");
+      }
+    }
+
+    if (library) {
+      if (const SpriteSheet* sheet = library->find_sheet(visual.sheet)) {
+        if (const SheetSprite* sprite = sheet->find_sprite(visual.sprite)) {
+          if (const std::optional<int> count =
+                  sprite_frame_count(*sheet, *sprite)) {
+            const std::string frames = std::to_string(*count);
+            tooling::imgui::property_table::text("Frames", frames.c_str());
+          }
+        }
+      }
+    }
+
+    tooling::editor::tracked_property_table::drag_float(
+        m_object_edit_tracker, scene, TrackedField::SpriteSheet, selected,
+        "Speed (fps)", "##sprite_sheet_fps", visual.frames_per_second, 0.1f,
+        k_min_frames_per_second, k_max_frames_per_second, "%.1f", "Speed");
+
+    tooling::editor::tracked_property_table::checkbox(
+        scene, TrackedField::SpriteSheet, selected, "Loop",
+        "##sprite_sheet_loop", visual.loop, "Loop");
+
+    tooling::editor::tracked_property_table::checkbox(
+        scene, TrackedField::SpriteSheet, selected, "Flip X",
+        "##sprite_sheet_flip_x", visual.flip_x, "Flip X");
   }
 
   void Inspector::draw_text_properties(Scene& scene, GameObject& selected,
@@ -496,7 +608,7 @@ namespace prune {
             selected->editor.cloneable);
         tooling::imgui::property_table::checkbox_readonly(
             "Runtime Persistent", "##runtime_persistent",
-            selected->runtime.persistent);
+            selected->behaviour.persistent);
 
         tooling::imgui::property_table::end();
       }

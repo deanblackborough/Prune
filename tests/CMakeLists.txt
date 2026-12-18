@@ -2,12 +2,17 @@ find_package(Catch2 3 REQUIRED CONFIG)
 
 add_executable(PruneTests
     editor_command_history_tests.cpp
+    authored_store_tests.cpp
     authoring_contract_tests.cpp
     game_object_bounds_tests.cpp
     transform_gizmo_tests.cpp
     platformer_rotation_tests.cpp
     collision_tests.cpp
     background_layout_tests.cpp
+    sprite_sheet_layout_tests.cpp
+    sprite_animation_tests.cpp
+    sprite_sheet_edit_tests.cpp
+    platformer_animation_tests.cpp
     text_layout_tests.cpp
     screen_space_tests.cpp
 )

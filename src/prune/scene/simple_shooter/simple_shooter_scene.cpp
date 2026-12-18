@@ -157,6 +157,7 @@ namespace prune {
 
     m_state.editor.scene_options = {};
     m_state.background = {};
+    m_state.sprite_sheets = {};
     m_state.editor.drag_state = {};
     m_state.editor.editor_tool = EditorTool::Select;
     m_state.editor.editor_commands.clear();
@@ -287,7 +288,7 @@ namespace prune {
 
     constexpr float indicator_distance = 10.0f;
 
-    switch (player->motion.facing) {
+    switch (player->runtime.facing) {
     case Direction::Left:
       indicator_x -= indicator_distance;
       break;
@@ -314,7 +315,7 @@ namespace prune {
 
     SDL_Point points[4]{};
 
-    switch (player->motion.facing) {
+    switch (player->runtime.facing) {
     case Direction::Left:
       points[0] = {screen_x - size, screen_y};
       points[1] = {screen_x + size, screen_y - size};

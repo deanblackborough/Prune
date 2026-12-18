@@ -74,6 +74,9 @@ add_library(prune_runtime STATIC
         src/prune/scene/scene_interaction.cpp
         src/prune/scene/scene_serializer.cpp
         src/prune/scene/background_layout.cpp
+        src/prune/scene/sprite_sheet_layout.cpp
+        src/prune/scene/sprite_sheet_edit.cpp
+        src/prune/scene/sprite_animation.cpp
         src/prune/scene/text_factory.cpp
         src/prune/scene/text_layout.cpp
         src/prune/scene/text_cache.cpp
@@ -88,6 +91,7 @@ add_library(prune_runtime STATIC
         src/prune/scene/platformer/platformer_scene.cpp
         src/prune/scene/platformer/platformer_factory.cpp
         src/prune/scene/platformer/platformer_behaviour.cpp
+        src/prune/scene/platformer/platformer_animation.cpp
         src/prune/scene/platformer/platformer_concepts.cpp
         src/prune/scene/platformer/platformer_serializer.cpp
 
@@ -99,6 +103,7 @@ add_library(prune_runtime STATIC
 
         src/prune/resources/sprites.cpp
         src/prune/resources/backgrounds.cpp
+        src/prune/resources/sprite_sheet_images.cpp
         src/prune/resources/fonts.cpp
 )
 
@@ -132,6 +137,7 @@ add_library(prune_editor STATIC
         src/prune/tooling/command_history.cpp
         src/prune/tooling/sprite_picker.cpp
         src/prune/tooling/background_panel.cpp
+        src/prune/tooling/sprite_sheets_panel.cpp
         src/prune/tooling/editor/tracked_property_table.cpp
         src/prune/tooling/editor/tracked_settings_table.cpp
         src/prune/tooling/controls.cpp
@@ -144,6 +150,7 @@ add_library(prune_editor STATIC
 
         src/prune/tooling/imgui/property_table.cpp
         src/prune/tooling/imgui/layout.cpp
+        src/prune/tooling/imgui/literal.cpp
         src/prune/tooling/imgui/shortcut.cpp
 
         external/imgui/imgui.cpp
@@ -179,11 +186,13 @@ target_link_libraries(Prune PRIVATE
         prune_editor
 )
 
-add_custom_command(TARGET Prune POST_BUILD
+add_custom_target(prune_copy_assets ALL
     COMMAND ${CMAKE_COMMAND} -E copy_directory
     ${CMAKE_SOURCE_DIR}/assets
     $<TARGET_FILE_DIR:Prune>/assets
+    VERBATIM
 )
+add_dependencies(Prune prune_copy_assets)
 
 prune_set_warnings(Prune)
 prune_enable_sanitizers(Prune)

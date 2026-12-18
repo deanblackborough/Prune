@@ -12,6 +12,7 @@
 #include "prune/tooling/inspector.hpp"
 #include "prune/tooling/options.hpp"
 #include "prune/tooling/outliner.hpp"
+#include "prune/tooling/sprite_sheets_panel.hpp"
 #include "prune/tooling/stats.hpp"
 
 namespace prune {
@@ -38,7 +39,8 @@ namespace prune {
     void draw_transport(Scene& scene);
     void draw_tool_rail(Scene& scene);
     void draw_outliner(Scene& scene);
-    void draw_inspector(Scene& scene, SceneEditor& scene_editor);
+    void draw_inspector(Scene& scene, SceneEditor& scene_editor,
+                        SDL_Renderer* renderer);
     void draw_object_tab(Scene& scene, SceneEditor& scene_editor);
     void draw_status_bar(Scene& scene);
     void draw_floating_windows(Scene& scene);
@@ -56,6 +58,7 @@ namespace prune {
     Outliner m_outliner;
     Inspector m_inspector;
     BackgroundPanel m_background_panel;
+    SpriteSheetsPanel m_sprite_sheets_panel;
     Controls m_controls;
     CommandHistoryPanel m_command_history;
     Stats m_stats;

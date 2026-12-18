@@ -26,6 +26,7 @@ namespace prune {
                          EditorSelection& selection);
     void draw_text_properties(Scene& scene, GameObject& selected,
                               bool text_field_was_active);
+    void draw_sprite_sheet_properties(Scene& scene, GameObject& selected);
     void draw_computed(GameObjectManager& objects, EditorSelection& selection,
                        const Camera& camera);
     void draw_flags(Scene& scene, GameObjectManager& objects,
