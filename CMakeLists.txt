@@ -185,11 +185,13 @@ target_link_libraries(Prune PRIVATE
         prune_editor
 )
 
-add_custom_command(TARGET Prune POST_BUILD
+add_custom_target(prune_copy_assets ALL
     COMMAND ${CMAKE_COMMAND} -E copy_directory
     ${CMAKE_SOURCE_DIR}/assets
     $<TARGET_FILE_DIR:Prune>/assets
+    VERBATIM
 )
+add_dependencies(Prune prune_copy_assets)
 
 prune_set_warnings(Prune)
 prune_enable_sanitizers(Prune)

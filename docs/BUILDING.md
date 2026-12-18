@@ -62,8 +62,9 @@ generator used.
 
 For Visual Studio generators, the executable will usually be under `build/Release/Prune.exe` or
 `build/Debug/Prune.exe`. On Linux with Ninja, it is `build/Prune`. With the macOS preset it is
-`out/build/mac-debug/Prune`, and the tests are `out/build/mac-debug/tests/PruneTests`. The build copies
-`assets/` beside the executable and Prune finds them relative to the working directory, so run it from
+`out/build/mac-debug/Prune`, and the tests are `out/build/mac-debug/tests/PruneTests`. Every build copies
+`assets/` beside the executable, even when nothing needed relinking, so a new file under `assets/` is
+picked up by the next build. Prune finds the assets relative to the working directory, so run it from
 the folder that holds the executable.
 
 ## Notes
