@@ -16,7 +16,8 @@ namespace prune {
                                std::string_view name, std::string_view image,
                                int image_width, int image_height);
 
-  void remove_sheet(SpriteSheetLibrary& library, std::string_view name);
+  [[nodiscard]] bool remove_sheet(SpriteSheetLibrary& library,
+                                  std::string_view name);
 
   [[nodiscard]] bool replace_sheet(SpriteSheetLibrary& library,
                                    const SpriteSheet& sheet);
@@ -26,7 +27,7 @@ namespace prune {
 
   [[nodiscard]] bool add_sprite(SpriteSheet& sheet, std::string_view name);
 
-  void remove_sprite(SpriteSheet& sheet, std::string_view name);
+  [[nodiscard]] bool remove_sprite(SpriteSheet& sheet, std::string_view name);
 
   [[nodiscard]] std::vector<std::string>
   objects_using_sheet(const GameObjectManager& objects,

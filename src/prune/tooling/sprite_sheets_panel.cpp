@@ -511,7 +511,12 @@ namespace prune {
     }
 
     const SpriteSheetLibrary before = library;
-    remove_sheet(library, m_selected_sheet);
+
+    if (!remove_sheet(library, m_selected_sheet)) {
+      m_sheet_notice = std::format("{} was not found.", m_selected_sheet);
+      return;
+    }
+
     record(scene, "Delete sprite sheet", before, library, m_selected_sheet);
     m_sheet_notice.clear();
   }
@@ -893,6 +898,9 @@ namespace prune {
     }
 
     tooling::imgui::property_table::end();
+
+    hint_text("Frames run left to right and continue on the next row, so a "
+              "range over several rows takes every cell between the two ends.");
   }
 
   void SpriteSheetsPanel::draw_delete_sprite_button(Scene& scene,
@@ -912,7 +920,12 @@ namespace prune {
     }
 
     const SpriteSheetLibrary before = library;
-    remove_sprite(sheet, m_selected_sprite);
+
+    if (!remove_sprite(sheet, m_selected_sprite)) {
+      m_sprite_notice = std::format("{} was not found.", m_selected_sprite);
+      return;
+    }
+
     record(scene, "Delete sprite", before, library, m_selected_sprite);
     m_sprite_notice.clear();
   }

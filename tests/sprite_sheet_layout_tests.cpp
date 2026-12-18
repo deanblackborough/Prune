@@ -135,6 +135,22 @@ TEST_CASE("a range along a row reads left to right", "[sprite_sheet]") {
   CHECK(sprite_frame_rect(sheet, sprite, 3) == CellRect{51, 0, 16, 16});
 }
 
+TEST_CASE("a range over several rows takes every cell in reading order, not a "
+          "box",
+          "[sprite_sheet]") {
+  const SpriteSheet sheet = make_kenney_sheet();
+  const SheetSprite sprite = make_sprite("tall", 1, 5, 3, 2);
+
+  REQUIRE(sprite_frame_count(sheet, sprite) == 38);
+  CHECK(sprite_frame_cell(sheet, sprite, 0) == SheetCell{1, 5});
+  CHECK(sprite_frame_cell(sheet, sprite, 15) == SheetCell{1, 20});
+  CHECK(sprite_frame_cell(sheet, sprite, 16) == SheetCell{2, 1});
+  CHECK(sprite_frame_cell(sheet, sprite, 36) == SheetCell{3, 1});
+  CHECK(sprite_frame_cell(sheet, sprite, 37) == SheetCell{3, 2});
+  CHECK_FALSE(sprite_frame_of_cell(sheet, sprite, {1, 4}).has_value());
+  CHECK_FALSE(sprite_frame_of_cell(sheet, sprite, {3, 3}).has_value());
+}
+
 TEST_CASE("a range that runs past the end of a row continues on the next",
           "[sprite_sheet]") {
   const SpriteSheet sheet = make_kenney_sheet();

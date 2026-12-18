@@ -52,9 +52,10 @@ namespace prune {
     return true;
   }
 
-  void remove_sheet(SpriteSheetLibrary& library, std::string_view name) {
-    std::erase_if(library.sheets,
-                  [&](const SpriteSheet& sheet) { return sheet.name == name; });
+  bool remove_sheet(SpriteSheetLibrary& library, std::string_view name) {
+    return std::erase_if(library.sheets, [&](const SpriteSheet& sheet) {
+             return sheet.name == name;
+           }) > 0;
   }
 
   bool replace_sheet(SpriteSheetLibrary& library, const SpriteSheet& sheet) {
@@ -90,10 +91,10 @@ namespace prune {
     return true;
   }
 
-  void remove_sprite(SpriteSheet& sheet, std::string_view name) {
-    std::erase_if(sheet.sprites, [&](const SheetSprite& sprite) {
-      return sprite.name == name;
-    });
+  bool remove_sprite(SpriteSheet& sheet, std::string_view name) {
+    return std::erase_if(sheet.sprites, [&](const SheetSprite& sprite) {
+             return sprite.name == name;
+           }) > 0;
   }
 
   std::vector<std::string> objects_using_sheet(const GameObjectManager& objects,

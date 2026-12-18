@@ -90,12 +90,12 @@ TEST_CASE("a scene holds only so many sheets", "[sprite_sheet][edit]") {
 TEST_CASE("removing a sheet removes only that sheet", "[sprite_sheet][edit]") {
   SpriteSheetLibrary library = make_library();
 
-  remove_sheet(library, "hero");
+  CHECK(remove_sheet(library, "hero"));
 
   REQUIRE(library.sheets.size() == 1);
   CHECK(library.sheets.front().name == "tiles");
 
-  remove_sheet(library, "missing");
+  CHECK_FALSE(remove_sheet(library, "missing"));
   CHECK(library.sheets.size() == 1);
 }
 
@@ -165,12 +165,12 @@ TEST_CASE("removing a sprite removes only that sprite",
   REQUIRE(add_sprite(sheet, "idle"));
   REQUIRE(add_sprite(sheet, "run"));
 
-  remove_sprite(sheet, "idle");
+  CHECK(remove_sprite(sheet, "idle"));
 
   REQUIRE(sheet.sprites.size() == 1);
   CHECK(sheet.sprites.front().name == "run");
 
-  remove_sprite(sheet, "missing");
+  CHECK_FALSE(remove_sprite(sheet, "missing"));
   CHECK(sheet.sprites.size() == 1);
 }
 
