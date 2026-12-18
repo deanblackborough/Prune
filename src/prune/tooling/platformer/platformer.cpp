@@ -22,6 +22,22 @@ namespace prune {
       return node;
     }
 
+    [[nodiscard]] const char* slot_warning(PlatformerSlotStatus status) {
+      switch (status) {
+      case PlatformerSlotStatus::NeedsSprite:
+        return "Pick a sprite";
+      case PlatformerSlotStatus::NotInSheets:
+        return "Not in this scene's sheets";
+      case PlatformerSlotStatus::NoDrawableCell:
+        return "No cell to draw, so a placeholder is shown";
+      case PlatformerSlotStatus::Unset:
+      case PlatformerSlotStatus::Ready:
+        break;
+      }
+
+      return nullptr;
+    }
+
     [[nodiscard]] std::string title_case(std::string_view name) {
       std::string title(name);
 
@@ -166,20 +182,12 @@ namespace prune {
           "Change platformer animation", "Loop", "##slot_loop", slot.loop,
           slot_name);
 
-      if (!slot.sheet.empty()) {
-        const SpriteSheet* sheet =
-            library != nullptr ? library->find_sheet(slot.sheet) : nullptr;
-        const bool found = sheet != nullptr && !slot.sprite.empty() &&
-                           sheet->find_sprite(slot.sprite) != nullptr;
-
-        if (!found) {
-          tooling::imgui::property_table::begin_row("Status");
-          ImGui::PushStyleColor(ImGuiCol_Text, k_warning_color);
-          ImGui::TextWrapped(slot.sprite.empty()
-                                 ? "Pick a sprite"
-                                 : "Not in this scene's sheets");
-          ImGui::PopStyleColor();
-        }
+      if (const char* warning =
+              slot_warning(animation_slot_status(library, slot))) {
+        tooling::imgui::property_table::begin_row("Status");
+        ImGui::PushStyleColor(ImGuiCol_Text, k_warning_color);
+        ImGui::TextWrapped("%s", warning);
+        ImGui::PopStyleColor();
       }
 
       tooling::imgui::property_table::end();

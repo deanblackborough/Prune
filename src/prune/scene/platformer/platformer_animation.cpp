@@ -2,6 +2,8 @@
 
 #include <cmath>
 
+#include "prune/scene/sprite_sheet_layout.hpp"
+
 namespace prune {
 
   namespace {
@@ -79,6 +81,31 @@ namespace prune {
     visual.frames_per_second = slot.frames_per_second;
     visual.loop = slot.loop;
     return visual;
+  }
+
+  PlatformerSlotStatus
+  animation_slot_status(const SpriteSheetLibrary* library,
+                        const PlatformerAnimationSlot& slot) {
+    if (slot.sheet.empty()) {
+      return PlatformerSlotStatus::Unset;
+    }
+
+    if (slot.sprite.empty()) {
+      return PlatformerSlotStatus::NeedsSprite;
+    }
+
+    const SpriteSheet* sheet =
+        library != nullptr ? library->find_sheet(slot.sheet) : nullptr;
+
+    if (sheet == nullptr || sheet->find_sprite(slot.sprite) == nullptr) {
+      return PlatformerSlotStatus::NotInSheets;
+    }
+
+    const std::optional<SpriteSheetVisual> visual = animation_visual(slot);
+
+    return visual && resolve_sprite_sheet_frame(*library, *visual, 0)
+               ? PlatformerSlotStatus::Ready
+               : PlatformerSlotStatus::NoDrawableCell;
   }
 
 } // namespace prune

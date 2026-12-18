@@ -6,6 +6,7 @@
 
 #include "prune/scene/game_object.hpp"
 #include "prune/scene/platformer/platformer_state.hpp"
+#include "prune/scene/sprite_sheet.hpp"
 
 namespace prune {
 
@@ -32,5 +33,17 @@ namespace prune {
 
   [[nodiscard]] std::optional<SpriteSheetVisual>
   animation_visual(const PlatformerAnimationSlot& slot);
+
+  enum class PlatformerSlotStatus {
+    Unset,
+    NeedsSprite,
+    NotInSheets,
+    NoDrawableCell,
+    Ready
+  };
+
+  [[nodiscard]] PlatformerSlotStatus
+  animation_slot_status(const SpriteSheetLibrary* library,
+                        const PlatformerAnimationSlot& slot);
 
 } // namespace prune

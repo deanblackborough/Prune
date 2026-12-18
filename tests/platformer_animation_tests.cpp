@@ -186,6 +186,59 @@ TEST_CASE("the default animations all point at drawable cells",
             *library.find_sheet("kenney")->find_sprite("creature-run")) == 6);
 }
 
+TEST_CASE("a slot says whether it can be drawn", "[platformer][animation]") {
+  SpriteSheetLibrary library =
+      platformer_factory::create_default_sprite_sheets();
+  const PlatformerAnimationSlot idle =
+      platformer_factory::create_default_animations().idle;
+
+  CHECK(animation_slot_status(&library, idle) == PlatformerSlotStatus::Ready);
+
+  PlatformerAnimationSlot slot;
+  CHECK(animation_slot_status(&library, slot) == PlatformerSlotStatus::Unset);
+  CHECK(animation_slot_status(nullptr, slot) == PlatformerSlotStatus::Unset);
+
+  slot.sheet = idle.sheet;
+  CHECK(animation_slot_status(&library, slot) ==
+        PlatformerSlotStatus::NeedsSprite);
+
+  slot.sprite = "missing";
+  CHECK(animation_slot_status(&library, slot) ==
+        PlatformerSlotStatus::NotInSheets);
+  CHECK(animation_slot_status(nullptr, idle) ==
+        PlatformerSlotStatus::NotInSheets);
+
+  slot = idle;
+  slot.sheet = "missing";
+  CHECK(animation_slot_status(&library, slot) ==
+        PlatformerSlotStatus::NotInSheets);
+}
+
+TEST_CASE("a slot that has no drawable cell is reported",
+          "[platformer][animation]") {
+  SpriteSheetLibrary library =
+      platformer_factory::create_default_sprite_sheets();
+  const PlatformerAnimationSlot idle =
+      platformer_factory::create_default_animations().idle;
+
+  REQUIRE(animation_slot_status(&library, idle) == PlatformerSlotStatus::Ready);
+  REQUIRE_FALSE(library.sheets.empty());
+
+  SpriteSheet& sheet = library.sheets.front();
+
+  sheet.width -= 1;
+  CHECK(animation_slot_status(&library, idle) ==
+        PlatformerSlotStatus::NoDrawableCell);
+
+  sheet.width += 1;
+  REQUIRE(animation_slot_status(&library, idle) == PlatformerSlotStatus::Ready);
+
+  REQUIRE_FALSE(sheet.sprites.empty());
+  sheet.sprites.front().end_col = sheet.cells_x + 1;
+  CHECK(animation_slot_status(&library, idle) ==
+        PlatformerSlotStatus::NoDrawableCell);
+}
+
 TEST_CASE("the default player looks like its idle sprite while editing",
           "[platformer][animation]") {
   const GameObject player = platformer_factory::create_player();
