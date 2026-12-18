@@ -72,8 +72,11 @@ namespace prune {
                            std::string_view label);
     void commit_abandoned_edit(Scene& scene, const SpriteSheetLibrary& library);
 
+    enum class TextureLoad { Cached, Reread };
+
     [[nodiscard]] bool load_texture(SDL_Renderer* renderer,
-                                    const std::string& image);
+                                    const std::string& image,
+                                    TextureLoad load = TextureLoad::Cached);
     void destroy_texture() noexcept;
     void refresh_images();
 

@@ -417,7 +417,7 @@ namespace prune {
     ImGui::EndDisabled();
 
     if (library.sheets.empty()) {
-      hint_text("A new sheet starts from the first image in "
+      hint_text("A new sheet starts from the first readable image in "
                 "assets/sprite-sheets/. Change the image afterwards.");
     }
   }
@@ -490,13 +490,20 @@ namespace prune {
       return;
     }
 
-    const std::string image = m_images.front();
+    const auto readable =
+        std::ranges::find_if(m_images, [&](const std::string& candidate) {
+          return load_texture(renderer, candidate, TextureLoad::Reread);
+        });
 
-    if (!load_texture(renderer, image)) {
-      m_sheet_notice = std::format("Could not read {}.", image);
+    if (readable == m_images.end()) {
+      m_sheet_notice = m_images.size() == 1
+                           ? std::format("Could not read {}.", m_images.front())
+                           : "Could not read any of the .png images in "
+                             "assets/sprite-sheets/.";
       return;
     }
 
+    const std::string image = *readable;
     const SpriteSheetLibrary before = library;
 
     if (add_sheet(library, row.name, image, m_texture_width,
@@ -969,8 +976,10 @@ namespace prune {
   }
 
   bool SpriteSheetsPanel::load_texture(SDL_Renderer* renderer,
-                                       const std::string& image) {
-    if (m_texture_attempted && image == m_texture_image) {
+                                       const std::string& image,
+                                       TextureLoad load) {
+    if (load == TextureLoad::Cached && m_texture_attempted &&
+        image == m_texture_image) {
       return m_texture != nullptr;
     }
 
