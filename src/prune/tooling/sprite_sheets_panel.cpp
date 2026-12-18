@@ -259,8 +259,16 @@ namespace prune {
       }
     }
 
-    [[nodiscard]] bool draw_add_row(std::span<char> buffer, const char* id,
-                                    const char* hint, bool can_add) {
+    struct AddRowResult {
+      std::string name;
+      bool can_add = false;
+      bool submitted = false;
+    };
+
+    template <typename CanAdd>
+    [[nodiscard]] AddRowResult draw_add_row(std::span<char> buffer,
+                                            const char* id, const char* hint,
+                                            CanAdd&& can_add_name) {
       const ImGuiStyle& style = ImGui::GetStyle();
       const float button_width =
           ImGui::CalcTextSize("Add").x + (style.FramePadding.x * 2.0f);
@@ -268,17 +276,21 @@ namespace prune {
       ImGui::PushID(id);
       ImGui::SetNextItemWidth(-(button_width + style.ItemSpacing.x));
 
-      bool submitted =
+      const bool entered =
           ImGui::InputTextWithHint("##name", hint, buffer.data(), buffer.size(),
                                    ImGuiInputTextFlags_EnterReturnsTrue);
 
+      AddRowResult result;
+      result.name = trimmed(buffer.data());
+      result.can_add = can_add_name(std::string_view(result.name));
+
       ImGui::SameLine();
-      ImGui::BeginDisabled(!can_add);
-      submitted = ImGui::Button("Add") || submitted;
+      ImGui::BeginDisabled(!result.can_add);
+      result.submitted = ImGui::Button("Add") || entered;
       ImGui::EndDisabled();
       ImGui::PopID();
 
-      return submitted;
+      return result;
     }
 
     void hint_text(const char* text) {
@@ -455,15 +467,15 @@ namespace prune {
   void SpriteSheetsPanel::draw_new_sheet_row(Scene& scene,
                                              SpriteSheetLibrary& library,
                                              SDL_Renderer* renderer) {
-    const std::string name = trimmed(m_new_sheet_name.data());
-    const bool can_add = can_add_sheet(library, name);
+    const AddRowResult row = draw_add_row(
+        m_new_sheet_name, "new_sheet", "New sheet name",
+        [&](std::string_view name) { return can_add_sheet(library, name); });
 
-    if (!draw_add_row(m_new_sheet_name, "new_sheet", "New sheet name",
-                      can_add)) {
+    if (!row.submitted) {
       return;
     }
 
-    if (!can_add) {
+    if (!row.can_add) {
       m_sheet_notice = "A sheet needs a name that is not already used.";
       return;
     }
@@ -489,9 +501,10 @@ namespace prune {
 
     const SpriteSheetLibrary before = library;
 
-    if (add_sheet(library, name, image, m_texture_width, m_texture_height)) {
-      record(scene, "Add sprite sheet", before, library, name);
-      select_sheet(library, name);
+    if (add_sheet(library, row.name, image, m_texture_width,
+                  m_texture_height)) {
+      record(scene, "Add sprite sheet", before, library, row.name);
+      select_sheet(library, row.name);
       m_new_sheet_name = {};
     }
   }
@@ -841,15 +854,15 @@ namespace prune {
   void SpriteSheetsPanel::draw_new_sprite_row(Scene& scene,
                                               SpriteSheetLibrary& library,
                                               SpriteSheet& sheet) {
-    const std::string name = trimmed(m_new_sprite_name.data());
-    const bool can_add = can_add_sprite(sheet, name);
+    const AddRowResult row = draw_add_row(
+        m_new_sprite_name, "new_sprite", "New sprite name",
+        [&](std::string_view name) { return can_add_sprite(sheet, name); });
 
-    if (!draw_add_row(m_new_sprite_name, "new_sprite", "New sprite name",
-                      can_add)) {
+    if (!row.submitted) {
       return;
     }
 
-    if (!can_add) {
+    if (!row.can_add) {
       m_sprite_notice =
           "A sprite needs a name that is not already used in this sheet.";
       return;
@@ -857,9 +870,9 @@ namespace prune {
 
     const SpriteSheetLibrary before = library;
 
-    if (add_sprite(sheet, name)) {
-      record(scene, "Add sprite", before, library, name);
-      select_sprite(name);
+    if (add_sprite(sheet, row.name)) {
+      record(scene, "Add sprite", before, library, row.name);
+      select_sprite(row.name);
       m_sprite_notice.clear();
       m_new_sprite_name = {};
     }
