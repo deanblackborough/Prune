@@ -28,6 +28,7 @@ Roughly in this order, since each later item leans on something earlier:
 * Solid letters and words: text where each letter or word is its own game object with collision. Today a text object is one box that can be made solid
 * Polished sample scenes, including platformer collectibles and a coin counter. The coin counter needs runtime-driven text and authored events, so build it once with them
 * Animation follow-ups: a live preview of the picked sprite playing in the Sprite Sheets panel, renaming a sheet or sprite (rewriting references as one undo step), and telling the author at load time when an object names a sheet or sprite that is not there
+* Sprite Sheets panel range overlay: it resolves every frame's cell each preview frame and clips afterwards, so a full-sheet range on a 256 by 256 grid is 65,536 resolutions a frame. Clip first by reusing the grid overlay's visible row and column bounds, intersect them with the range, and derive each visible cell's frame number from its row-major index
 * Scene file versioning
 * Grid snapping on all tools, with a UI option rather than a setting
 * Object locking and protection. Decide first whether an operation is forbidden by the scene concept or locked by the author, and keep those two policies separate
