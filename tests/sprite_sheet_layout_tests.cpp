@@ -260,8 +260,10 @@ TEST_CASE("sheet and sprite names are short single lines", "[sprite_sheet]") {
   CHECK_FALSE(is_valid_sheet_name("two\nlines"));
   CHECK_FALSE(is_valid_sheet_name(std::string("tab\there")));
 
-  CHECK(has_valid_sheet_text(""));
-  CHECK_FALSE(has_valid_sheet_text("bell\a"));
+  CHECK(is_valid_sheet_name_or_empty(""));
+  CHECK_FALSE(is_valid_sheet_name_or_empty("bell\a"));
+  CHECK_FALSE(is_valid_sheet_name_or_empty(
+      std::string(k_max_sheet_name_length + 1, 'a')));
 }
 
 TEST_CASE("a sheet image must be a plain png file name", "[sprite_sheet]") {

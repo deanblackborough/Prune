@@ -680,7 +680,8 @@ namespace prune {
       const std::string sheet = visual["sheet"].as<std::string>();
       const std::string sprite = visual["sprite"].as<std::string>();
 
-      if (!has_valid_sheet_text(sheet) || !has_valid_sheet_text(sprite)) {
+      if (!is_valid_sheet_name_or_empty(sheet) ||
+          !is_valid_sheet_name_or_empty(sprite)) {
         error = "Object sprite_sheet.sheet and sprite_sheet.sprite must be "
                 "short single-line names.";
         return false;

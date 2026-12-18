@@ -61,9 +61,9 @@ namespace prune {
   };
 
   [[nodiscard]] inline bool
-  has_valid_sheet_text(std::string_view text) noexcept {
-    return text.size() <= k_max_sheet_name_length &&
-           std::ranges::none_of(text, [](char character) {
+  is_valid_sheet_name_or_empty(std::string_view name) noexcept {
+    return name.size() <= k_max_sheet_name_length &&
+           std::ranges::none_of(name, [](char character) {
              const auto code = static_cast<unsigned char>(character);
              return code < 0x20 || code == 0x7f;
            });
@@ -71,7 +71,7 @@ namespace prune {
 
   [[nodiscard]] inline bool
   is_valid_sheet_name(std::string_view name) noexcept {
-    return !name.empty() && has_valid_sheet_text(name);
+    return !name.empty() && is_valid_sheet_name_or_empty(name);
   }
 
 } // namespace prune

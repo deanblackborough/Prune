@@ -31,7 +31,7 @@ namespace prune {
 
       out = node[key].as<std::string>();
 
-      if (!has_valid_sheet_text(out)) {
+      if (!is_valid_sheet_name_or_empty(out)) {
         error = context + "." + key + " must be a short single-line name.";
         return false;
       }
