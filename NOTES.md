@@ -18,7 +18,8 @@ Roughly in this order, since each later item leans on something earlier:
 ## Build, portability and CI
 
 - A scripted headless run of the app under the sanitizers. It needs a smoke/headless mode or a dummy SDL video driver.
-- A `clang-tidy` pass.
+- A `clang-tidy` pass, including `bugprone-unused-return-value`.
+- A review pass before each slice is called done and before its PR: work through the [review checklist](docs/REVIEW_CHECKLIST.md), run `/code-review` on the diff, and keep slices small enough to review.
 
 ## Medium term, in no particular order
 

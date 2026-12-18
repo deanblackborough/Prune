@@ -111,6 +111,7 @@ The full feature list is in [What Prune does today](docs/FEATURES.md), the reaso
 - [Architecture direction](docs/ARCHITECTURE.md): what the editor shell owns and what a scene type owns
 - [Ready for users](docs/READY_FOR_USERS.md): the checklists for when Prune is ready for other people
 - [Scene type checklist](docs/SCENE_TYPE_CHECKLIST.md): what to define when adding a scene type
+- [Review checklist](docs/REVIEW_CHECKLIST.md): what to check at the end of each slice, before a PR
 - [DECISIONS.md](DECISIONS.md): why choices were made, and what was rejected
 - [NOTES.md](NOTES.md): what is next
 
