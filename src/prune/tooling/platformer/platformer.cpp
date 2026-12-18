@@ -14,6 +14,7 @@ namespace prune {
 
   namespace {
     constexpr ImVec4 k_warning_color = ImVec4(1.0f, 0.65f, 0.3f, 1.0f);
+    constexpr int k_clear_option_id = -1;
 
     [[nodiscard]] YAML::Node
     settings_snapshot(const PlatformerSettings& settings) {
@@ -207,7 +208,8 @@ namespace prune {
     tooling::imgui::literal::combo(
         "##slot_sheet", slot.sheet.empty() ? std::string("None") : slot.sheet,
         [&] {
-          if (ImGui::Selectable("None", slot.sheet.empty())) {
+          if (tooling::imgui::literal::selectable("None", slot.sheet.empty(),
+                                                  k_clear_option_id)) {
             slot.sheet.clear();
             slot.sprite.clear();
             record_slot_change(scene, state, before, slot_name);
