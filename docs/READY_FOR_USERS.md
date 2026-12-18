@@ -23,7 +23,7 @@ I will consider Prune ready for early external users when someone unfamiliar wit
 
 ## Editor workflow
 
-- [ ] Select a scene type when creating a new scene.
+- [x] Select a scene type when creating a new scene.
 - [ ] Provide reliable new, open, save, save-as, and saved-scene reload workflows.
 - [x] Track unsaved authored changes through editor commands, undo, redo, save, and load.
 - [x] Show the current dirty state clearly in the editor.
@@ -61,6 +61,8 @@ I will consider Prune ready for early external users when someone unfamiliar wit
 ## Build and portability
 
 - [x] Build and run on Linux with GCC and Clang, not just Windows/MSVC.
+- [x] Build and run on macOS with Apple Clang.
+- [ ] Run CI on macOS as well as Windows and Linux.
 - [x] Run CI across a GCC, Clang, and MSVC compiler matrix.
 - [x] Run the test suite under AddressSanitizer (Windows and Linux) and UndefinedBehaviorSanitizer (Linux) in CI.
 - [ ] Run a scripted headless session under the sanitizers (the runtime/editor split this needed is done; still needs a smoke/headless mode or a dummy SDL video driver).

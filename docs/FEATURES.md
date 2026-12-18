@@ -2,7 +2,7 @@
 
 Prune has moved beyond a single-scene prototype. The project now has a shared editor/runtime foundation with three scene slices proving that different game types can reuse the same editor while owning their own behaviour, semantics, tuning, inspector sections, and save data.
 
-The current focus is no longer "can a scene run?" It is now "can scenes be edited clearly and safely while the runtime remains live?"
+The editor and runtime loop works. The focus is now authoring: what someone can build, animate and tune in a scene without touching C++.
 
 Prune currently has:
 
@@ -22,7 +22,7 @@ Prune currently has:
 - Dirty state tracking for authored scene data
 - An in-memory authored-object baseline used by save and runtime reset, preserving live editor changes while excluding runtime-only objects
 - Scene factory creation and scene-type loading from save files
-- Rectangle and sprite rendering
+- Rectangle, sprite, sprite-sheet and text rendering
 - Basic sprite resource map
 - Shared Reset and Pause/Play runtime controls across all three scene slices, plus an explicit Stop state that is the only state in which authored fields can be edited
 - Explicit authored-object render ordering (z-index) with a Z Index field and +1/-1 step buttons, persisted per scene; runtime-only objects always draw on top in spawn order
@@ -37,7 +37,7 @@ Prune currently has:
 - Typed `EditorCommand` payloads (a `std::variant`, not a type enum plus optional fields) so most new per-object edits reuse an existing payload rather than adding a new command type
 - Explicit authored object concept identity, independent of runtime behaviour
 - Editor presentation (Dear ImGui, tooling panels, scene editors) structurally separated from runtime/scene code, enforced at the CMake level: `prune_runtime` (no ImGui) and `prune_editor` are separate build targets, and the test suite links only `prune_runtime`
-- Linux build (GCC 13 and Clang 18) alongside Windows/MSVC, both verified in CI, with the test suite run under AddressSanitizer (Windows and Linux) and UndefinedBehaviorSanitizer (Linux)
+- Cross-platform builds: Windows (MSVC) and Linux (GCC 13 and Clang 18) verified in CI, with the test suite run under AddressSanitizer (Windows and Linux) and UndefinedBehaviorSanitizer (Linux), and macOS (Apple Clang) built and run locally
 - Platformer scene slice
 - Artillery game slice
 - Simple Shooter scene slice
@@ -67,6 +67,8 @@ The Platformer slice currently proves:
 - Scene-specific save/load data
 
 ### Artillery
+
+The Artillery slice currently proves:
 
 - Two player
 - Individual player state

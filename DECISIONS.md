@@ -18,6 +18,18 @@ The object model, scene descriptors, behaviour ids, concept metadata and scene-s
 
 ---
 
+## Cross-platform is the goal
+
+### Decision
+
+Prune targets Windows, macOS and Linux. CI builds and tests Windows (MSVC) and Linux (GCC and Clang), and macOS (Apple Clang) is built and run locally.
+
+### Why
+
+I develop on a MacBook Pro and run Prune on my own and my son's Windows PCs, so all three platforms are used for real. Building with several compilers also catches lifetime and template bugs that one compiler tolerates, and it is a credibility signal for a C++ project.
+
+---
+
 # Technology decisions
 
 ## C++23
