@@ -116,10 +116,15 @@ namespace prune {
     return frame;
   }
 
+  bool sprite_cells_in_grid(const SpriteSheet& sheet,
+                            const SheetSprite& sprite) noexcept {
+    return cell_in_grid(sheet, sprite.start_row, sprite.start_col) &&
+           cell_in_grid(sheet, sprite.end_row, sprite.end_col);
+  }
+
   std::optional<int> sprite_frame_count(const SpriteSheet& sheet,
                                         const SheetSprite& sprite) noexcept {
-    if (!cell_in_grid(sheet, sprite.start_row, sprite.start_col) ||
-        !cell_in_grid(sheet, sprite.end_row, sprite.end_col)) {
+    if (!sprite_cells_in_grid(sheet, sprite)) {
       return std::nullopt;
     }
 

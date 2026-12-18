@@ -135,6 +135,17 @@ TEST_CASE("a range along a row reads left to right", "[sprite_sheet]") {
   CHECK(sprite_frame_rect(sheet, sprite, 3) == CellRect{51, 0, 16, 16});
 }
 
+TEST_CASE("a sprite says whether both its cells are in the grid",
+          "[sprite_sheet]") {
+  const SpriteSheet sheet = make_kenney_sheet();
+
+  CHECK(sprite_cells_in_grid(sheet, make_sprite("ok", 1, 1, 20, 20)));
+  CHECK(sprite_cells_in_grid(sheet, make_sprite("reversed", 3, 3, 1, 1)));
+  CHECK_FALSE(sprite_cells_in_grid(sheet, make_sprite("zero", 0, 1, 1, 1)));
+  CHECK_FALSE(sprite_cells_in_grid(sheet, make_sprite("far", 1, 1, 1, 21)));
+  CHECK_FALSE(sprite_cells_in_grid(sheet, make_sprite("low", 1, 1, 21, 1)));
+}
+
 TEST_CASE("a range over several rows takes every cell in reading order, not a "
           "box",
           "[sprite_sheet]") {

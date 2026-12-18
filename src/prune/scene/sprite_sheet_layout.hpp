@@ -62,6 +62,9 @@ namespace prune {
   sprite_frame_of_cell(const SpriteSheet& sheet, const SheetSprite& sprite,
                        SheetCell cell) noexcept;
 
+  [[nodiscard]] bool sprite_cells_in_grid(const SpriteSheet& sheet,
+                                          const SheetSprite& sprite) noexcept;
+
   [[nodiscard]] std::optional<int>
   sprite_frame_count(const SpriteSheet& sheet,
                      const SheetSprite& sprite) noexcept;

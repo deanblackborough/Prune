@@ -650,9 +650,10 @@ namespace prune {
                                        const char* label, const char* id,
                                        int& value, int min, int max) {
     tooling::imgui::property_table::begin_row(label);
-    ImGui::DragInt(id, &value, k_drag_speed, min, max, "%d",
-                   ImGuiSliderFlags_AlwaysClamp);
-    value = std::clamp(value, min, max);
+    if (ImGui::DragInt(id, &value, k_drag_speed, min, max, "%d",
+                       ImGuiSliderFlags_AlwaysClamp)) {
+      value = std::clamp(value, min, max);
+    }
 
     m_tracker.capture_if_activated(before);
 
@@ -912,7 +913,9 @@ namespace prune {
     } else {
       tooling::imgui::property_table::begin_row("Frames");
       ImGui::PushStyleColor(ImGuiCol_Text, k_warning_color);
-      ImGui::TextWrapped("Finish is before start");
+      ImGui::TextWrapped(sprite_cells_in_grid(sheet, *sprite)
+                             ? "Finish is before start"
+                             : "A cell is outside the grid");
       ImGui::PopStyleColor();
     }
 
