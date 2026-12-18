@@ -514,6 +514,7 @@ A scene has a library of sprite sheets, held on `SceneState` as `SpriteSheetLibr
 - **The limits are** 32 sheets, 256 sprites per sheet, 4096 px per side, 256 cells per axis, a gap of 0 to 64 and names of up to 32 characters with no control characters. Loading validates every field and rejects duplicate sheet names and duplicate sprite names within a sheet.
 - **Each scene type's `reset_runtime_state()` clears or reseeds the library** for "New scene". The platformer reseeds it.
 - **Images are the PNG files in `assets/sprite-sheets/`**, listed when the panel first needs them and each time the Image combo opens. A sheet's width and height are filled from the image when it is chosen and can be edited afterwards.
+- **An image name is matched exactly, and case matters.** The `.png` extension is accepted in any case, and the name is stored and looked up as written, with no case folding. macOS and Windows ignore case by default and Linux does not, so a scene whose image name differs in case from the file loads on macOS and Windows but draws the fallback box on Linux. Choose the image from the panel's list to get the exact name. This is a known limit, not rejected at load.
 
 ### Why
 

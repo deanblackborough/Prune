@@ -268,6 +268,7 @@ TEST_CASE("a sheet image must be a plain png file name", "[sprite_sheet]") {
 TEST_CASE("a sheet image path is the sheets folder plus the name",
           "[sprite_sheet]") {
   CHECK(sheet_image_path("sheet.png") == "assets/sprite-sheets/sheet.png");
+  CHECK(sheet_image_path("Sheet 1.PNG") == "assets/sprite-sheets/Sheet 1.PNG");
   CHECK(sheet_image_path("../sheet.png").empty());
   CHECK(sheet_image_path("").empty());
 }
