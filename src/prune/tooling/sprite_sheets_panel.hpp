@@ -92,6 +92,7 @@ namespace prune {
     std::optional<SheetCell> m_drag_current;
 
     std::vector<std::string> m_images;
+    std::string m_images_error;
     bool m_images_scanned = false;
 
     SDL_Texture* m_texture = nullptr;

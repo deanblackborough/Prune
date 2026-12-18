@@ -1,6 +1,7 @@
 #include <filesystem>
 #include <fstream>
 #include <string>
+#include <system_error>
 #include <vector>
 
 #include <catch2/catch_test_macros.hpp>
@@ -410,15 +411,35 @@ TEST_CASE("sheet images are listed from a folder, png files only, sorted",
   touch("sheet.jpg");
   touch(".hidden.png");
 
-  const std::vector<std::string> images = list_sheet_images(folder);
+  const SheetImageListing listing = list_sheet_images(folder);
   const std::vector<std::string> expected{"a.PNG", "b.png"};
-  CHECK(images == expected);
+  CHECK(listing.names == expected);
+  CHECK_FALSE(listing.error);
 
   fs::remove_all(folder);
 }
 
-TEST_CASE("listing images in a missing folder gives an empty list",
+TEST_CASE("listing images in a missing folder reports the error",
           "[sprite_sheet]") {
-  CHECK(list_sheet_images(std::filesystem::path("no_such_folder_for_prune"))
-            .empty());
+  const SheetImageListing listing =
+      list_sheet_images(std::filesystem::path("no_such_folder_for_prune"));
+
+  CHECK(listing.names.empty());
+  CHECK(listing.error == std::errc::no_such_file_or_directory);
+}
+
+TEST_CASE("listing images in a path that is not a folder reports the error",
+          "[sprite_sheet]") {
+  namespace fs = std::filesystem;
+
+  const fs::path file =
+      fs::temp_directory_path() / "prune_sheet_image_listing_not_a_folder";
+  std::ofstream(file) << "x";
+
+  const SheetImageListing listing = list_sheet_images(file);
+
+  CHECK(listing.names.empty());
+  CHECK(listing.error);
+
+  fs::remove(file);
 }

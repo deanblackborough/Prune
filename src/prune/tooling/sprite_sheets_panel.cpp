@@ -310,6 +310,7 @@ namespace prune {
     m_tracker.reset();
     m_scroll_to_sprite = false;
     m_images.clear();
+    m_images_error.clear();
     m_images_scanned = false;
   }
 
@@ -471,7 +472,9 @@ namespace prune {
 
     if (m_images.empty()) {
       m_sheet_notice =
-          "There are no .png images in assets/sprite-sheets/ to use.";
+          m_images_error.empty()
+              ? "There are no .png images in assets/sprite-sheets/ to use."
+              : m_images_error;
       return;
     }
 
@@ -586,6 +589,10 @@ namespace prune {
 
     if (ImGui::IsWindowAppearing()) {
       refresh_images();
+    }
+
+    if (!m_images_error.empty()) {
+      warning_text(m_images_error);
     }
 
     for (const std::string& image : m_images) {
@@ -983,7 +990,13 @@ namespace prune {
   }
 
   void SpriteSheetsPanel::refresh_images() {
-    m_images = list_sheet_images();
+    SheetImageListing listing = list_sheet_images();
+
+    m_images = std::move(listing.names);
+    m_images_error = listing.error ? std::format("Could not read {}: {}.",
+                                                 k_sprite_sheet_image_folder,
+                                                 listing.error.message())
+                                   : std::string();
     m_images_scanned = true;
   }
 
