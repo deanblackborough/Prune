@@ -5,21 +5,12 @@
 #include <utility>
 
 #include "prune/core/overloaded.hpp"
+#include "prune/resources/sounds.hpp"
 #include "prune/scene/sprite_sheet.hpp"
 
 namespace prune {
 
   namespace {
-
-    [[nodiscard]] YAML::Node make_state_node(const StateBinding& binding) {
-      YAML::Node node;
-      node["id"] = binding.id;
-      node["sheet"] = binding.sprite.sheet;
-      node["sprite"] = binding.sprite.sprite;
-      node["frames_per_second"] = binding.sprite.frames_per_second;
-      node["loop"] = binding.sprite.loop;
-      return node;
-    }
 
     [[nodiscard]] bool read_name(const YAML::Node& node, const char* key,
                                  const std::string& context, std::string& out,
@@ -34,6 +25,173 @@ namespace prune {
       if (!is_valid_sheet_name_or_empty(out)) {
         error = context + "." + key + " must be a short single-line name.";
         return false;
+      }
+
+      return true;
+    }
+
+    [[nodiscard]] YAML::Node make_reaction_node(const Reaction& reaction) {
+      YAML::Node node;
+      node["type"] = std::string(reaction_kind_id(reaction));
+
+      std::visit(overloaded{
+                     [&](const FadeBackground& fade) {
+                       node["from"] = fade.from_alpha;
+                       node["to"] = fade.to_alpha;
+                       node["seconds"] = fade.seconds;
+                     },
+                     [&](const PlaySound& sound) { node["name"] = sound.name; },
+                 },
+                 reaction);
+
+      return node;
+    }
+
+    [[nodiscard]] YAML::Node
+    make_reactions_node(const std::vector<Reaction>& reactions) {
+      YAML::Node node(YAML::NodeType::Sequence);
+
+      for (const Reaction& reaction : reactions) {
+        node.push_back(make_reaction_node(reaction));
+      }
+
+      return node;
+    }
+
+    [[nodiscard]] YAML::Node make_state_node(const StateBinding& binding) {
+      YAML::Node node;
+      node["id"] = binding.id;
+      node["sheet"] = binding.sprite.sheet;
+      node["sprite"] = binding.sprite.sprite;
+      node["frames_per_second"] = binding.sprite.frames_per_second;
+      node["loop"] = binding.sprite.loop;
+
+      if (!binding.start.empty()) {
+        node["start"] = make_reactions_node(binding.start);
+      }
+
+      if (!binding.stop.empty()) {
+        node["stop"] = make_reactions_node(binding.stop);
+      }
+
+      return node;
+    }
+
+    [[nodiscard]] YAML::Node make_event_node(const EventBinding& binding) {
+      YAML::Node node;
+      node["id"] = binding.id;
+      node["reactions"] = make_reactions_node(binding.reactions);
+      return node;
+    }
+
+    [[nodiscard]] bool read_finite(const YAML::Node& node, const char* key,
+                                   const std::string& context, float& out,
+                                   std::string& error) {
+      if (!node[key]) {
+        return true;
+      }
+
+      const float value = node[key].as<float>();
+
+      if (!std::isfinite(value)) {
+        error = context + "." + key + " must be a finite number.";
+        return false;
+      }
+
+      out = value;
+      return true;
+    }
+
+    [[nodiscard]] bool load_fade(const YAML::Node& node,
+                                 const std::string& context, Reaction& out,
+                                 std::string& error) {
+      FadeBackground fade;
+
+      if (!read_finite(node, "from", context, fade.from_alpha, error) ||
+          !read_finite(node, "to", context, fade.to_alpha, error) ||
+          !read_finite(node, "seconds", context, fade.seconds, error)) {
+        return false;
+      }
+
+      out = clamp_fade(fade);
+      return true;
+    }
+
+    [[nodiscard]] bool load_sound(const YAML::Node& node,
+                                  const std::string& context, Reaction& out,
+                                  std::string& error) {
+      PlaySound sound;
+
+      if (node["name"]) {
+        sound.name = node["name"].as<std::string>();
+      }
+
+      if (!sound.name.empty() && !is_valid_sound_name(sound.name)) {
+        error = context + ".name must be a .wav file name.";
+        return false;
+      }
+
+      out = std::move(sound);
+      return true;
+    }
+
+    [[nodiscard]] bool load_reaction(const YAML::Node& node,
+                                     const std::string& context, Reaction& out,
+                                     std::string& error) {
+      if (!node.IsMap()) {
+        error = context + " is not a map.";
+        return false;
+      }
+
+      if (!node["type"]) {
+        error = context + ".type is missing.";
+        return false;
+      }
+
+      const std::string type = node["type"].as<std::string>();
+
+      if (type == fade_background_kind) {
+        return load_fade(node, context, out, error);
+      }
+
+      if (type == play_sound_kind) {
+        return load_sound(node, context, out, error);
+      }
+
+      error = context + ".type is not a known reaction: " + type;
+      return false;
+    }
+
+    [[nodiscard]] bool load_reactions(const YAML::Node& node,
+                                      const std::string& context,
+                                      std::vector<Reaction>& out,
+                                      std::string& error) {
+      out.clear();
+
+      if (!node) {
+        return true;
+      }
+
+      if (!node.IsSequence()) {
+        error = context + " is not a list.";
+        return false;
+      }
+
+      if (node.size() > k_max_reactions_per_list) {
+        error = context + " has more than " +
+                std::to_string(k_max_reactions_per_list) + " entries.";
+        return false;
+      }
+
+      for (std::size_t i = 0; i < node.size(); ++i) {
+        Reaction reaction;
+
+        if (!load_reaction(node[i], context + "[" + std::to_string(i) + "]",
+                           reaction, error)) {
+          return false;
+        }
+
+        out.push_back(std::move(reaction));
       }
 
       return true;
@@ -89,88 +247,9 @@ namespace prune {
         out.sprite.loop = node["loop"].as<bool>();
       }
 
-      return true;
-    }
-
-    [[nodiscard]] YAML::Node make_reaction_node(const Reaction& reaction) {
-      YAML::Node node;
-      node["type"] = std::string(reaction_kind_id(reaction));
-
-      std::visit(
-          overloaded{
-              [&](const FadeBackground& fade) {
-                node["from"] = fade.from_alpha;
-                node["to"] = fade.to_alpha;
-                node["seconds"] = fade.seconds;
-              },
-          },
-          reaction);
-
-      return node;
-    }
-
-    [[nodiscard]] YAML::Node make_event_node(const EventBinding& binding) {
-      YAML::Node node;
-      node["id"] = binding.id;
-
-      YAML::Node reactions(YAML::NodeType::Sequence);
-
-      for (const Reaction& reaction : binding.reactions) {
-        reactions.push_back(make_reaction_node(reaction));
-      }
-
-      node["reactions"] = reactions;
-      return node;
-    }
-
-    [[nodiscard]] bool read_finite(const YAML::Node& node, const char* key,
-                                   const std::string& context, float& out,
-                                   std::string& error) {
-      if (!node[key]) {
-        return true;
-      }
-
-      const float value = node[key].as<float>();
-
-      if (!std::isfinite(value)) {
-        error = context + "." + key + " must be a finite number.";
-        return false;
-      }
-
-      out = value;
-      return true;
-    }
-
-    [[nodiscard]] bool load_reaction(const YAML::Node& node,
-                                     const std::string& context, Reaction& out,
-                                     std::string& error) {
-      if (!node.IsMap()) {
-        error = context + " is not a map.";
-        return false;
-      }
-
-      if (!node["type"]) {
-        error = context + ".type is missing.";
-        return false;
-      }
-
-      const std::string type = node["type"].as<std::string>();
-
-      if (type != fade_background_kind) {
-        error = context + ".type is not a known reaction: " + type;
-        return false;
-      }
-
-      FadeBackground fade;
-
-      if (!read_finite(node, "from", context, fade.from_alpha, error) ||
-          !read_finite(node, "to", context, fade.to_alpha, error) ||
-          !read_finite(node, "seconds", context, fade.seconds, error)) {
-        return false;
-      }
-
-      out = clamp_fade(fade);
-      return true;
+      return load_reactions(node["start"], context + ".start", out.start,
+                            error) &&
+             load_reactions(node["stop"], context + ".stop", out.stop, error);
     }
 
     [[nodiscard]] bool load_event_binding(const YAML::Node& node,
@@ -201,36 +280,8 @@ namespace prune {
         return false;
       }
 
-      const YAML::Node reactions = node["reactions"];
-
-      if (!reactions) {
-        return true;
-      }
-
-      if (!reactions.IsSequence()) {
-        error = context + ".reactions is not a list.";
-        return false;
-      }
-
-      if (reactions.size() > k_max_reactions_per_event) {
-        error = context + ".reactions has more than " +
-                std::to_string(k_max_reactions_per_event) + " entries.";
-        return false;
-      }
-
-      for (std::size_t i = 0; i < reactions.size(); ++i) {
-        Reaction reaction;
-
-        if (!load_reaction(reactions[i],
-                           context + ".reactions[" + std::to_string(i) + "]",
-                           reaction, error)) {
-          return false;
-        }
-
-        out.reactions.push_back(std::move(reaction));
-      }
-
-      return true;
+      return load_reactions(node["reactions"], context + ".reactions",
+                            out.reactions, error);
     }
 
     [[nodiscard]] bool load_states(const YAML::Node& states,

@@ -2,6 +2,7 @@
 
 #include <array>
 #include <optional>
+#include <string>
 #include <string_view>
 #include <variant>
 
@@ -17,7 +18,13 @@ namespace prune {
     [[nodiscard]] bool operator==(const FadeBackground&) const = default;
   };
 
-  using Reaction = std::variant<FadeBackground>;
+  struct PlaySound {
+    std::string name;
+
+    [[nodiscard]] bool operator==(const PlaySound&) const = default;
+  };
+
+  using Reaction = std::variant<FadeBackground, PlaySound>;
 
   struct ReactionKind {
     std::string_view id;
@@ -25,9 +32,11 @@ namespace prune {
   };
 
   inline constexpr std::string_view fade_background_kind = "fade_background";
+  inline constexpr std::string_view play_sound_kind = "play_sound";
 
-  inline constexpr std::array<ReactionKind, 1> reaction_kinds{{
+  inline constexpr std::array<ReactionKind, 2> reaction_kinds{{
       {fade_background_kind, "Fade background"},
+      {play_sound_kind, "Play sound"},
   }};
 
   [[nodiscard]] std::string_view reaction_kind_id(const Reaction& reaction);

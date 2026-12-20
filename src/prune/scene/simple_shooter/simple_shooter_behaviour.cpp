@@ -140,16 +140,19 @@ namespace prune {
 
     if (!keyboard_input_enabled) {
       player->runtime.velocity = {};
-      report_state(player->runtime, simple_shooter_states::player_state(
-                                        player->runtime.velocity));
+      report_state(
+          *player,
+          simple_shooter_states::player_state(player->runtime.velocity),
+          state.events);
       return;
     }
 
     player->runtime.velocity =
         shooter_state.player_controller.movement_velocity(
             input, shooter_state.settings.player_speed);
-    report_state(player->runtime,
-                 simple_shooter_states::player_state(player->runtime.velocity));
+    report_state(*player,
+                 simple_shooter_states::player_state(player->runtime.velocity),
+                 state.events);
 
     const bool is_moving = player->runtime.velocity.x != 0.0f ||
                            player->runtime.velocity.y != 0.0f;

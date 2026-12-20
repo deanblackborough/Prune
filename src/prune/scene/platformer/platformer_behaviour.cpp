@@ -170,7 +170,6 @@ namespace prune {
       runtime.player_grounded = false;
       runtime.coyote_time_remaining = 0.0f;
       runtime.jump_buffer_remaining = 0.0f;
-      state.events.emit(scene_events::player_jumped);
     } else if (runtime.jump_buffer_remaining > 0.0f) {
       runtime.jump_buffer_remaining =
           std::max(0.0f, runtime.jump_buffer_remaining - dt);
@@ -209,7 +208,7 @@ namespace prune {
       reset_player(state, platformer_state);
     }
 
-    update_player_appearance(*player, platformer_state);
+    update_player_appearance(*player, platformer_state, state.events);
 
     if (horizontal != 0.0f || player->runtime.velocity.y != 0.0f) {
       camera.activate_game();
@@ -217,12 +216,15 @@ namespace prune {
   }
 
   void PlatformerBehaviour::update_player_appearance(
-      GameObject& player, const PlatformerState& platformer_state) const {
+      GameObject& player, const PlatformerState& platformer_state,
+      SceneEventQueue& events) const {
     player.runtime.flip_x = player.runtime.facing == Direction::Left;
 
-    report_state(player.runtime, platformer_states::player_state(
-                                     platformer_state.runtime.player_grounded,
-                                     player.runtime.velocity));
+    report_state(
+        player,
+        platformer_states::player_state(
+            platformer_state.runtime.player_grounded, player.runtime.velocity),
+        events);
   }
 
   void PlatformerBehaviour::move_player_axis(WorldState& state,

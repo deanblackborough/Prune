@@ -35,9 +35,6 @@ namespace prune {
 
   [[nodiscard]] bool has_preview_fade(const SceneEffects& effects) noexcept;
 
-  void apply_reaction(SceneEffects& effects, const Reaction& reaction,
-                      bool preview) noexcept;
-
   [[nodiscard]] std::uint8_t background_alpha_mod(float alpha) noexcept;
 
 } // namespace prune

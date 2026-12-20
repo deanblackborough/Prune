@@ -344,9 +344,11 @@ renderer and the audio system](images/events-plan-flow.svg)
    the `player_jumped` mapping, and a new platformer scene is seeded with a jump sound on
    `Player Jumping:Start` and a new artillery scene with a shot sound on `Tank Shot in flight:Start`.
    The other three global ids keep their mappings until slice 3. Proposed limits in `defaults.hpp`:
-   eight reactions per hook, and names as for sheets. The Player tab gains, under the selected state,
-   its Start and Stop hooks, each with its reactions and a Test button, and a state's row says how
-   many it has bound. It reads like this:
+   eight reactions per hook, and sound names as for sheet image names (file names of up to 64
+   characters). The Player tab gains, under the selected state, its Start and Stop hooks, each with
+   its reactions and a Test button, titled with the scene's name for its player ("Player", or "Tank"
+   in artillery). An empty hook says "Nothing yet." beside its Add button, and so does an unbound
+   event on the Events tab. A state's row says how many reactions it has bound. It reads like this:
 
        Platformer > Player tab
          Jumping: sheet kenney, sprite creature-jump, 8 fps, loop on

@@ -3,8 +3,6 @@
 #include <algorithm>
 #include <cmath>
 
-#include "prune/core/overloaded.hpp"
-
 namespace prune {
 
   float advance_fade(BackgroundFade& fade, float dt) noexcept {
@@ -57,17 +55,6 @@ namespace prune {
 
   bool has_preview_fade(const SceneEffects& effects) noexcept {
     return effects.background_fade && effects.background_fade->preview;
-  }
-
-  void apply_reaction(SceneEffects& effects, const Reaction& reaction,
-                      bool preview) noexcept {
-    std::visit(
-        overloaded{
-            [&](const FadeBackground& fade) {
-              start_background_fade(effects, fade, preview);
-            },
-        },
-        reaction);
   }
 
   std::uint8_t background_alpha_mod(float alpha) noexcept {

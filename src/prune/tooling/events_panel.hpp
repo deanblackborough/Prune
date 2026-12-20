@@ -7,6 +7,7 @@
 #include "prune/scene/event_descriptors.hpp"
 #include "prune/scene/recent_events.hpp"
 #include "prune/tooling/editor/edit_tracker.hpp"
+#include "prune/tooling/reaction_row.hpp"
 
 namespace prune {
 
@@ -29,6 +30,7 @@ namespace prune {
                                const EventBindingLibrary& library);
 
     tooling::editor::EditTracker<EventBindingLibrary> m_tracker;
+    tooling::SoundChoices m_sounds;
   };
 
 } // namespace prune

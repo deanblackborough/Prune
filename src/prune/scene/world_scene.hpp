@@ -68,6 +68,9 @@ namespace prune {
     [[nodiscard]] std::span<const SceneEvent>
     pending_scene_events() const noexcept final;
     void clear_scene_events() noexcept final;
+    [[nodiscard]] std::span<const std::string>
+    pending_sound_requests() const noexcept final;
+    void clear_sound_requests() noexcept final;
     [[nodiscard]] EditorTool current_editor_tool() const noexcept final;
     void set_current_editor_tool(EditorTool tool) noexcept final;
     bool execute_scene_creation_action(std::string_view action_id) final;

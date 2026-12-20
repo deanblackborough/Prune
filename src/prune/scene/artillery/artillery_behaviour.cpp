@@ -145,10 +145,11 @@ namespace prune {
         return;
       }
 
-      report_state(object->runtime,
+      report_state(*object,
                    artillery_states::tank_state(
                        tank, artillery_state.runtime.current_turn,
-                       artillery_state.runtime.projectile_active));
+                       artillery_state.runtime.projectile_active),
+                   state.events);
     };
 
     report(artillery_state.player_one_id, ArtilleryTurn::PlayerOne);
@@ -238,7 +239,6 @@ namespace prune {
         state.objects.create_object(projectile);
     artillery_state.runtime.projectile_owner_id = tank_id;
     artillery_state.runtime.projectile_active = true;
-    state.events.emit(scene_events::player_fired);
   }
 
   void ArtilleryBehaviour::update_projectile(WorldState& state,

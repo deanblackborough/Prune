@@ -25,6 +25,8 @@ namespace prune {
       return "Artillery";
     }
     [[nodiscard]] std::string_view player_concept_id() const noexcept override;
+    [[nodiscard]] std::string_view
+    player_concept_label() const noexcept override;
     [[nodiscard]] std::span<const StateDescriptor>
     state_descriptors() const noexcept override;
     [[nodiscard]] std::span<const EventDescriptor>

@@ -170,6 +170,11 @@ namespace prune {
       return {};
     }
 
+    [[nodiscard]] virtual std::string_view
+    player_concept_label() const noexcept {
+      return "Player";
+    }
+
     [[nodiscard]] virtual bool scene_start_pending() const noexcept {
       return false;
     }
@@ -190,6 +195,13 @@ namespace prune {
     [[nodiscard]] virtual std::span<const SceneEvent>
     pending_scene_events() const noexcept = 0;
     virtual void clear_scene_events() noexcept = 0;
+
+    [[nodiscard]] virtual std::span<const std::string>
+    pending_sound_requests() const noexcept {
+      return {};
+    }
+
+    virtual void clear_sound_requests() noexcept {}
 
     [[nodiscard]] virtual EditorTool current_editor_tool() const noexcept {
       return EditorTool::Select;

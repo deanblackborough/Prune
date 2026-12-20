@@ -11,6 +11,7 @@
 #include "prune/scene/collision.hpp"
 #include "prune/scene/event_dispatch.hpp"
 #include "prune/scene/object_state.hpp"
+#include "prune/scene/reaction_executor.hpp"
 #include "prune/scene/scene_event_descriptors.hpp"
 #include "prune/scene/scene_serializer.hpp"
 #include "prune/scene/sprite_animation.hpp"
@@ -92,6 +93,7 @@ namespace prune {
     m_state.editor.selection.select_many(m_state.world.objects, selected_ids);
     m_state.world.events.clear();
     m_state.world.effects = {};
+    m_state.world.sounds.clear();
     m_state.editor.recent_events.clear();
     m_state.editor.drag_state = {};
 
@@ -136,7 +138,8 @@ namespace prune {
       return;
     }
 
-    apply_reaction(m_state.world.effects, reaction, true);
+    apply_reaction({m_state.world.effects, m_state.world.sounds}, reaction,
+                   true);
   }
 
   void WorldScene::run_event_reactions() {
@@ -144,14 +147,16 @@ namespace prune {
         m_state.world.events.pending(), m_state.event_bindings);
 
     for (const Reaction& reaction : reactions) {
-      apply_reaction(m_state.world.effects, reaction, false);
+      apply_reaction({m_state.world.effects, m_state.world.sounds}, reaction,
+                     false);
     }
   }
 
   void WorldScene::log_recent_events() {
     for (const SceneEvent& event : m_state.world.events.pending()) {
-      if (scene_event_descriptors::find(event_descriptors(), event.id) !=
-          nullptr) {
+      if (event.kind == SceneEventKind::Event &&
+          scene_event_descriptors::find(event_descriptors(), event.id) !=
+              nullptr) {
         m_state.editor.recent_events.record(event.id);
       }
     }
@@ -451,6 +456,15 @@ namespace prune {
   std::span<const SceneEvent>
   WorldScene::pending_scene_events() const noexcept {
     return m_state.world.events.pending();
+  }
+
+  std::span<const std::string>
+  WorldScene::pending_sound_requests() const noexcept {
+    return m_state.world.sounds.pending();
+  }
+
+  void WorldScene::clear_sound_requests() noexcept {
+    m_state.world.sounds.clear();
   }
 
   void WorldScene::clear_scene_events() noexcept {

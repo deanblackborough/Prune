@@ -16,6 +16,23 @@ namespace prune {
     return !first_report;
   }
 
+  bool report_state(GameObject& object, std::string_view state,
+                    SceneEventQueue& events) {
+    if (object.runtime.state == state) {
+      return false;
+    }
+
+    const std::string previous = object.runtime.state;
+
+    if (!report_state(object.runtime, state)) {
+      return false;
+    }
+
+    events.emit(previous, object.identity.id, SceneEventKind::StateStop);
+    events.emit(state, object.identity.id, SceneEventKind::StateStart);
+    return true;
+  }
+
   void apply_state_sprite(GameObject& object,
                           const EventBindingLibrary& bindings) {
     if (object.runtime.state.empty()) {

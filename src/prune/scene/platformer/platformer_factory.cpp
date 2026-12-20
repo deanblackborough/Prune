@@ -3,6 +3,7 @@
 #include <utility>
 
 #include "prune/core/defaults.hpp"
+#include "prune/resources/sounds.hpp"
 #include "prune/scene/platformer/platformer_factory.hpp"
 #include "prune/scene/platformer/platformer_ids.hpp"
 #include "prune/scene/platformer/platformer_states.hpp"
@@ -62,9 +63,11 @@ namespace prune::platformer_factory {
         platformer_states::idle, "creature-idle", k_default_frames_per_second));
     bindings.states.push_back(make_binding(
         platformer_states::running, "creature-run", k_run_frames_per_second));
-    bindings.states.push_back(make_binding(platformer_states::jumping,
-                                           "creature-jump",
-                                           k_default_frames_per_second));
+    StateBinding jumping =
+        make_binding(platformer_states::jumping, "creature-jump",
+                     k_default_frames_per_second);
+    jumping.start.push_back(PlaySound{std::string(sound_names::jump)});
+    bindings.states.push_back(std::move(jumping));
     bindings.states.push_back(make_binding(platformer_states::falling,
                                            "creature-fall",
                                            k_default_frames_per_second));

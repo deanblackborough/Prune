@@ -448,7 +448,7 @@ TEST_CASE("invalid event list data fails to load and leaves the library "
       [](YAML::Node& root) {
         YAML::Node reactions(YAML::NodeType::Sequence);
 
-        for (std::size_t i = 0; i <= k_max_reactions_per_event; ++i) {
+        for (std::size_t i = 0; i <= k_max_reactions_per_list; ++i) {
           YAML::Node reaction;
           reaction["type"] = "fade_background";
           reactions.push_back(reaction);

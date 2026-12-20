@@ -10,6 +10,7 @@ namespace prune {
     return std::visit(
         overloaded{
             [](const FadeBackground&) { return fade_background_kind; },
+            [](const PlaySound&) { return play_sound_kind; },
         },
         reaction);
   }
@@ -24,6 +25,10 @@ namespace prune {
   std::optional<Reaction> make_default_reaction(std::string_view kind_id) {
     if (kind_id == fade_background_kind) {
       return Reaction{FadeBackground{}};
+    }
+
+    if (kind_id == play_sound_kind) {
+      return Reaction{PlaySound{}};
     }
 
     return std::nullopt;

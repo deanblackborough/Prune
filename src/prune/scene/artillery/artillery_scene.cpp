@@ -107,6 +107,8 @@ namespace prune {
   void ArtilleryScene::restore_defaults() {
     reset_runtime_state();
 
+    m_state.event_bindings = artillery_factory::create_default_event_bindings();
+
     m_artillery_state.player_one_id =
         m_state.world.objects.create_object(artillery_factory::create_tank(
             40.0f, 152.0f, "Player One Tank", "tank-green"));
@@ -149,6 +151,10 @@ namespace prune {
 
   std::string_view ArtilleryScene::player_concept_id() const noexcept {
     return artillery_ids::tank_concept;
+  }
+
+  std::string_view ArtilleryScene::player_concept_label() const noexcept {
+    return "Tank";
   }
 
   std::span<const StateDescriptor>

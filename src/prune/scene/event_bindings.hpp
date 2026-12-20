@@ -4,11 +4,13 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "prune/core/defaults.hpp"
 #include "prune/scene/game_object.hpp"
 #include "prune/scene/reactions.hpp"
+#include "prune/scene/scene_event.hpp"
 #include "prune/scene/sprite_sheet.hpp"
 
 namespace prune {
@@ -29,6 +31,12 @@ namespace prune {
   struct StateBinding {
     std::string id;
     StateSprite sprite;
+    std::vector<Reaction> start{};
+    std::vector<Reaction> stop{};
+
+    [[nodiscard]] bool empty() const noexcept {
+      return sprite == StateSprite{} && start.empty() && stop.empty();
+    }
 
     [[nodiscard]] bool operator==(const StateBinding&) const = default;
   };
@@ -110,6 +118,67 @@ namespace prune {
 
     [[nodiscard]] bool empty() const noexcept {
       return states.empty() && events.empty();
+    }
+
+    [[nodiscard]] const std::vector<Reaction>*
+    find_reactions(SceneEventKind kind, std::string_view id) const noexcept {
+      switch (kind) {
+      case SceneEventKind::Event:
+        if (const EventBinding* binding = find_event(id)) {
+          return &binding->reactions;
+        }
+        break;
+
+      case SceneEventKind::StateStart:
+        if (const StateBinding* binding = find_state(id)) {
+          return &binding->start;
+        }
+        break;
+
+      case SceneEventKind::StateStop:
+        if (const StateBinding* binding = find_state(id)) {
+          return &binding->stop;
+        }
+        break;
+      }
+
+      return nullptr;
+    }
+
+    [[nodiscard]] std::vector<Reaction>*
+    find_reactions(SceneEventKind kind, std::string_view id) noexcept {
+      return const_cast<std::vector<Reaction>*>(
+          std::as_const(*this).find_reactions(kind, id));
+    }
+
+    [[nodiscard]] std::vector<Reaction>*
+    find_or_add_reactions(SceneEventKind kind, std::string_view id) {
+      if (kind == SceneEventKind::Event) {
+        EventBinding* binding = find_or_add_event(id);
+        return binding != nullptr ? &binding->reactions : nullptr;
+      }
+
+      StateBinding* binding = find_or_add_state(id);
+
+      if (binding == nullptr) {
+        return nullptr;
+      }
+
+      return kind == SceneEventKind::StateStart ? &binding->start
+                                                : &binding->stop;
+    }
+
+    void erase_if_unused(SceneEventKind kind, std::string_view id) {
+      if (kind == SceneEventKind::Event) {
+        std::erase_if(events, [&](const EventBinding& binding) {
+          return binding.id == id && binding.reactions.empty();
+        });
+        return;
+      }
+
+      std::erase_if(states, [&](const StateBinding& binding) {
+        return binding.id == id && binding.empty();
+      });
     }
 
     [[nodiscard]] bool operator==(const EventBindingLibrary&) const = default;

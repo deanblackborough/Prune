@@ -6,7 +6,10 @@
 
 #include <imgui.h>
 
+#include "prune/core/defaults.hpp"
 #include "prune/core/overloaded.hpp"
+#include "prune/resources/sounds.hpp"
+#include "prune/tooling/imgui/literal.hpp"
 #include "prune/tooling/imgui/property_table.hpp"
 
 namespace prune::tooling {
@@ -64,7 +67,83 @@ namespace prune::tooling {
       imgui::property_table::end();
     }
 
+    void draw_sound_fields(PlaySound& sound, const ReactionRowContext& context,
+                           ReactionRowResult& result) {
+      SoundChoices& choices = context.sounds;
+      choices.ensure_scanned();
+
+      if (!imgui::property_table::begin("##sound_fields")) {
+        return;
+      }
+
+      const bool chosen = !sound.name.empty();
+      const bool known =
+          !chosen || std::ranges::find(choices.names(), sound.name) !=
+                         choices.names().end();
+      const std::string preview =
+          !chosen ? std::string("None")
+                  : (known ? sound.name : sound.name + " (missing)");
+
+      imgui::property_table::begin_row("Sound");
+
+      imgui::literal::combo("##sound", preview, [&] {
+        if (ImGui::IsWindowAppearing()) {
+          choices.refresh();
+        }
+
+        if (!choices.error().empty()) {
+          ImGui::PushStyleColor(ImGuiCol_Text, k_warning_color);
+          ImGui::TextWrapped("%s", choices.error().c_str());
+          ImGui::PopStyleColor();
+        } else if (choices.names().empty()) {
+          ImGui::TextDisabled("No .wav files in %s", k_sound_folder.data());
+        }
+
+        int row = 0;
+
+        for (const std::string& name : choices.names()) {
+          const bool selected = name == sound.name;
+
+          if (imgui::literal::selectable(name, selected, row++) && !selected) {
+            sound.name = name;
+            result.finished_edit = context.before;
+          }
+        }
+      });
+
+      if (!chosen || !known) {
+        imgui::property_table::begin_row("Status");
+        ImGui::PushStyleColor(ImGuiCol_Text, k_warning_color);
+        ImGui::TextWrapped("%s", !chosen ? "Pick a sound"
+                                         : "Not in the sound folder");
+        ImGui::PopStyleColor();
+      }
+
+      imgui::property_table::end();
+    }
+
   } // namespace
+
+  void SoundChoices::refresh() {
+    SoundListing listing = list_sounds();
+    m_names = std::move(listing.names);
+    m_error = listing.error ? std::string("Could not read the sound folder: ") +
+                                  listing.error.message()
+                            : std::string();
+    m_scanned = true;
+  }
+
+  void SoundChoices::ensure_scanned() {
+    if (!m_scanned) {
+      refresh();
+    }
+  }
+
+  void SoundChoices::reset() noexcept {
+    m_names.clear();
+    m_error.clear();
+    m_scanned = false;
+  }
 
   ReactionRowResult draw_reaction_row(Reaction& reaction,
                                       const ReactionRowContext& context) {
@@ -79,13 +158,15 @@ namespace prune::tooling {
     ImGui::SameLine();
     result.remove = ImGui::SmallButton("x");
 
-    std::visit(
-        overloaded{
-            [&](FadeBackground& fade) {
-              draw_fade_fields(fade, context, result);
-            },
-        },
-        reaction);
+    std::visit(overloaded{
+                   [&](FadeBackground& fade) {
+                     draw_fade_fields(fade, context, result);
+                   },
+                   [&](PlaySound& sound) {
+                     draw_sound_fields(sound, context, result);
+                   },
+               },
+               reaction);
 
     ImGui::EndDisabled();
 

@@ -10,6 +10,7 @@
 #include "prune/scene/game_object_manager.hpp"
 #include "prune/scene/sprite_sheet.hpp"
 #include "prune/tooling/editor/edit_tracker.hpp"
+#include "prune/tooling/reaction_row.hpp"
 
 namespace prune {
 
@@ -40,6 +41,9 @@ namespace prune {
                         std::string_view state_id, const StateSprite& shown);
     void draw_loop_row(Scene& scene, EventBindingLibrary& library,
                        std::string_view state_id, const StateSprite& shown);
+    void draw_state_hooks(Scene& scene, EventBindingLibrary& library,
+                          const StateDescriptor& state, bool editable,
+                          bool background_missing);
     void draw_unused_bindings(Scene& scene, EventBindingLibrary& library,
                               std::span<const StateDescriptor> defined,
                               bool editable);
@@ -48,6 +52,8 @@ namespace prune {
 
     std::string m_selected_state;
     tooling::editor::EditTracker<EventBindingLibrary> m_tracker;
+    tooling::editor::EditTracker<EventBindingLibrary> m_hook_tracker;
+    tooling::SoundChoices m_sounds;
   };
 
 } // namespace prune

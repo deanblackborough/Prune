@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <format>
 #include <optional>
 #include <span>
 
@@ -12,6 +13,7 @@
 #include "prune/scene/scene.hpp"
 #include "prune/tooling/imgui/literal.hpp"
 #include "prune/tooling/imgui/property_table.hpp"
+#include "prune/tooling/reaction_list.hpp"
 
 namespace prune {
 
@@ -22,6 +24,7 @@ namespace prune {
     constexpr float k_drag_speed = 0.1f;
     constexpr float k_current_row_alpha = 0.35f;
     constexpr std::string_view k_edit_label = "Change player sprite";
+    constexpr std::string_view k_hook_edit_label = "Change reaction";
 
     void record(Scene& scene, std::string_view label,
                 const EventBindingLibrary& before,
@@ -78,6 +81,17 @@ namespace prune {
       return owned;
     }
 
+    [[nodiscard]] std::string reaction_count_text(const StateBinding* binding) {
+      const std::size_t count =
+          binding != nullptr ? binding->start.size() + binding->stop.size() : 0;
+
+      if (count == 0) {
+        return {};
+      }
+
+      return std::format("{} reaction{}", count, count == 1 ? "" : "s");
+    }
+
     void hint_text(const char* text) {
       ImGui::PushStyleColor(ImGuiCol_Text,
                             ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
@@ -90,6 +104,8 @@ namespace prune {
   void PlayerPanel::reset() {
     m_selected_state.clear();
     m_tracker.reset();
+    m_hook_tracker.reset();
+    m_sounds.reset();
   }
 
   void PlayerPanel::draw(Scene& scene) {
@@ -139,6 +155,9 @@ namespace prune {
     const auto selected =
         std::ranges::find(states, m_selected_state, &StateDescriptor::id);
     draw_state_fields(scene, library, sheets, *selected, editable);
+    draw_state_hooks(scene, library, *selected, editable,
+                     context.background == nullptr ||
+                         !context.background->has_image());
     draw_unused_bindings(scene, library, defined, editable);
     commit_abandoned_edit(scene, library);
   }
@@ -152,6 +171,7 @@ namespace prune {
 
     m_selected_state = std::string(states.front().id);
     m_tracker.reset();
+    m_hook_tracker.reset();
   }
 
   void PlayerPanel::draw_state_list(const std::vector<StateDescriptor>& states,
@@ -161,13 +181,16 @@ namespace prune {
                                     std::string_view player) {
     ImGui::SeparatorText("States");
 
-    if (!ImGui::BeginTable("##player_states", 2,
+    if (!ImGui::BeginTable("##player_states", 3,
                            ImGuiTableFlags_SizingStretchProp)) {
       return;
     }
 
-    ImGui::TableSetupColumn("State", ImGuiTableColumnFlags_WidthStretch, 0.5f);
-    ImGui::TableSetupColumn("Sprite", ImGuiTableColumnFlags_WidthStretch, 0.5f);
+    ImGui::TableSetupColumn("State", ImGuiTableColumnFlags_WidthStretch, 0.4f);
+    ImGui::TableSetupColumn("Sprite", ImGuiTableColumnFlags_WidthStretch,
+                            0.35f);
+    ImGui::TableSetupColumn("Reactions", ImGuiTableColumnFlags_WidthStretch,
+                            0.25f);
 
     int row = 0;
 
@@ -201,6 +224,9 @@ namespace prune {
         m_selected_state = std::string(state.id);
         m_tracker.reset();
       }
+
+      ImGui::TableSetColumnIndex(2);
+      ImGui::TextDisabled("%s", reaction_count_text(binding).c_str());
 
       ImGui::TableSetColumnIndex(1);
 
@@ -383,6 +409,26 @@ namespace prune {
     }
   }
 
+  void PlayerPanel::draw_state_hooks(Scene& scene, EventBindingLibrary& library,
+                                     const StateDescriptor& state,
+                                     bool editable, bool background_missing) {
+    const EventBindingLibrary before = library;
+    const std::string owner(scene.player_concept_label());
+    const std::string state_label(state.label);
+
+    const auto draw_hook = [&](SceneEventKind kind, std::string_view suffix) {
+      const std::string title =
+          std::format("{} {}:{}", owner, state_label, suffix);
+      ImGui::SeparatorText(title.c_str());
+      tooling::draw_reaction_list({scene, library, before, m_hook_tracker,
+                                   m_sounds, editable, background_missing},
+                                  kind, state.id, title);
+    };
+
+    draw_hook(SceneEventKind::StateStart, "Start");
+    draw_hook(SceneEventKind::StateStop, "Stop");
+  }
+
   void
   PlayerPanel::draw_unused_bindings(Scene& scene, EventBindingLibrary& library,
                                     std::span<const StateDescriptor> defined,
@@ -437,6 +483,11 @@ namespace prune {
     if (const std::optional<EventBindingLibrary> start =
             m_tracker.take_pending()) {
       record(scene, k_edit_label, *start, library);
+    }
+
+    if (const std::optional<EventBindingLibrary> start =
+            m_hook_tracker.take_pending()) {
+      record(scene, k_hook_edit_label, *start, library);
     }
   }
 

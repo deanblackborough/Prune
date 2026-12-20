@@ -5,10 +5,14 @@
 #include "prune/scene/event_bindings.hpp"
 #include "prune/scene/game_object.hpp"
 #include "prune/scene/game_object_manager.hpp"
+#include "prune/scene/scene_event.hpp"
 
 namespace prune {
 
   bool report_state(ObjectRuntimeState& runtime, std::string_view state);
+
+  bool report_state(GameObject& object, std::string_view state,
+                    SceneEventQueue& events);
 
   void apply_state_sprite(GameObject& object,
                           const EventBindingLibrary& bindings);

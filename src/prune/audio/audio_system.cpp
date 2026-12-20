@@ -80,11 +80,11 @@ namespace prune {
     }
   }
 
-  bool AudioSystem::load_sound(std::string_view sound_id,
+  bool AudioSystem::load_sound(std::string_view sound_name,
                                const std::filesystem::path& path,
                                std::string& error) {
-    if (sound_id.empty()) {
-      error = "Sound id cannot be empty.";
+    if (sound_name.empty()) {
+      error = "Sound name cannot be empty.";
       return false;
     }
 
@@ -93,7 +93,7 @@ namespace prune {
       return false;
     }
 
-    if (m_sound_indices.contains(std::string(sound_id))) {
+    if (m_sound_indices.contains(std::string(sound_name))) {
       return true;
     }
 
@@ -136,14 +136,14 @@ namespace prune {
     }
 
     SoundResource sound;
-    sound.id = std::string(sound_id);
+    sound.name = std::string(sound_name);
     sound.buffer.assign(converter.buf, converter.buf + converter.len_cvt);
     SDL_free(converter.buf);
 
     SDL_LockAudioDevice(m_device_id);
 
     const std::size_t index = m_sounds.size();
-    m_sound_indices.emplace(sound.id, index);
+    m_sound_indices.emplace(sound.name, index);
     m_sounds.push_back(std::move(sound));
 
     SDL_UnlockAudioDevice(m_device_id);
@@ -151,13 +151,13 @@ namespace prune {
   }
 
   void AudioSystem::map_event_to_sound(std::string_view event_id,
-                                       std::string_view sound_id) {
-    if (event_id.empty() || sound_id.empty()) {
+                                       std::string_view sound_name) {
+    if (event_id.empty() || sound_name.empty()) {
       return;
     }
 
     m_event_sound_map.insert_or_assign(std::string(event_id),
-                                       std::string(sound_id));
+                                       std::string(sound_name));
   }
 
   void AudioSystem::handle_events(std::span<const SceneEvent> events) {
@@ -180,7 +180,15 @@ namespace prune {
       return;
     }
 
-    const auto sound_match = m_sound_indices.find(event_match->second);
+    play(event_match->second);
+  }
+
+  void AudioSystem::play(std::string_view sound_name) {
+    if (!m_enabled.load() || m_device_id == 0 || sound_name.empty()) {
+      return;
+    }
+
+    const auto sound_match = m_sound_indices.find(std::string(sound_name));
     if (sound_match == m_sound_indices.end()) {
       return;
     }

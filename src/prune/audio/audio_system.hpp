@@ -15,12 +15,6 @@
 
 namespace prune {
 
-  namespace sound_ids {
-    inline constexpr std::string_view shoot = "shoot";
-    inline constexpr std::string_view jump = "jump";
-    inline constexpr std::string_view explosion = "explosion";
-  } // namespace sound_ids
-
   class AudioSystem {
   public:
     AudioSystem() = default;
@@ -33,12 +27,14 @@ namespace prune {
     void shutdown() noexcept;
     void start() noexcept;
 
-    [[nodiscard]] bool load_sound(std::string_view sound_id,
+    [[nodiscard]] bool load_sound(std::string_view sound_name,
                                   const std::filesystem::path& path,
                                   std::string& error);
 
+    void play(std::string_view sound_name);
+
     void map_event_to_sound(std::string_view event_id,
-                            std::string_view sound_id);
+                            std::string_view sound_name);
     void handle_events(std::span<const SceneEvent> events);
     void play_event(std::string_view event_id);
 
@@ -48,7 +44,7 @@ namespace prune {
 
   private:
     struct SoundResource {
-      std::string id;
+      std::string name;
       std::vector<std::uint8_t> buffer;
     };
 

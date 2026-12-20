@@ -85,7 +85,11 @@ namespace prune {
       [[nodiscard]] const SceneEffects& effects() const noexcept {
         return m_state.world.effects;
       }
-      void emit_on_update(std::string id) { m_emit_on_update = std::move(id); }
+      void emit_on_update(std::string id,
+                          SceneEventKind kind = SceneEventKind::Event) {
+        m_emit_on_update = std::move(id);
+        m_emit_kind = kind;
+      }
 
       [[nodiscard]] static YAML::Node settings_snapshot(float value) {
         YAML::Node node;
@@ -97,7 +101,8 @@ namespace prune {
       void update_runtime(WorldState& world, float, const Input&,
                           bool) override {
         if (!m_emit_on_update.empty()) {
-          world.events.emit(m_emit_on_update);
+          world.events.emit(m_emit_on_update, k_invalid_game_object_id,
+                            m_emit_kind);
         }
       }
       void restart_runtime() override {}
@@ -131,6 +136,7 @@ namespace prune {
     private:
       float m_setting_value = 0.0f;
       std::string m_emit_on_update;
+      SceneEventKind m_emit_kind = SceneEventKind::Event;
       std::string m_file_path = "authoring_test_scene.yaml";
     };
 
@@ -2832,7 +2838,7 @@ namespace prune {
 
     ArtilleryScene artillery(800, 600, grid_options);
     artillery.new_scene();
-    CHECK(artillery.world_scene_context().event_bindings->empty());
+    CHECK_FALSE(artillery.world_scene_context().event_bindings->empty());
   }
 
   TEST_CASE("platformer state bindings save and load with the scene",
@@ -3639,6 +3645,309 @@ namespace prune {
     ArtilleryScene artillery(800, 600, grid_options);
     artillery.new_scene();
     CHECK(artillery.world_scene_context().event_bindings->events.empty());
+  }
+
+  namespace {
+
+    [[nodiscard]] std::vector<std::string>
+    tick_sounds(AuthoringTestScene& scene, float dt = 0.1f) {
+      const Input input;
+      scene.update(dt, input);
+
+      std::vector<std::string> requested(scene.pending_sound_requests().begin(),
+                                         scene.pending_sound_requests().end());
+
+      scene.clear_scene_events();
+      scene.clear_sound_requests();
+      return requested;
+    }
+
+    void bind_sound(AuthoringTestScene& scene, SceneEventKind kind,
+                    std::string_view id, std::string_view name) {
+      std::vector<Reaction>* reactions =
+          scene.event_bindings().find_or_add_reactions(kind, id);
+      REQUIRE(reactions != nullptr);
+      reactions->push_back(PlaySound{std::string(name)});
+    }
+
+    [[nodiscard]] SceneViewport keyboard_viewport() {
+      SceneViewport viewport{};
+      viewport.width = 800;
+      viewport.height = 600;
+      viewport.keyboard_input_enabled = true;
+      return viewport;
+    }
+
+    struct PlayedScene {
+      Input input;
+      std::vector<std::string> heard;
+
+      void press(SDL_Scancode scancode) {
+        SDL_Event event{};
+        event.type = SDL_KEYDOWN;
+        event.key.keysym.scancode = scancode;
+        input.process_event(event);
+      }
+
+      void tick(Scene& scene, int count = 1) {
+        for (int i = 0; i < count; ++i) {
+          scene.update(1.0f / 60.0f, input);
+          input.consume_fixed_update_presses();
+
+          for (const std::string& name : scene.pending_sound_requests()) {
+            heard.push_back(name);
+          }
+
+          scene.clear_scene_events();
+          scene.clear_sound_requests();
+        }
+      }
+    };
+
+  } // namespace
+
+  TEST_CASE("a state's start hook asks for its sound while the scene plays",
+            "[authoring][events][sound]") {
+    GridOptions grid_options{};
+    AuthoringTestScene scene(grid_options);
+    scene.on_enter();
+    bind_sound(scene, SceneEventKind::StateStart, "test.state", "jump.wav");
+    scene.emit_on_update("test.state", SceneEventKind::StateStart);
+    scene.play_runtime();
+
+    CHECK(tick_sounds(scene) == Ids{"jump.wav"});
+    CHECK(tick_sounds(scene) == Ids{"jump.wav"});
+  }
+
+  TEST_CASE("a state's stop hook and start hook ask for their own sounds",
+            "[authoring][events][sound]") {
+    GridOptions grid_options{};
+    AuthoringTestScene scene(grid_options);
+    scene.on_enter();
+    bind_sound(scene, SceneEventKind::StateStart, "test.state", "start.wav");
+    bind_sound(scene, SceneEventKind::StateStop, "test.state", "stop.wav");
+    scene.play_runtime();
+
+    scene.emit_on_update("test.state", SceneEventKind::StateStop);
+    CHECK(tick_sounds(scene) == Ids{"stop.wav"});
+
+    scene.emit_on_update("test.state", SceneEventKind::StateStart);
+    CHECK(tick_sounds(scene) == Ids{"start.wav"});
+  }
+
+  TEST_CASE("an event bound to a sound asks for it",
+            "[authoring][events][sound]") {
+    GridOptions grid_options{};
+    AuthoringTestScene scene(grid_options);
+    scene.on_enter();
+    bind_sound(scene, SceneEventKind::Event, scene_events::started,
+               "explosion.wav");
+    scene.play_runtime();
+
+    CHECK(tick_sounds(scene) == Ids{"explosion.wav"});
+    CHECK(tick_sounds(scene).empty());
+  }
+
+  TEST_CASE("a hook with nothing bound asks for no sound",
+            "[authoring][events][sound]") {
+    GridOptions grid_options{};
+    AuthoringTestScene scene(grid_options);
+    scene.on_enter();
+    bind_sound(scene, SceneEventKind::StateStart, "test.other", "jump.wav");
+    scene.emit_on_update("test.state", SceneEventKind::StateStart);
+    scene.play_runtime();
+
+    CHECK(tick_sounds(scene).empty());
+  }
+
+  TEST_CASE("a paused or stopped scene asks for no sound",
+            "[authoring][events][sound]") {
+    GridOptions grid_options{};
+    AuthoringTestScene scene(grid_options);
+    scene.on_enter();
+    bind_sound(scene, SceneEventKind::StateStart, "test.state", "jump.wav");
+    scene.emit_on_update("test.state", SceneEventKind::StateStart);
+
+    CHECK(tick_sounds(scene).empty());
+
+    scene.play_runtime();
+    CHECK(tick_sounds(scene) == Ids{"jump.wav"});
+
+    scene.pause_runtime();
+    CHECK(tick_sounds(scene).empty());
+
+    scene.play_runtime();
+    CHECK(tick_sounds(scene) == Ids{"jump.wav"});
+  }
+
+  TEST_CASE("Stop and Reset clear the sound requests nobody collected",
+            "[authoring][events][sound]") {
+    GridOptions grid_options{};
+    AuthoringTestScene scene(grid_options);
+    scene.on_enter();
+    bind_sound(scene, SceneEventKind::StateStart, "test.state", "jump.wav");
+    scene.emit_on_update("test.state", SceneEventKind::StateStart);
+    scene.play_runtime();
+
+    const Input input;
+    scene.update(0.1f, input);
+    REQUIRE(scene.pending_sound_requests().size() == 1);
+
+    scene.stop_runtime();
+    CHECK(scene.pending_sound_requests().empty());
+
+    scene.play_runtime();
+    scene.update(0.1f, input);
+    REQUIRE(scene.pending_sound_requests().size() == 1);
+
+    scene.reset_runtime();
+    CHECK(scene.pending_sound_requests().empty());
+  }
+
+  TEST_CASE("a sound can be tested while Stopped and not while playing",
+            "[authoring][events][sound][preview]") {
+    GridOptions grid_options{};
+    AuthoringTestScene scene(grid_options);
+    scene.on_enter();
+
+    scene.preview_reaction(PlaySound{"jump.wav"});
+    REQUIRE(scene.pending_sound_requests().size() == 1);
+    CHECK(scene.pending_sound_requests()[0] == "jump.wav");
+    CHECK(scene.effects() == SceneEffects{});
+
+    scene.clear_sound_requests();
+    scene.play_runtime();
+    static_cast<void>(tick_sounds(scene));
+
+    scene.preview_reaction(PlaySound{"jump.wav"});
+    CHECK(scene.pending_sound_requests().empty());
+
+    scene.pause_runtime();
+    scene.preview_reaction(PlaySound{"jump.wav"});
+    CHECK(scene.pending_sound_requests().empty());
+  }
+
+  TEST_CASE("a tested sound that was not collected is dropped by Play",
+            "[authoring][events][sound][preview]") {
+    GridOptions grid_options{};
+    AuthoringTestScene scene(grid_options);
+    scene.on_enter();
+
+    scene.preview_reaction(PlaySound{"jump.wav"});
+    scene.stop_runtime();
+
+    CHECK(scene.pending_sound_requests().empty());
+  }
+
+  TEST_CASE("state events are not listed in the latest events",
+            "[authoring][events][recent]") {
+    GridOptions grid_options{};
+    AuthoringTestScene scene(grid_options);
+    scene.on_enter();
+    scene.play_runtime();
+
+    static_cast<void>(tick_sounds(scene));
+    REQUIRE(scene.world_scene_context().recent_events->entries.size() == 1);
+
+    scene.emit_on_update(std::string(scene_events::started),
+                         SceneEventKind::StateStart);
+    static_cast<void>(tick_sounds(scene));
+    static_cast<void>(tick_sounds(scene));
+
+    CHECK(scene.world_scene_context().recent_events->entries.size() == 1);
+  }
+
+  TEST_CASE("a new platformer scene asks for its jump sound on entering "
+            "Jumping, once",
+            "[authoring][platformer][events][sound]") {
+    GridOptions grid_options{};
+    PlatformerScene scene(800, 600, grid_options);
+    scene.new_scene();
+    scene.on_enter();
+    scene.set_viewport(keyboard_viewport());
+    scene.play_runtime();
+
+    PlayedScene played;
+    played.tick(scene, 120);
+    CHECK(played.heard.empty());
+
+    played.press(SDL_SCANCODE_SPACE);
+    played.tick(scene);
+    CHECK(played.heard == Ids{"jump.wav"});
+
+    played.heard.clear();
+    played.tick(scene, 120);
+    CHECK(played.heard.empty());
+  }
+
+  TEST_CASE("the jump sound is gone once the binding is removed",
+            "[authoring][platformer][events][sound]") {
+    GridOptions grid_options{};
+    PlatformerScene scene(800, 600, grid_options);
+    scene.new_scene();
+    scene.on_enter();
+    scene.set_viewport(keyboard_viewport());
+
+    EventBindingLibrary& bindings = *scene.world_scene_context().event_bindings;
+    bindings.find_state(platformer_states::jumping)->start.clear();
+    scene.play_runtime();
+
+    PlayedScene played;
+    played.tick(scene, 120);
+    played.press(SDL_SCANCODE_SPACE);
+    played.tick(scene, 30);
+
+    CHECK(played.heard.empty());
+  }
+
+  TEST_CASE("a new artillery scene asks for its shot sound when a tank fires",
+            "[authoring][artillery][events][sound]") {
+    GridOptions grid_options{};
+    ArtilleryScene scene(800, 600, grid_options);
+    scene.new_scene();
+    scene.on_enter();
+    scene.set_viewport(keyboard_viewport());
+    scene.play_runtime();
+
+    PlayedScene played;
+    played.tick(scene, 10);
+    CHECK(played.heard.empty());
+
+    played.press(SDL_SCANCODE_SPACE);
+    played.tick(scene, 3);
+    CHECK(played.heard == Ids{"shoot.wav"});
+
+    played.tick(scene, 20);
+    CHECK(played.heard == Ids{"shoot.wav"});
+  }
+
+  TEST_CASE("the shooter asks for no sound from a state hook",
+            "[authoring][shooter][events][sound]") {
+    GridOptions grid_options{};
+    SimpleShooterScene scene(800, 600, grid_options);
+    scene.new_scene();
+    scene.on_enter();
+    scene.set_viewport(keyboard_viewport());
+    scene.play_runtime();
+
+    PlayedScene played;
+    played.press(SDL_SCANCODE_D);
+    played.tick(scene, 30);
+
+    CHECK(played.heard.empty());
+  }
+
+  TEST_CASE("the tank is called a tank on the Player tab, everything else a "
+            "player",
+            "[authoring][state]") {
+    GridOptions grid_options{};
+    PlatformerScene platformer(800, 600, grid_options);
+    SimpleShooterScene shooter(800, 600, grid_options);
+    ArtilleryScene artillery(800, 600, grid_options);
+
+    CHECK(platformer.player_concept_label() == "Player");
+    CHECK(shooter.player_concept_label() == "Player");
+    CHECK(artillery.player_concept_label() == "Tank");
   }
 
 } // namespace prune

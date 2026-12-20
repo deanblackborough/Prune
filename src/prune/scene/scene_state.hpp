@@ -13,6 +13,7 @@
 #include "prune/scene/scene_background.hpp"
 #include "prune/scene/scene_effects.hpp"
 #include "prune/scene/scene_event.hpp"
+#include "prune/scene/sound_requests.hpp"
 #include "prune/scene/sprite_sheet.hpp"
 
 #include <vector>
@@ -74,6 +75,7 @@ namespace prune {
   struct WorldState {
     SceneEventQueue events;
     SceneEffects effects;
+    SoundRequestQueue sounds;
     GameObjectManager objects;
     bool paused = false;
   };

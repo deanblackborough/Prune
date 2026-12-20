@@ -11,7 +11,7 @@
 #include "prune/editor/editor_command.hpp"
 #include "prune/scene/scene.hpp"
 #include "prune/scene/scene_event_descriptors.hpp"
-#include "prune/tooling/reaction_row.hpp"
+#include "prune/tooling/reaction_list.hpp"
 
 namespace prune {
 
@@ -33,12 +33,6 @@ namespace prune {
           make_event_bindings_change(label, before, after, detail));
     }
 
-    void erase_empty_events(EventBindingLibrary& library) {
-      std::erase_if(library.events, [](const EventBinding& binding) {
-        return binding.reactions.empty();
-      });
-    }
-
     void hint_text(const char* text) {
       ImGui::PushStyleColor(ImGuiCol_Text,
                             ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
@@ -52,7 +46,10 @@ namespace prune {
 
   } // namespace
 
-  void EventsPanel::reset() { m_tracker.reset(); }
+  void EventsPanel::reset() {
+    m_tracker.reset();
+    m_sounds.reset();
+  }
 
   void EventsPanel::draw(Scene& scene) {
     const WorldSceneContext context = scene.world_scene_context();
@@ -100,78 +97,10 @@ namespace prune {
     const std::string title(descriptor.label);
     ImGui::SeparatorText(title.c_str());
 
-    EventBinding* binding = library.find_event(descriptor.id);
-    std::optional<std::size_t> remove_index;
-
-    if (binding != nullptr) {
-      for (std::size_t i = 0; i < binding->reactions.size(); ++i) {
-        ImGui::PushID(static_cast<int>(i));
-
-        const tooling::ReactionRowContext context{m_tracker, before, editable,
-                                                  background_missing};
-        const tooling::ReactionRowResult result =
-            tooling::draw_reaction_row(binding->reactions[i], context);
-
-        if (result.finished_edit) {
-          record(scene, k_edit_label, *result.finished_edit, library,
-                 descriptor.id);
-        }
-
-        if (result.test) {
-          scene.preview_reaction(binding->reactions[i]);
-        }
-
-        if (result.remove) {
-          remove_index = i;
-        }
-
-        ImGui::PopID();
-      }
-    }
-
-    if (remove_index) {
-      binding->reactions.erase(binding->reactions.begin() +
-                               static_cast<std::ptrdiff_t>(*remove_index));
-      erase_empty_events(library);
-      record(scene, "Remove reaction", before, library, descriptor.id);
-      binding = library.find_event(descriptor.id);
-    }
-
-    const bool full = binding != nullptr &&
-                      binding->reactions.size() >= k_max_reactions_per_event;
-
-    ImGui::BeginDisabled(!editable || full);
-
-    if (ImGui::SmallButton("+ Add")) {
-      ImGui::OpenPopup("##add_reaction");
-    }
-
-    const ImVec2 add_button_min = ImGui::GetItemRectMin();
-    const ImVec2 add_button_max = ImGui::GetItemRectMax();
-
-    ImGui::EndDisabled();
-
-    ImGui::SetNextWindowPos(ImVec2(add_button_min.x, add_button_max.y));
-
-    if (ImGui::BeginPopup("##add_reaction")) {
-      for (const ReactionKind& kind : reaction_kinds) {
-        const std::string kind_label(kind.label);
-
-        if (ImGui::Selectable(kind_label.c_str())) {
-          const std::optional<Reaction> reaction =
-              make_default_reaction(kind.id);
-          EventBinding* target = library.find_or_add_event(descriptor.id);
-
-          if (reaction && target != nullptr &&
-              target->reactions.size() < k_max_reactions_per_event) {
-            target->reactions.push_back(*reaction);
-            record(scene, "Add reaction", before, library, descriptor.id);
-          }
-        }
-      }
-
-      ImGui::EndPopup();
-    }
+    tooling::draw_reaction_list({scene, library, before, m_tracker, m_sounds,
+                                 editable, background_missing},
+                                SceneEventKind::Event, descriptor.id,
+                                descriptor.id);
 
     if (fired) {
       const ImVec2 outline_end(outline_start.x +

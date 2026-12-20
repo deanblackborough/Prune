@@ -16,6 +16,7 @@
 #include "prune/app/app.hpp"
 #include "prune/audio/audio_system.hpp"
 #include "prune/core/time.hpp"
+#include "prune/resources/sounds.hpp"
 #include "prune/scene/scene_factory.hpp"
 #include "prune/tooling/theme.hpp"
 #include "prune/tooling/ui.hpp"
@@ -233,21 +234,16 @@ namespace prune {
       return;
     }
 
-    const std::filesystem::path sound_path =
-        std::filesystem::current_path() / "assets" / "sound-effects";
+    for (const std::string& name : list_sounds().names) {
+      static_cast<void>(m_audio->load_sound(
+          name, std::filesystem::path(sound_path(name)), error));
+    }
 
-    static_cast<void>(
-        m_audio->load_sound(sound_ids::shoot, sound_path / "shoot.wav", error));
-    static_cast<void>(
-        m_audio->load_sound(sound_ids::jump, sound_path / "jump.wav", error));
-    static_cast<void>(m_audio->load_sound(sound_ids::explosion,
-                                          sound_path / "explosion.wav", error));
-
-    m_audio->map_event_to_sound(scene_events::player_fired, sound_ids::shoot);
-    m_audio->map_event_to_sound(scene_events::player_jumped, sound_ids::jump);
-    m_audio->map_event_to_sound(scene_events::player_hit, sound_ids::explosion);
+    m_audio->map_event_to_sound(scene_events::player_fired, sound_names::shoot);
+    m_audio->map_event_to_sound(scene_events::player_hit,
+                                sound_names::explosion);
     m_audio->map_event_to_sound(scene_events::enemy_destroyed,
-                                sound_ids::explosion);
+                                sound_names::explosion);
 
     m_audio->start();
   }
@@ -259,9 +255,14 @@ namespace prune {
 
     if (m_audio) {
       m_audio->handle_events(m_scene->pending_scene_events());
+
+      for (const std::string& name : m_scene->pending_sound_requests()) {
+        m_audio->play(name);
+      }
     }
 
     m_scene->clear_scene_events();
+    m_scene->clear_sound_requests();
   }
 
   void App::render() {

@@ -9,6 +9,7 @@
 
 #include "prune/scene/event_bindings.hpp"
 #include "prune/scene/event_dispatch.hpp"
+#include "prune/scene/reaction_executor.hpp"
 #include "prune/scene/reactions.hpp"
 #include "prune/scene/recent_events.hpp"
 #include "prune/scene/scene_effects.hpp"
@@ -155,15 +156,19 @@ TEST_CASE("advance_fade reports the alpha for the time that has passed",
 
 TEST_CASE("applying a fade reaction starts the fade", "[effects][reaction]") {
   SceneEffects effects;
+  SoundRequestQueue sounds;
 
-  apply_reaction(effects, Reaction{FadeBackground{0.0f, 1.0f, 2.0f}}, false);
+  apply_reaction({effects, sounds}, Reaction{FadeBackground{0.0f, 1.0f, 2.0f}},
+                 false);
 
   CHECK(effects.background_alpha == 0.0f);
   REQUIRE(effects.background_fade.has_value());
   CHECK_FALSE(effects.background_fade->preview);
 
-  apply_reaction(effects, Reaction{FadeBackground{0.0f, 1.0f, 2.0f}}, true);
+  apply_reaction({effects, sounds}, Reaction{FadeBackground{0.0f, 1.0f, 2.0f}},
+                 true);
   CHECK(effects.background_fade->preview);
+  CHECK(sounds.pending().empty());
 }
 
 TEST_CASE("the background alpha maps to a texture alpha byte",

@@ -8,14 +8,14 @@ namespace prune {
     std::vector<Reaction> reactions;
 
     for (const SceneEvent& event : events) {
-      const EventBinding* binding = bindings.find_event(event.id);
+      const std::vector<Reaction>* bound =
+          bindings.find_reactions(event.kind, event.id);
 
-      if (binding == nullptr) {
+      if (bound == nullptr) {
         continue;
       }
 
-      reactions.insert(reactions.end(), binding->reactions.begin(),
-                       binding->reactions.end());
+      reactions.insert(reactions.end(), bound->begin(), bound->end());
     }
 
     return reactions;
