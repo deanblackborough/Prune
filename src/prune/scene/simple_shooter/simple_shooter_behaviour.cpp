@@ -3,10 +3,12 @@
 #include <SDL2/SDL.h>
 
 #include "prune/scene/collision.hpp"
+#include "prune/scene/object_state.hpp"
 #include "prune/scene/simple_shooter/simple_shooter_behaviour.hpp"
 #include "prune/scene/simple_shooter/simple_shooter_concepts.hpp"
 #include "prune/scene/simple_shooter/simple_shooter_factory.hpp"
 #include "prune/scene/simple_shooter/simple_shooter_ids.hpp"
+#include "prune/scene/simple_shooter/simple_shooter_states.hpp"
 
 namespace prune {
 
@@ -138,12 +140,16 @@ namespace prune {
 
     if (!keyboard_input_enabled) {
       player->runtime.velocity = {};
+      report_state(player->runtime, simple_shooter_states::player_state(
+                                        player->runtime.velocity));
       return;
     }
 
     player->runtime.velocity =
         shooter_state.player_controller.movement_velocity(
             input, shooter_state.settings.player_speed);
+    report_state(player->runtime,
+                 simple_shooter_states::player_state(player->runtime.velocity));
 
     const bool is_moving = player->runtime.velocity.x != 0.0f ||
                            player->runtime.velocity.y != 0.0f;

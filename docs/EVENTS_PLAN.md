@@ -209,7 +209,9 @@ renderer and the audio system](images/events-plan-flow.svg)
    behaviour, writes `sprite_sheet_override`, after the scene's update and before
    `advance_sprite_animations`, with the animation ADR's rules unchanged: a state change restarts the
    frames, two states sharing a sprite keep playing, an empty entry leaves the object's own look, and
-   the mirror stays the scene's job (the platformer sets it from `facing`).
+   the mirror stays the scene's job (the platformer sets it from `facing`) and combines with the
+   object's own authored flip, so a state sprite keeps a mirror set on the object, as artillery's
+   second tank has (`GameObject::mirrored()`).
    `WorldScene::sprite_sheet_users` counts the bindings, so the platformer's own override of it goes.
    The Player tab arrives with it, in `prune_editor`, drawn from the descriptors so one panel serves
    every scene type that names a player. The tab bar becomes Object, Scene, Player and Sprites, and

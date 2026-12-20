@@ -10,6 +10,8 @@
 #include "prune/core/input.hpp"
 #include "prune/editor/editor_command.hpp"
 #include "prune/editor/editor_tool.hpp"
+#include "prune/scene/event_bindings.hpp"
+#include "prune/scene/event_descriptors.hpp"
 #include "prune/scene/game_object_manager.hpp"
 #include "prune/scene/object_concept.hpp"
 #include "prune/scene/scene_camera.hpp"
@@ -23,6 +25,7 @@ namespace prune {
     SceneCamera* camera = nullptr;
     SceneBackground* background = nullptr;
     SpriteSheetLibrary* sprite_sheets = nullptr;
+    EventBindingLibrary* event_bindings = nullptr;
 
     [[nodiscard]] bool available() const noexcept {
       return grid_options != nullptr && camera != nullptr;
@@ -34,6 +37,7 @@ namespace prune {
     const SceneCamera* camera = nullptr;
     const SceneBackground* background = nullptr;
     const SpriteSheetLibrary* sprite_sheets = nullptr;
+    const EventBindingLibrary* event_bindings = nullptr;
 
     [[nodiscard]] bool available() const noexcept {
       return grid_options != nullptr && camera != nullptr;
@@ -148,8 +152,14 @@ namespace prune {
       return false;
     }
 
-    [[nodiscard]] virtual std::string_view
-    scene_tools_label() const noexcept = 0;
+    [[nodiscard]] virtual std::string_view player_concept_id() const noexcept {
+      return {};
+    }
+
+    [[nodiscard]] virtual std::span<const StateDescriptor>
+    state_descriptors() const noexcept {
+      return {};
+    }
 
     virtual GameObjectManager& get_object_manager() = 0;
     [[nodiscard]] virtual EditorSelection& selection() noexcept = 0;

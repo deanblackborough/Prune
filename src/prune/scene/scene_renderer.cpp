@@ -299,9 +299,7 @@ namespace prune {
 
     if (texture) {
       const SDL_RendererFlip flip =
-          (object.render.sprite.flip_x != object.runtime.flip_x)
-              ? SDL_FLIP_HORIZONTAL
-              : SDL_FLIP_NONE;
+          object.mirrored() ? SDL_FLIP_HORIZONTAL : SDL_FLIP_NONE;
       SDL_RenderCopyEx(renderer, texture, nullptr, &rect,
                        object.transform.rotation_degrees, nullptr, flip);
     } else {
@@ -341,9 +339,8 @@ namespace prune {
     }
 
     const SDL_Rect source{cell.x, cell.y, cell.width, cell.height};
-    const SDL_RendererFlip flip = (visual.flip_x != object.runtime.flip_x)
-                                      ? SDL_FLIP_HORIZONTAL
-                                      : SDL_FLIP_NONE;
+    const SDL_RendererFlip flip =
+        object.mirrored() ? SDL_FLIP_HORIZONTAL : SDL_FLIP_NONE;
 
     SDL_RenderCopyEx(renderer, image.texture, &source, &rect,
                      object.transform.rotation_degrees, nullptr, flip);

@@ -9,6 +9,7 @@
 #include "prune/resources/fonts.hpp"
 #include "prune/resources/sprite_sheet_images.hpp"
 #include "prune/resources/sprites.hpp"
+#include "prune/scene/event_bindings_serializer.hpp"
 #include "prune/scene/scene_serializer.hpp"
 
 namespace prune {
@@ -21,6 +22,7 @@ namespace prune {
       bool highlight_selected = true;
       SceneBackground background{};
       SpriteSheetLibrary sprite_sheets{};
+      EventBindingLibrary event_bindings{};
     };
 
     const char* to_string(GameObjectType type) noexcept {
@@ -924,6 +926,7 @@ namespace prune {
 
     root["background"] = make_background_node(state.background);
     root["sprite_sheets"] = make_sprite_sheets_node(state.sprite_sheets);
+    EventBindingsSerializer::save_to_node(state.event_bindings, root);
 
     YAML::Node objects = YAML::Node(YAML::NodeType::Sequence);
 
@@ -970,6 +973,11 @@ namespace prune {
     }
 
     if (!load_sprite_sheets_from_node(root, loaded.sprite_sheets, error)) {
+      return false;
+    }
+
+    if (!EventBindingsSerializer::load_from_node(root, loaded.event_bindings,
+                                                 error)) {
       return false;
     }
 
@@ -1020,6 +1028,7 @@ namespace prune {
     state.editor.scene_options.highlight_selected = loaded.highlight_selected;
     state.background = std::move(loaded.background);
     state.sprite_sheets = std::move(loaded.sprite_sheets);
+    state.event_bindings = std::move(loaded.event_bindings);
 
     return true;
   }

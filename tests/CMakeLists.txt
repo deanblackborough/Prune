@@ -12,7 +12,9 @@ add_executable(PruneTests
     sprite_sheet_layout_tests.cpp
     sprite_animation_tests.cpp
     sprite_sheet_edit_tests.cpp
-    platformer_animation_tests.cpp
+    platformer_state_tests.cpp
+    scene_player_state_tests.cpp
+    event_bindings_tests.cpp
     text_layout_tests.cpp
     screen_space_tests.cpp
 )

@@ -2,12 +2,14 @@
 
 #include <algorithm>
 #include <cmath>
+#include <format>
 #include <fstream>
 #include <string>
 #include <utility>
 #include <vector>
 
 #include "prune/scene/collision.hpp"
+#include "prune/scene/object_state.hpp"
 #include "prune/scene/scene_serializer.hpp"
 #include "prune/scene/sprite_animation.hpp"
 #include "prune/scene/sprite_sheet_edit.hpp"
@@ -29,6 +31,7 @@ namespace prune {
     update_runtime(m_state.world, dt, input, scene_keyboard_input_enabled());
 
     if (!m_state.world.paused) {
+      apply_state_sprites(m_state.world.objects, m_state.event_bindings);
       advance_sprite_animations(m_state.world.objects, m_state.sprite_sheets,
                                 dt);
     }
@@ -306,11 +309,31 @@ namespace prune {
   std::vector<std::string>
   WorldScene::sprite_sheet_users(std::string_view sheet_name,
                                  std::string_view sprite_name) const {
-    if (sprite_name.empty()) {
-      return objects_using_sheet(m_state.world.objects, sheet_name);
+    std::vector<std::string> users =
+        sprite_name.empty()
+            ? objects_using_sheet(m_state.world.objects, sheet_name)
+            : objects_using_sprite(m_state.world.objects, sheet_name,
+                                   sprite_name);
+
+    for (const StateBinding& binding : m_state.event_bindings.states) {
+      const StateSprite& sprite = binding.sprite;
+
+      if (sprite.sheet != sheet_name ||
+          (!sprite_name.empty() && sprite.sprite != sprite_name)) {
+        continue;
+      }
+
+      const std::span<const StateDescriptor> descriptors = state_descriptors();
+      const auto described =
+          std::ranges::find(descriptors, binding.id, &StateDescriptor::id);
+      const std::string_view label = described != descriptors.end()
+                                         ? described->label
+                                         : std::string_view(binding.id);
+
+      users.push_back(std::format("the Player {} state", label));
     }
 
-    return objects_using_sprite(m_state.world.objects, sheet_name, sprite_name);
+    return users;
   }
 
   void WorldScene::record_editor_command(EditorCommand command) {
@@ -389,12 +412,13 @@ namespace prune {
 
   WorldSceneContext WorldScene::world_scene_context() noexcept {
     return WorldSceneContext{m_grid_options, &m_camera, &m_state.background,
-                             &m_state.sprite_sheets};
+                             &m_state.sprite_sheets, &m_state.event_bindings};
   }
 
   ConstWorldSceneContext WorldScene::world_scene_context() const noexcept {
     return ConstWorldSceneContext{m_grid_options, &m_camera,
-                                  &m_state.background, &m_state.sprite_sheets};
+                                  &m_state.background, &m_state.sprite_sheets,
+                                  &m_state.event_bindings};
   }
 
   namespace {
@@ -452,6 +476,13 @@ namespace prune {
     if (const auto* sheets =
             std::get_if<SpriteSheetsChange>(&command.payload)) {
       m_state.sprite_sheets = use_after_state ? sheets->after : sheets->before;
+      return;
+    }
+
+    if (const auto* bindings =
+            std::get_if<EventBindingsChange>(&command.payload)) {
+      m_state.event_bindings =
+          use_after_state ? bindings->after : bindings->before;
       return;
     }
 

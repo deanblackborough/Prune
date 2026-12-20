@@ -6,6 +6,7 @@
 #include "prune/editor/grid_options.hpp"
 #include "prune/editor/tools/transform_gizmo.hpp"
 #include "prune/scene/editor_selection.hpp"
+#include "prune/scene/event_bindings.hpp"
 #include "prune/scene/game_object.hpp"
 #include "prune/scene/game_object_manager.hpp"
 #include "prune/scene/scene_background.hpp"
@@ -92,6 +93,7 @@ namespace prune {
     EditorSceneState editor;
     SceneBackground background;
     SpriteSheetLibrary sprite_sheets;
+    EventBindingLibrary event_bindings;
   };
 
 } // namespace prune

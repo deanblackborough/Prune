@@ -15,12 +15,14 @@
 #include "prune/editor/grid_options.hpp"
 #include "prune/editor/tools/transform_gizmo.hpp"
 #include "prune/resources/fonts.hpp"
+#include "prune/scene/artillery/artillery_ids.hpp"
 #include "prune/scene/artillery/artillery_scene.hpp"
 #include "prune/scene/object_concept.hpp"
-#include "prune/scene/platformer/platformer_animation.hpp"
 #include "prune/scene/platformer/platformer_factory.hpp"
 #include "prune/scene/platformer/platformer_scene.hpp"
 #include "prune/scene/platformer/platformer_serializer.hpp"
+#include "prune/scene/platformer/platformer_states.hpp"
+#include "prune/scene/simple_shooter/simple_shooter_ids.hpp"
 #include "prune/scene/simple_shooter/simple_shooter_scene.hpp"
 #include "prune/scene/sprite_sheet_layout.hpp"
 #include "prune/scene/text_factory.hpp"
@@ -53,10 +55,6 @@ namespace prune {
       [[nodiscard]] std::string_view scene_name() const noexcept override {
         return "Authoring Test";
       }
-      [[nodiscard]] std::string_view
-      scene_tools_label() const noexcept override {
-        return "Authoring Test";
-      }
       [[nodiscard]] float setting_value() const noexcept {
         return m_setting_value;
       }
@@ -72,6 +70,9 @@ namespace prune {
       }
       [[nodiscard]] SpriteSheetLibrary& sprite_sheets() noexcept {
         return m_state.sprite_sheets;
+      }
+      [[nodiscard]] EventBindingLibrary& event_bindings() noexcept {
+        return m_state.event_bindings;
       }
 
       [[nodiscard]] static YAML::Node settings_snapshot(float value) {
@@ -2745,15 +2746,6 @@ namespace prune {
 
   namespace {
 
-    [[nodiscard]] YAML::Node
-    platformer_settings_node(const PlatformerScene& scene) {
-      YAML::Node node;
-      PlatformerSerializer::save_settings_to_node(
-          const_cast<PlatformerScene&>(scene).platformer_state().settings,
-          node);
-      return node;
-    }
-
     [[nodiscard]] const GameObject& platformer_player(PlatformerScene& scene) {
       const GameObject* player = scene.get_object_manager().get_by_id(
           scene.platformer_state().player_id);
@@ -2763,8 +2755,9 @@ namespace prune {
 
   } // namespace
 
-  TEST_CASE("a new platformer scene comes with its sprite sheet and animations",
-            "[authoring][platformer][animation]") {
+  TEST_CASE("a new platformer scene comes with its sprite sheet and state "
+            "sprites",
+            "[authoring][platformer][state]") {
     GridOptions grid_options{};
     PlatformerScene scene(800, 600, grid_options);
     scene.new_scene();
@@ -2772,8 +2765,8 @@ namespace prune {
 
     CHECK(*scene.world_scene_context().sprite_sheets ==
           platformer_factory::create_default_sprite_sheets());
-    CHECK(scene.platformer_state().settings.animations ==
-          platformer_factory::create_default_animations());
+    CHECK(*scene.world_scene_context().event_bindings ==
+          platformer_factory::create_default_event_bindings());
 
     const GameObject& player = platformer_player(scene);
     REQUIRE(player.render.type == RenderType::SpriteSheet);
@@ -2782,52 +2775,99 @@ namespace prune {
               .has_value());
   }
 
-  TEST_CASE("platformer animation slots save and load with the scene",
-            "[authoring][platformer][animation]") {
+  TEST_CASE("each scene type names its player and defines its states",
+            "[authoring][state]") {
+    GridOptions grid_options{};
+
+    PlatformerScene platformer(800, 600, grid_options);
+    CHECK(platformer.player_concept_id() == platformer_ids::player_concept);
+    CHECK(platformer.state_descriptors().size() == 4);
+
+    SimpleShooterScene shooter(800, 600, grid_options);
+    CHECK(shooter.player_concept_id() == simple_shooter_ids::player_concept);
+    CHECK(shooter.state_descriptors().size() == 2);
+
+    ArtilleryScene artillery(800, 600, grid_options);
+    CHECK(artillery.player_concept_id() == artillery_ids::tank_concept);
+    CHECK(artillery.state_descriptors().size() == 3);
+
+    for (const Scene* scene : {static_cast<const Scene*>(&platformer),
+                               static_cast<const Scene*>(&shooter),
+                               static_cast<const Scene*>(&artillery)}) {
+      for (const StateDescriptor& descriptor : scene->state_descriptors()) {
+        CHECK(descriptor.owner == scene->player_concept_id());
+      }
+    }
+  }
+
+  TEST_CASE("only the platformer seeds its state bindings",
+            "[authoring][state]") {
+    GridOptions grid_options{};
+
+    PlatformerScene platformer(800, 600, grid_options);
+    platformer.new_scene();
+    CHECK_FALSE(platformer.world_scene_context().event_bindings->empty());
+
+    SimpleShooterScene shooter(800, 600, grid_options);
+    shooter.new_scene();
+    CHECK(shooter.world_scene_context().event_bindings->empty());
+
+    ArtilleryScene artillery(800, 600, grid_options);
+    artillery.new_scene();
+    CHECK(artillery.world_scene_context().event_bindings->empty());
+  }
+
+  TEST_CASE("platformer state bindings save and load with the scene",
+            "[authoring][platformer][state]") {
     GridOptions grid_options{};
     PlatformerScene scene(800, 600, grid_options);
     scene.new_scene();
     scene.on_enter();
 
-    PlatformerAnimations& animations =
-        scene.platformer_state().settings.animations;
-    animations.run.sprite = "creature-idle";
-    animations.run.frames_per_second = 20.0f;
-    animations.run.loop = false;
-    animations.jump = {};
+    EventBindingLibrary& bindings = *scene.world_scene_context().event_bindings;
+    bindings.find_state(platformer_states::running)->sprite.sprite =
+        "creature-idle";
+    bindings.find_state(platformer_states::running)->sprite.frames_per_second =
+        20.0f;
+    bindings.find_state(platformer_states::running)->sprite.loop = false;
+    bindings.find_state(platformer_states::jumping)->sprite = {};
 
-    TempFile save_file("platformer_animation_round_trip");
+    TempFile save_file("platformer_state_round_trip");
     std::string error;
     REQUIRE(scene.save_to_file(save_file.path, error));
+
+    const YAML::Node saved = YAML::LoadFile(save_file.path);
+    REQUIRE(saved["events"]["states"].IsSequence());
+    CHECK(saved["events"]["states"].size() == 4);
+    CHECK_FALSE(saved["platformer"]["animations"]);
 
     PlatformerScene loaded(800, 600, grid_options);
     REQUIRE(loaded.load_from_file(save_file.path, error));
 
-    CHECK(loaded.platformer_state().settings.animations == animations);
+    CHECK(*loaded.world_scene_context().event_bindings == bindings);
     CHECK(*loaded.world_scene_context().sprite_sheets ==
           *scene.world_scene_context().sprite_sheets);
   }
 
-  TEST_CASE("an older platformer file without animations loads and plays as "
-            "before",
-            "[authoring][platformer][animation]") {
+  TEST_CASE("a platformer file without an events section loads with no "
+            "bindings and plays the player's own look",
+            "[authoring][platformer][state]") {
     GridOptions grid_options{};
     PlatformerScene scene(800, 600, grid_options);
     scene.new_scene();
     scene.on_enter();
 
-    TempFile save_file("platformer_animation_legacy");
+    TempFile save_file("platformer_state_legacy");
     std::string error;
     REQUIRE(scene.save_to_file(save_file.path, error));
     edit_saved_scene(save_file.path, [](YAML::Node& root) {
-      root["platformer"].remove("animations");
+      root.remove("events");
       root.remove("sprite_sheets");
     });
 
     PlatformerScene loaded(800, 600, grid_options);
     REQUIRE(loaded.load_from_file(save_file.path, error));
-    CHECK(loaded.platformer_state().settings.animations ==
-          PlatformerAnimations{});
+    CHECK(loaded.world_scene_context().event_bindings->empty());
     CHECK(loaded.world_scene_context().sprite_sheets->empty());
 
     Input input;
@@ -2838,33 +2878,44 @@ namespace prune {
 
     CHECK_FALSE(
         platformer_player(loaded).runtime.sprite_sheet_override.has_value());
+    CHECK_FALSE(platformer_player(loaded).runtime.state.empty());
   }
 
-  TEST_CASE("platformer animation changes undo and redo",
-            "[authoring][platformer][animation][undo]") {
+  TEST_CASE("a platformer file keeps loading when the events section names "
+            "states it does not define",
+            "[authoring][platformer][state]") {
     GridOptions grid_options{};
     PlatformerScene scene(800, 600, grid_options);
     scene.new_scene();
     scene.on_enter();
 
-    const YAML::Node before = platformer_settings_node(scene);
-    scene.platformer_state().settings.animations.run.sprite = "creature-idle";
-    scene.record_editor_command(
-        make_scene_settings_change("Change platformer animation", before,
-                                   platformer_settings_node(scene)));
+    TempFile save_file("platformer_state_unknown");
+    std::string error;
+    REQUIRE(scene.save_to_file(save_file.path, error));
+    edit_saved_scene(save_file.path, [](YAML::Node& root) {
+      YAML::Node extra;
+      extra["id"] = "platformer.player.movement.swimming";
+      extra["sheet"] = "kenney";
+      extra["sprite"] = "creature-run";
+      root["events"]["states"].push_back(extra);
+    });
 
-    REQUIRE(scene.undo_editor_command());
-    CHECK(scene.platformer_state().settings.animations ==
-          platformer_factory::create_default_animations());
+    PlatformerScene loaded(800, 600, grid_options);
+    REQUIRE(loaded.load_from_file(save_file.path, error));
+    CHECK(loaded.world_scene_context().event_bindings->states.size() == 5);
 
-    REQUIRE(scene.redo_editor_command());
-    CHECK(scene.platformer_state().settings.animations.run.sprite ==
-          "creature-idle");
+    Input input;
+    loaded.play_runtime();
+    for (int i = 0; i < 90; ++i) {
+      loaded.update(1.0f / 60.0f, input);
+    }
+
+    CHECK(platformer_player(loaded).runtime.state == platformer_states::idle);
   }
 
-  TEST_CASE("a platformer scene plays its animations and restores the authored "
-            "look on stop",
-            "[authoring][platformer][animation]") {
+  TEST_CASE("a platformer scene plays its state sprites and restores the "
+            "authored look and state on stop",
+            "[authoring][platformer][state]") {
     GridOptions grid_options{};
     PlatformerScene scene(800, 600, grid_options);
     scene.new_scene();
@@ -2877,6 +2928,7 @@ namespace prune {
 
     scene.play_runtime();
     scene.update(k_tick, input);
+    CHECK(platformer_player(scene).runtime.state == platformer_states::falling);
     REQUIRE(platformer_player(scene).runtime.sprite_sheet_override.has_value());
     CHECK(platformer_player(scene).runtime.sprite_sheet_override->sprite ==
           "creature-fall");
@@ -2886,6 +2938,7 @@ namespace prune {
     }
 
     REQUIRE(scene.platformer_state().runtime.player_grounded);
+    CHECK(platformer_player(scene).runtime.state == platformer_states::idle);
     REQUIRE(platformer_player(scene).runtime.sprite_sheet_override.has_value());
     CHECK(platformer_player(scene).runtime.sprite_sheet_override->sprite ==
           "creature-idle");
@@ -2893,14 +2946,82 @@ namespace prune {
     scene.stop_runtime();
 
     const GameObject& stopped = platformer_player(scene);
+    CHECK(stopped.runtime.state.empty());
     CHECK_FALSE(stopped.runtime.sprite_sheet_override.has_value());
     CHECK_FALSE(stopped.runtime.flip_x);
     CHECK(stopped.runtime.frame == 0);
     CHECK(stopped.render.sprite_sheet == authored.sprite_sheet);
   }
 
-  TEST_CASE("the platformer counts its animations as users of a sheet",
-            "[authoring][platformer][animation]") {
+  TEST_CASE("reset starts the player's state again from nothing",
+            "[authoring][platformer][state]") {
+    GridOptions grid_options{};
+    PlatformerScene scene(800, 600, grid_options);
+    scene.new_scene();
+    scene.on_enter();
+
+    Input input;
+    scene.play_runtime();
+    scene.update(1.0f / 60.0f, input);
+    REQUIRE_FALSE(platformer_player(scene).runtime.state.empty());
+
+    scene.reset_runtime();
+    CHECK(platformer_player(scene).runtime.state.empty());
+    CHECK_FALSE(
+        platformer_player(scene).runtime.sprite_sheet_override.has_value());
+
+    scene.update(1.0f / 60.0f, input);
+    CHECK(platformer_player(scene).runtime.state == platformer_states::falling);
+  }
+
+  TEST_CASE("pausing holds the player's state and sprite",
+            "[authoring][platformer][state]") {
+    GridOptions grid_options{};
+    PlatformerScene scene(800, 600, grid_options);
+    scene.new_scene();
+    scene.on_enter();
+
+    Input input;
+    scene.play_runtime();
+    scene.update(1.0f / 60.0f, input);
+    const std::string state = platformer_player(scene).runtime.state;
+    const std::optional<SpriteSheetVisual> shown =
+        platformer_player(scene).runtime.sprite_sheet_override;
+
+    scene.pause_runtime();
+    for (int i = 0; i < 30; ++i) {
+      scene.update(1.0f / 60.0f, input);
+    }
+
+    CHECK(platformer_player(scene).runtime.state == state);
+    CHECK(platformer_player(scene).runtime.sprite_sheet_override == shown);
+  }
+
+  TEST_CASE("editing a state's sprite changes what the player plays",
+            "[authoring][platformer][state]") {
+    GridOptions grid_options{};
+    PlatformerScene scene(800, 600, grid_options);
+    scene.new_scene();
+    scene.on_enter();
+
+    EventBindingLibrary& bindings = *scene.world_scene_context().event_bindings;
+    const EventBindingLibrary before = bindings;
+    bindings.find_state(platformer_states::falling)->sprite.sprite =
+        "creature-idle";
+    scene.record_editor_command(
+        make_event_bindings_change("Change player sprite", before, bindings));
+
+    Input input;
+    scene.play_runtime();
+    scene.update(1.0f / 60.0f, input);
+
+    REQUIRE(platformer_player(scene).runtime.sprite_sheet_override.has_value());
+    CHECK(platformer_player(scene).runtime.sprite_sheet_override->sprite ==
+          "creature-idle");
+  }
+
+  TEST_CASE("the platformer counts its states as users of a sheet",
+            "[authoring][platformer][state]") {
     GridOptions grid_options{};
     PlatformerScene scene(800, 600, grid_options);
     scene.new_scene();
@@ -2909,18 +3030,212 @@ namespace prune {
     using Names = std::vector<std::string>;
 
     CHECK(scene.sprite_sheet_users("kenney", {}) ==
-          Names{"Platformer Player", "the Platformer idle animation",
-                "the Platformer run animation", "the Platformer jump animation",
-                "the Platformer fall animation"});
+          Names{"Platformer Player", "the Player Idle state",
+                "the Player Running state", "the Player Jumping state",
+                "the Player Falling state"});
     CHECK(scene.sprite_sheet_users("kenney", "creature-run") ==
-          Names{"the Platformer run animation"});
+          Names{"the Player Running state"});
     CHECK(scene.sprite_sheet_users("kenney", "creature-idle") ==
-          Names{"Platformer Player", "the Platformer idle animation"});
+          Names{"Platformer Player", "the Player Idle state"});
     CHECK(scene.sprite_sheet_users("kenney", "creature-other").empty());
     CHECK(scene.sprite_sheet_users("elsewhere", {}).empty());
 
-    scene.platformer_state().settings.animations.run = {};
+    scene.world_scene_context()
+        .event_bindings->find_state(platformer_states::running)
+        ->sprite = {};
     CHECK(scene.sprite_sheet_users("kenney", "creature-run").empty());
+  }
+
+  TEST_CASE("a state the scene does not define still counts as a user of a "
+            "sheet, under its id",
+            "[authoring][platformer][state]") {
+    GridOptions grid_options{};
+    PlatformerScene scene(800, 600, grid_options);
+    scene.new_scene();
+    scene.on_enter();
+
+    StateBinding* extra =
+        scene.world_scene_context().event_bindings->find_or_add_state(
+            "elsewhere.x");
+    REQUIRE(extra != nullptr);
+    extra->sprite.sheet = "kenney";
+    extra->sprite.sprite = "creature-fall";
+
+    using Names = std::vector<std::string>;
+    CHECK(scene.sprite_sheet_users("kenney", "creature-fall") ==
+          Names{"the Player Falling state", "the Player elsewhere.x state"});
+  }
+
+  TEMPLATE_TEST_CASE("an event bindings change marks dirty and undoes, redoes, "
+                     "saves and loads",
+                     "[authoring][events][undo]", PlatformerScene,
+                     ArtilleryScene, SimpleShooterScene) {
+    GridOptions grid_options{};
+    TestType scene(800, 600, grid_options);
+    scene.new_scene();
+    scene.on_enter();
+
+    const WorldSceneContext context = scene.world_scene_context();
+    REQUIRE(context.event_bindings != nullptr);
+
+    TempFile setup_save("event_bindings_change_setup");
+    std::string error;
+    REQUIRE(scene.save_to_file(setup_save.path, error));
+    CHECK_FALSE(scene.is_dirty());
+
+    const EventBindingLibrary before = *context.event_bindings;
+    StateBinding* added = context.event_bindings->find_or_add_state("test.x");
+    REQUIRE(added != nullptr);
+    added->sprite.sheet = "kenney";
+    added->sprite.sprite = "hero-run";
+    added->sprite.loop = false;
+    const EventBindingLibrary edited = *context.event_bindings;
+
+    scene.record_editor_command(
+        make_event_bindings_change("Change player sprite", before, edited));
+
+    CHECK(scene.is_dirty());
+    REQUIRE(*context.event_bindings == edited);
+
+    REQUIRE(scene.undo_editor_command());
+    CHECK(*context.event_bindings == before);
+
+    REQUIRE(scene.redo_editor_command());
+    CHECK(*context.event_bindings == edited);
+
+    TempFile redo_save("event_bindings_change_redo");
+    REQUIRE(scene.save_to_file(redo_save.path, error));
+    CHECK_FALSE(scene.is_dirty());
+
+    TestType loaded(800, 600, grid_options);
+    REQUIRE(loaded.load_from_file(redo_save.path, error));
+    CHECK(*loaded.world_scene_context().event_bindings == edited);
+
+    REQUIRE(scene.undo_editor_command());
+    CHECK(scene.is_dirty());
+
+    TempFile undo_save("event_bindings_change_undo");
+    REQUIRE(scene.save_to_file(undo_save.path, error));
+
+    TestType loaded_after_undo(800, 600, grid_options);
+    REQUIRE(loaded_after_undo.load_from_file(undo_save.path, error));
+    CHECK(*loaded_after_undo.world_scene_context().event_bindings == before);
+  }
+
+  TEMPLATE_TEST_CASE("event bindings cannot be undone while the scene is "
+                     "playing",
+                     "[authoring][events][undo]", PlatformerScene,
+                     ArtilleryScene, SimpleShooterScene) {
+    GridOptions grid_options{};
+    TestType scene(800, 600, grid_options);
+    scene.new_scene();
+    scene.on_enter();
+
+    const WorldSceneContext context = scene.world_scene_context();
+    const EventBindingLibrary before = *context.event_bindings;
+    StateBinding* added = context.event_bindings->find_or_add_state("test.x");
+    REQUIRE(added != nullptr);
+    const EventBindingLibrary edited = *context.event_bindings;
+    scene.record_editor_command(
+        make_event_bindings_change("Change player sprite", before, edited));
+
+    scene.play_runtime();
+    CHECK_FALSE(scene.undo_editor_command());
+    CHECK(*context.event_bindings == edited);
+
+    scene.stop_runtime();
+    REQUIRE(scene.undo_editor_command());
+    CHECK(*context.event_bindings == before);
+  }
+
+  TEMPLATE_TEST_CASE("a new scene resets the event bindings to its own "
+                     "defaults",
+                     "[authoring][events]", PlatformerScene, ArtilleryScene,
+                     SimpleShooterScene) {
+    GridOptions grid_options{};
+    TestType scene(800, 600, grid_options);
+    scene.new_scene();
+    scene.on_enter();
+
+    const EventBindingLibrary defaults =
+        *scene.world_scene_context().event_bindings;
+
+    TempFile save_file("event_bindings_new_scene");
+    std::string error;
+    REQUIRE(scene.save_to_file(save_file.path, error));
+    edit_saved_scene(save_file.path, [](YAML::Node& root) {
+      root["events"] = YAML::Load("{states: [{id: test.x}]}");
+    });
+    REQUIRE(scene.load_from_file(save_file.path, error));
+
+    REQUIRE(scene.world_scene_context().event_bindings->states.size() == 1);
+    REQUIRE(*scene.world_scene_context().event_bindings != defaults);
+
+    scene.new_scene();
+    CHECK(*scene.world_scene_context().event_bindings == defaults);
+  }
+
+  TEST_CASE("invalid event binding data fails to load and leaves the scene "
+            "untouched",
+            "[authoring][events]") {
+    TempFile save_file("event_bindings_invalid");
+
+    const auto fails_mentioning = [&](auto&& edit, const char* expected) {
+      GridOptions grid_options{};
+      AuthoringTestScene saver(grid_options);
+      saver.new_scene();
+      saver.on_enter();
+      [[maybe_unused]] const GameObjectId box =
+          create_authored_object(saver, "Box", 0.0f, 0.0f);
+      saver.event_bindings().states.push_back(StateBinding{"test.x", {}});
+
+      std::string error;
+      REQUIRE(saver.save_to_file(save_file.path, error));
+      edit_saved_scene(save_file.path, [&](YAML::Node& root) { edit(root); });
+
+      AuthoringTestScene loaded(grid_options);
+      loaded.new_scene();
+      loaded.on_enter();
+      const GameObjectId existing =
+          create_authored_object(loaded, "Existing", 0.0f, 0.0f);
+      loaded.event_bindings().states.push_back(StateBinding{"test.kept", {}});
+
+      CHECK_FALSE(loaded.load_from_file(save_file.path, error));
+      CHECK(error.find(expected) != std::string::npos);
+      CHECK(loaded.get_object_manager().get_by_id(existing) != nullptr);
+      CHECK(loaded.event_bindings().states.size() == 1);
+      CHECK(loaded.event_bindings().find_state("test.kept") != nullptr);
+    };
+
+    fails_mentioning(
+        [](YAML::Node& root) { root["events"] = std::string("nope"); },
+        "events is not a map");
+
+    fails_mentioning(
+        [](YAML::Node& root) { root["events"]["states"][0].remove("id"); },
+        "events.states[0].id is missing");
+  }
+
+  TEST_CASE("a file without an events section loads with no bindings",
+            "[authoring][events]") {
+    GridOptions grid_options{};
+    AuthoringTestScene saver(grid_options);
+    saver.new_scene();
+    saver.on_enter();
+    [[maybe_unused]] const GameObjectId box =
+        create_authored_object(saver, "Box", 0.0f, 0.0f);
+    saver.event_bindings().states.push_back(StateBinding{"test.x", {}});
+
+    TempFile save_file("event_bindings_absent");
+    std::string error;
+    REQUIRE(saver.save_to_file(save_file.path, error));
+    edit_saved_scene(save_file.path,
+                     [](YAML::Node& root) { root.remove("events"); });
+
+    AuthoringTestScene loaded(grid_options);
+    loaded.event_bindings().states.push_back(StateBinding{"test.kept", {}});
+    REQUIRE(loaded.load_from_file(save_file.path, error));
+    CHECK(loaded.event_bindings().empty());
   }
 
   TEST_CASE("other scenes count only objects as users of a sheet",

@@ -1,0 +1,13 @@
+#pragma once
+
+#include <string_view>
+
+namespace prune {
+
+  struct StateDescriptor {
+    std::string_view id;
+    std::string_view label;
+    std::string_view owner;
+  };
+
+} // namespace prune

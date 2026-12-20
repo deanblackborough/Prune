@@ -34,6 +34,26 @@ namespace prune {
     return nullptr;
   }
 
+  bool GameObject::authored_flip_x() const noexcept {
+    switch (render.type) {
+    case RenderType::Sprite:
+      return render.sprite.flip_x;
+
+    case RenderType::SpriteSheet:
+      return render.sprite_sheet.flip_x;
+
+    case RenderType::Rectangle:
+    case RenderType::Text:
+      break;
+    }
+
+    return false;
+  }
+
+  bool GameObject::mirrored() const noexcept {
+    return authored_flip_x() != runtime.flip_x;
+  }
+
   RectF GameObject::bounds() const noexcept {
     const float w = static_cast<float>(size.width);
     const float h = static_cast<float>(size.height);

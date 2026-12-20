@@ -1,6 +1,7 @@
 #pragma once
 
 #include <memory>
+#include <optional>
 #include <string>
 
 #include <SDL2/SDL.h>
@@ -12,6 +13,7 @@
 #include "prune/tooling/inspector.hpp"
 #include "prune/tooling/options.hpp"
 #include "prune/tooling/outliner.hpp"
+#include "prune/tooling/player_panel.hpp"
 #include "prune/tooling/sprite_sheets_panel.hpp"
 #include "prune/tooling/stats.hpp"
 
@@ -42,6 +44,7 @@ namespace prune {
     void draw_inspector(Scene& scene, SceneEditor& scene_editor,
                         SDL_Renderer* renderer);
     void draw_object_tab(Scene& scene, SceneEditor& scene_editor);
+    void request_player_tab_on_selection_change(Scene& scene);
     void draw_status_bar(Scene& scene);
     void draw_floating_windows(Scene& scene);
     void draw_scene_viewport(Scene& scene, SceneEditor& scene_editor,
@@ -51,6 +54,8 @@ namespace prune {
     void destroy_scene_render_target();
     SceneEditor& ensure_scene_editor(const Scene& scene);
 
+    enum class InspectorTab { Object, Scene, Player, Sprites };
+
     SDL_Texture* m_scene_render_target = nullptr;
     int m_scene_render_target_width = 0;
     int m_scene_render_target_height = 0;
@@ -58,6 +63,7 @@ namespace prune {
     Outliner m_outliner;
     Inspector m_inspector;
     BackgroundPanel m_background_panel;
+    PlayerPanel m_player_panel;
     SpriteSheetsPanel m_sprite_sheets_panel;
     Controls m_controls;
     CommandHistoryPanel m_command_history;
@@ -68,6 +74,9 @@ namespace prune {
     SceneType m_scene_editor_type = SceneType::SimpleShooter;
     bool m_has_scene_editor = false;
     const Scene* m_scene_editor_scene = nullptr;
+
+    GameObjectId m_previous_selected_id = k_invalid_game_object_id;
+    std::optional<InspectorTab> m_requested_tab;
 
     std::string m_file_status;
     bool m_file_status_is_error = false;

@@ -12,7 +12,9 @@
 #include "prune/scene/artillery/artillery_concepts.hpp"
 #include "prune/scene/artillery/artillery_factory.hpp"
 #include "prune/scene/artillery/artillery_ids.hpp"
+#include "prune/scene/artillery/artillery_states.hpp"
 #include "prune/scene/collision.hpp"
+#include "prune/scene/object_state.hpp"
 
 namespace prune {
 
@@ -131,6 +133,25 @@ namespace prune {
 
     update_controls(state, artillery_state, dt, input, keyboard_input_enabled);
     update_projectile(state, artillery_state, dt);
+    report_tank_states(state, artillery_state);
+  }
+
+  void ArtilleryBehaviour::report_tank_states(
+      WorldState& state, const ArtilleryState& artillery_state) const {
+    const auto report = [&](GameObjectId id, ArtilleryTurn tank) {
+      GameObject* object = state.objects.get_by_id(id);
+      if (!object) {
+        return;
+      }
+
+      report_state(object->runtime,
+                   artillery_states::tank_state(
+                       tank, artillery_state.runtime.current_turn,
+                       artillery_state.runtime.projectile_active));
+    };
+
+    report(artillery_state.player_one_id, ArtilleryTurn::PlayerOne);
+    report(artillery_state.player_two_id, ArtilleryTurn::PlayerTwo);
   }
 
   void ArtilleryBehaviour::update_controls(WorldState& state,

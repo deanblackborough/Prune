@@ -157,4 +157,12 @@ namespace prune {
         m_selected_ids.end());
   }
 
+  bool selection_changed_to_concept(GameObjectId previous_id,
+                                    const GameObject* selected,
+                                    std::string_view concept_id) noexcept {
+    return selected != nullptr && !concept_id.empty() &&
+           selected->identity.id != previous_id &&
+           selected->semantics.concept_id == concept_id;
+  }
+
 } // namespace prune

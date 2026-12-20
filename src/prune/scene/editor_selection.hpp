@@ -4,6 +4,7 @@
 
 #include <cstddef>
 #include <span>
+#include <string_view>
 #include <vector>
 
 namespace prune {
@@ -55,5 +56,10 @@ namespace prune {
   void remove_object_and_update_selection(GameObjectManager& objects,
                                           EditorSelection& selection,
                                           GameObjectId id) noexcept;
+
+  [[nodiscard]] bool
+  selection_changed_to_concept(GameObjectId previous_id,
+                               const GameObject* selected,
+                               std::string_view concept_id) noexcept;
 
 } // namespace prune

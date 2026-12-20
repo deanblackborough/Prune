@@ -32,6 +32,9 @@ namespace prune {
   constexpr float k_min_frames_per_second = 0.1f;
   constexpr float k_max_frames_per_second = 60.0f;
 
+  constexpr std::size_t k_max_event_id_length = 96;
+  constexpr std::size_t k_max_state_bindings = 64;
+
   constexpr std::string_view k_default_sprite_key = "tank-red";
   constexpr std::string_view k_default_player_simple_shooter_sprite_key =
       "tank-green";

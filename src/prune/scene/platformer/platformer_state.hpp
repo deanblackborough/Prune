@@ -1,34 +1,8 @@
 #pragma once
 
-#include <string>
-
-#include "prune/core/defaults.hpp"
 #include "prune/scene/game_object.hpp"
 
 namespace prune {
-
-  struct PlatformerAnimationSlot {
-    std::string sheet;
-    std::string sprite;
-    float frames_per_second = k_default_frames_per_second;
-    bool loop = true;
-
-    [[nodiscard]] bool empty() const noexcept {
-      return sheet.empty() || sprite.empty();
-    }
-
-    [[nodiscard]] bool
-    operator==(const PlatformerAnimationSlot&) const = default;
-  };
-
-  struct PlatformerAnimations {
-    PlatformerAnimationSlot idle;
-    PlatformerAnimationSlot run;
-    PlatformerAnimationSlot jump;
-    PlatformerAnimationSlot fall;
-
-    [[nodiscard]] bool operator==(const PlatformerAnimations&) const = default;
-  };
 
   struct PlatformerSettings {
     float move_speed = 118.0f;
@@ -43,8 +17,6 @@ namespace prune {
     // Seconds before landing where a jump press is remembered and fires
     // once grounded, instead of being dropped if pressed a frame early.
     float jump_buffer_seconds = 0.15f;
-
-    PlatformerAnimations animations{};
 
     [[nodiscard]] bool operator==(const PlatformerSettings&) const = default;
   };

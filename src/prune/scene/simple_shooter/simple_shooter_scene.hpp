@@ -28,14 +28,14 @@ namespace prune {
     [[nodiscard]] std::string_view scene_name() const noexcept override {
       return "Simple Shooter";
     }
+    [[nodiscard]] std::string_view player_concept_id() const noexcept override;
+    [[nodiscard]] std::span<const StateDescriptor>
+    state_descriptors() const noexcept override;
     [[nodiscard]] ObjectConcept
     object_concept_for(const GameObject& object) const override;
     [[nodiscard]] std::span<const SceneCreationAction>
     scene_creation_actions() const noexcept override;
     GameObjectId create_scene_object(std::string_view action_id) override;
-    [[nodiscard]] std::string_view scene_tools_label() const noexcept override {
-      return "Simple Shooter";
-    }
 
     // Exposed for SimpleShooterEditor, which owns the ImGui-facing tools and
     // inspector panels. The scene still owns the data; the editor just binds

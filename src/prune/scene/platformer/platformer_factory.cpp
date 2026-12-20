@@ -5,6 +5,7 @@
 #include "prune/core/defaults.hpp"
 #include "prune/scene/platformer/platformer_factory.hpp"
 #include "prune/scene/platformer/platformer_ids.hpp"
+#include "prune/scene/platformer/platformer_states.hpp"
 
 namespace prune::platformer_factory {
 
@@ -19,13 +20,15 @@ namespace prune::platformer_factory {
     constexpr int k_creature_row = 13;
     constexpr float k_run_frames_per_second = 12.0f;
 
-    [[nodiscard]] PlatformerAnimationSlot make_slot(std::string_view sprite,
-                                                    float frames_per_second) {
-      PlatformerAnimationSlot slot;
-      slot.sheet = std::string(k_sheet_name);
-      slot.sprite = std::string(sprite);
-      slot.frames_per_second = frames_per_second;
-      return slot;
+    [[nodiscard]] StateBinding make_binding(std::string_view state,
+                                            std::string_view sprite,
+                                            float frames_per_second) {
+      StateBinding binding;
+      binding.id = std::string(state);
+      binding.sprite.sheet = std::string(k_sheet_name);
+      binding.sprite.sprite = std::string(sprite);
+      binding.sprite.frames_per_second = frames_per_second;
+      return binding;
     }
 
   } // namespace
@@ -53,13 +56,19 @@ namespace prune::platformer_factory {
     return library;
   }
 
-  PlatformerAnimations create_default_animations() {
-    PlatformerAnimations animations;
-    animations.idle = make_slot("creature-idle", k_default_frames_per_second);
-    animations.run = make_slot("creature-run", k_run_frames_per_second);
-    animations.jump = make_slot("creature-jump", k_default_frames_per_second);
-    animations.fall = make_slot("creature-fall", k_default_frames_per_second);
-    return animations;
+  EventBindingLibrary create_default_event_bindings() {
+    EventBindingLibrary bindings;
+    bindings.states.push_back(make_binding(
+        platformer_states::idle, "creature-idle", k_default_frames_per_second));
+    bindings.states.push_back(make_binding(
+        platformer_states::running, "creature-run", k_run_frames_per_second));
+    bindings.states.push_back(make_binding(platformer_states::jumping,
+                                           "creature-jump",
+                                           k_default_frames_per_second));
+    bindings.states.push_back(make_binding(platformer_states::falling,
+                                           "creature-fall",
+                                           k_default_frames_per_second));
+    return bindings;
   }
 
   GameObject create_player() {
