@@ -34,7 +34,9 @@ reused. All the pictures in this plan show what it describes and do not fix the 
   something about the whole scene, the scene (`scene`) or its scene type (`artillery`). A scene type
   lists its own the way it lists `scene_creation_actions()` today, and names its player concept if it
   has one. An event id is `<owner>.<name>` and a state id is `<owner>.<set>.<name>`, and those ids are
-  what the scene file stores.
+  what the scene file stores. An id is an opaque key: owners contain dots, and `artillery` is a prefix
+  of `artillery.tank`, so an id cannot be split back into its parts. The descriptor's owner field is the
+  only source of grouping, and nothing parses an id.
 * **Only what a scene type really emits exists.** There are no generic events such as "any object was
   touched", so every row the editor shows can fire. The panel never lists something that cannot do
   anything.
@@ -64,8 +66,12 @@ reused. All the pictures in this plan show what it describes and do not fix the 
 * **Selecting the player selects the Player tab.** The player is the one object with a tab of its own,
   so when the selection changes to an object of the scene type's player concept, in the Outliner or by
   a click in the viewport, `Ui` selects the Player tab on the next frame. It acts on the change and not
-  on the selection, so the Object tab stays usable while the player stays selected. This is a first
-  answer to an awkward case, and it is looked at again when other objects get states.
+  on the selection, so the Object tab stays usable while the player stays selected. Only a user's
+  click counts as a change. `Ui` compares the selected object's id with the previous frame's, and
+  takes the new scene's selection as the previous id when the scene is replaced, so a new or loaded
+  scene, which selects the player itself, does not ask for the tab, and neither does Stop or Reset
+  selecting the same id again.
+  This is a first answer to an awkward case, and it is looked at again when other objects get states.
 * **Labels are terse: the entity, then the event.** A state's hooks read `Player Running:Start` and
   `Player Running:Stop`, and any other event reads `Scene:Start`, `Player:Hit` or `Enemy:Destroyed`.
   The entity is the owner's label, and a state hook adds the state's label. The wording is plain on
@@ -127,8 +133,11 @@ reused. All the pictures in this plan show what it describes and do not fix the 
   dispatcher skips it. A fade in a scene with no background image is flagged too, and runs without
   effect.
 * **New scenes are seeded to sound as they do today.** The four hard-coded mappings become seeded
-  bindings in each scene type that emitted them, so all three scenes sound as they do now. No scene is
-  seeded with a fade: a new scene has no background, so there would be nothing to fade, and the fade
+  bindings in each scene type that emitted them, so all three scenes sound as they do now, with one
+  limit. A state is sampled once at the end of a tick, so a transition that begins and ends inside one
+  tick never fires: a jump into a ceiling ends the tick falling, and an artillery shot that hits
+  terrain on its first update has no projectile in flight by the end of it, so neither plays its sound
+  where today's event would. No scene is seeded with a fade: a new scene has no background, so there would be nothing to fade, and the fade
   is there to be bound.
 * **Old scene files are not supported.** The save compatibility decision in DECISIONS.md already lets
   scene files break during this phase, and this plan adds no migration. The `platformer: animations:`
@@ -176,8 +185,8 @@ type's first event.
 
 ## Plan
 
-Slice 0 reworks built code and stands alone: the shooter and artillery players can animate once it is
-in. Slice 1 is the smallest whole case of an event, the scene's own, so it proves the pipeline before
+Slice 0 reworks built code and stands alone, in two parts: 0a is a behaviour-neutral platformer
+refactor, and the shooter and artillery players can animate once 0b is in. Slice 1 is the smallest whole case of an event, the scene's own, so it proves the pipeline before
 any existing emit site is touched. Slices 2 and 3 move today's sounds onto it, states first and then
 events. Slice 4 adds reactions.
 
@@ -187,9 +196,10 @@ box with no tag exists today.
 ![How an event travels, from the scene's behaviour through the queue and the dispatcher to the
 renderer and the audio system](images/events-plan-flow.svg)
 
-0. **Player states and the Player tab.** Descriptors for each scene type's state sets, and one pure
-   state function per scene type. The platformer's exists, the shooter's reads the player's velocity,
-   and artillery's reads whose turn it is and whether a projectile is in flight. A report function
+0. **Player states and the Player tab**, in two parts. 0a is a behaviour-neutral refactor of the
+   platformer, so a regression in its animation shows up apart from the new panel's extras, and 0b adds
+   the shooter and artillery. **0a:** Descriptors for the platformer's state set, and its one pure state
+   function, which exists today. A report function
    records the state in `ObjectRuntimeState` and says whether it changed. It emits nothing yet. `Scene`
    gains a virtual that names the player concept, beside the ones it has today. The animation slots lift
    out of `PlatformerSettings::animations` into the new bindings library: per state a sheet, a sprite,
@@ -206,17 +216,9 @@ renderer and the audio system](images/events-plan-flow.svg)
    `scene_tools_label()`, which only the tab reads, goes. The platformer's Animation section and its
    `draw_animation` code leave `tooling/platformer`, and the `platformer: animations:` key goes. The
    tab lists the states, one row each with the sprite's name, and shows the selected state's sheet,
-   sprite, speed and loop under the list. A row starts with a thumbnail of the sprite's first frame if
-   the Sprite Sheets panel's drawing of sheet images can be reused for it, and if not the thumbnails
-   wait and nothing else changes. While playing the tab marks every state a player is in, read from
-   the runtime state, so artillery's two tanks can light two rows, and artillery's tab says that its
-   bindings apply to both tanks. Edits are disabled unless Stopped. `Ui` gains a one-shot request to
-   select a tab, which it honours on the next frame, and asks for the Player tab when the selection
-   changes to an object of the scene type's player concept, in the Outliner or by a click in the
-   viewport. A new platformer scene is seeded as it is today: the `kenney` sheet, its four creature
-   sprites, and the four states bound to them. The other two scene types are not seeded, so their
-   players keep their own look until an author picks sprites. It reads like this, as information
-   rather than layout:
+   sprite, speed and loop under the list. Edits are disabled unless Stopped. A new platformer scene is
+   seeded as it is today: the `kenney` sheet, its four creature sprites, and the four states bound to
+   them. It reads like this, as information rather than layout:
 
        Platformer > Player tab
          States
@@ -233,16 +235,32 @@ renderer and the audio system](images/events-plan-flow.svg)
    states, so two rows are marked, a note says the bindings apply to both tanks, and edits are disabled
    while it plays. The small pictures are the thumbnails, if they can be reused.*
 
-   * Done means: a table of inputs and the state each should give, for each scene type; tests of the
-     report function (the first report is silent, a change is seen, the same state is not, and Stop
+   * Done means for 0a: a table of inputs and the state each should give, for the platformer; tests of
+     the report function (the first report is silent, a change is seen, the same state is not, and Stop
      starts again); the platformer's sprite-choice behaviour tests moved over to read from the
      bindings; round-trip, validation and clamp tests for the new section; a contract test of change,
-     undo, redo, save and load; a refused delete for a sheet that a state uses; a test of the check
-     that turns a selection change into a request for the Player tab (a change to a player-concept
-     object asks, the same selection again does not, and neither does any other object); and, by hand,
-     the tab bar fitting at 320 px in all three scene types, the current state marked while playing,
-     selecting the player in the Outliner and in the viewport opening the Player tab without trapping
-     the Object tab, and a click-through of the tab in all three scene types.
+     undo, redo, save and load; a refused delete for a sheet that a state uses; and, by hand, the tab
+     bar fitting at 320 px in the platformer and a click-through of its Player tab.
+
+   **0b:** The shooter's state function reads the player's velocity, and artillery's reads whose turn it
+   is and whether a projectile is in flight. Both scene types name their player concept and get
+   descriptors, so the Player tab appears for them. A row starts with a thumbnail of the sprite's first
+   frame if the Sprite Sheets panel's drawing of sheet images can be reused for it, and if not the
+   thumbnails wait and nothing else changes. While playing the tab marks every state a player is in,
+   read from the runtime state, so artillery's two tanks can light two rows, and artillery's tab says
+   that its bindings apply to both tanks. `Ui` gains a one-shot request to select a tab, which it
+   honours on the next frame, and asks for the Player tab when the selection changes to an object of
+   the scene type's player concept, in the Outliner or by a click in the viewport. The other two scene
+   types are not seeded, so their players keep their own look until an author picks sprites. The
+   artillery half of the picture above is 0b.
+
+   * Done means for 0b: a table of inputs and the state each should give, for the shooter and
+     artillery; a test of the check that turns a selection change into a request for the Player tab (a
+     change to a player-concept object asks, the same selection again does not, and neither does any
+     other object); and, by hand, the tab bar fitting at 320 px in the other two scene types, the
+     current state marked while playing, selecting the player in the Outliner and in the viewport
+     opening the Player tab without trapping the Object tab, and a click-through of the tab in all
+     three scene types.
 1. **Scene events and the Events tab.** The whole pipeline on its smallest case: events that belong to
    the scene, with no subject, no state and no existing emit site to move.
    * Event descriptors (id, label, owner), with the scene as an owner. The shared scene layer defines
@@ -254,7 +272,10 @@ renderer and the audio system](images/events-plan-flow.svg)
      is Play from Stopped and Reset, since Reset is the same thing again, and not when a Paused scene
      resumes. `WorldScene::play_runtime()` is `noexcept` and a queue push can allocate, so it sets a
      flag and the scene emits the event at the start of its next `update()`. Stop clears the flag with
-     the queue.
+     the queue. A frame can render before any tick runs, and Stop and Reset have already put the
+     background back to opaque, so the first frame would show it fully before the fade's `from` applies.
+     The scene therefore reports that a start is pending, and `App` runs one tick before rendering when
+     it does.
    * The bindings library gains an event list: an event id and its reactions. The reaction type is a
      `std::variant` with one alternative for now, `FadeBackground {from_alpha, to_alpha, seconds}`,
      with a scene-file form, validation and limits. Proposed limits in `defaults.hpp`: alpha 0 to 1,
@@ -267,7 +288,10 @@ renderer and the audio system](images/events-plan-flow.svg)
      Reset. A fade started while another runs replaces it. A pure `advance_fade(fade, dt)` does the
      stepping, in the manner of `advance_animation`, and the scene calls it only while playing.
    * `SceneRenderer::draw_background` applies the alpha to the cached texture on every frame, back to
-     opaque when no fade runs because the texture outlives the frame, and skips the draw at zero.
+     opaque when no fade runs because the texture outlives the frame, and skips the draw at zero. The
+     shipped backgrounds are RGB PNGs with no alpha channel, which SDL loads with no blending, and SDL
+     ignores the alpha on such a texture, so `background_texture()` sets `SDL_BLENDMODE_BLEND` when it
+     creates the texture.
    * The Events tab arrives beside the Player tab, so the tab bar becomes Object, Scene, Player, Events
      and Sprites. It lists the scene's events, each with a list of reactions. A reaction is a row with
      its type, its fields, a Test button and a remove button, and the row widget is shared with the
@@ -300,7 +324,8 @@ renderer and the audio system](images/events-plan-flow.svg)
      round-trip, validation and clamp tests for the event list; a contract test of change, undo, redo,
      save, load and refusal while running; tests that Stop and Reset clear the effect state and that a
      preview advances while Stopped, clears itself and is cleared by Play; and, by hand in all three
-     scene types, pick a background, bind the fade to `Scene:Start` and press Play to see it fade,
+     scene types, pick a background (`tile-pattern.png` too, which has no alpha channel), bind the fade
+     to `Scene:Start` and press Play to see it fade,
      then Pause to hold it, Reset to run it again, Stop to restore the background and Test to see it
      while Stopped, with the Events tab fitting at 320 px.
 2. **State hooks and Play sound.** `SceneEvent` gains a subject (a `GameObjectId`). The report function
@@ -309,6 +334,8 @@ renderer and the audio system](images/events-plan-flow.svg)
    type gains `PlaySound {name}`, so scene events can play a sound too. The sound plumbing arrives
    with it: a sound list (`list_sounds`, beside `list_sheet_images`), `AudioSystem::play(name)`,
    `init_audio` loading every WAV it finds, and `App` draining the sound requests the scene holds.
+   Sounds are keyed by file name from here, and the three mappings that stay until slice 3 switch from
+   the `sound_ids` ids to those names at the same time, so each WAV is loaded once.
    `player_jumped` and artillery's `player_fired` stop being events: their emit sites go, along with
    the `player_jumped` mapping, and a new platformer scene is seeded with a jump sound on
    `Player Jumping:Start` and a new artillery scene with a shot sound on `Tank Shot in flight:Start`.
