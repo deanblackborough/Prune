@@ -411,7 +411,12 @@ renderer and the audio system](images/events-plan-flow.svg)
    own slot in the effects, so a flash can play over a held fade, and a flash that finishes or a
    preview that ends never clears it. Cover HUD is off by default: the
    overlay is then drawn under the camera-anchored objects, so a damage flash leaves the HUD readable,
-   and with it on the overlay is drawn over everything. A one-shot animation writes the same
+   and with it on the overlay is drawn over everything. Shake screen has a strength in pixels and a
+   time; it is a fixed function of how long it has run (a jolt along x that starts at full strength,
+   then a wobble in both directions that shrinks linearly to nothing), so it looks the same at any
+   frame rate and can be tested exactly. It moves the camera the world is drawn with, so the
+   background and the world shake and the camera-anchored HUD stays still; it clears itself, and a new
+   shake replaces a running one. A one-shot animation writes the same
    `sprite_sheet_override` as a state's sprite and wins until it finishes, and it needs a subject, so
    it is not offered on the scene's events or on events about runtime objects, such as an enemy
    destroyed. Spawning an object is not here, because it needs prefabs.

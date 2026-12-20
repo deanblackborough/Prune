@@ -51,6 +51,8 @@ namespace {
         .seconds = 4.5f,
         .cover_hud = true,
     });
+    started.reactions.push_back(
+        ShakeScreen{.strength = 12.5f, .seconds = 0.75f});
     library.events.push_back(started);
 
     EventBinding bare_event;
@@ -298,7 +300,7 @@ TEST_CASE("the events section lists each event with its reactions in order",
 
   const YAML::Node reactions = events[0]["reactions"];
   REQUIRE(reactions.IsSequence());
-  REQUIRE(reactions.size() == 4);
+  REQUIRE(reactions.size() == 5);
   CHECK(reactions[0]["type"].as<std::string>() == "fade_background");
   CHECK(reactions[0]["from"].as<float>() == 0.25f);
   CHECK(reactions[0]["to"].as<float>() == 1.0f);
@@ -374,6 +376,46 @@ TEST_CASE(
   CHECK(reaction["to"].as<float>() == 0.75f);
   CHECK(reaction["seconds"].as<float>() == 4.5f);
   CHECK(reaction["cover_hud"].as<bool>());
+}
+
+TEST_CASE("a shake is saved with its strength and time",
+          "[events][serializer]") {
+  const YAML::Node root = saved_root(make_library());
+  const YAML::Node reaction = root["events"]["events"][0]["reactions"][4];
+
+  CHECK(reaction["type"].as<std::string>() == "shake_screen");
+  CHECK(reaction["strength"].as<float>() == 12.5f);
+  CHECK(reaction["seconds"].as<float>() == 0.75f);
+  CHECK_FALSE(reaction["color"].IsDefined());
+  CHECK_FALSE(reaction["cover_hud"].IsDefined());
+}
+
+TEST_CASE("a shake's values are clamped on load", "[events][serializer]") {
+  YAML::Node root = saved_root(make_library());
+  YAML::Node reaction = root["events"]["events"][0]["reactions"][4];
+  reaction["strength"] = std::string("5000");
+  reaction["seconds"] = std::string("-1");
+
+  EventBindingLibrary loaded;
+  std::string error;
+  REQUIRE(EventBindingsSerializer::load_from_node(root, loaded, error));
+
+  const ShakeScreen shake =
+      std::get<ShakeScreen>(loaded.events[0].reactions[4]);
+  CHECK(shake.strength == k_max_shake_pixels);
+  CHECK(shake.seconds == k_min_shake_seconds);
+}
+
+TEST_CASE("a shake with missing keys loads the defaults",
+          "[events][serializer]") {
+  const YAML::Node root = YAML::Load(
+      "events: {events: [{id: a, reactions: [{type: shake_screen}]}]}");
+
+  EventBindingLibrary loaded;
+  std::string error;
+  REQUIRE(EventBindingsSerializer::load_from_node(root, loaded, error));
+  REQUIRE(loaded.events[0].reactions.size() == 1);
+  CHECK(std::get<ShakeScreen>(loaded.events[0].reactions[0]) == ShakeScreen{});
 }
 
 TEST_CASE("a screen fade's values are clamped on load",
@@ -604,6 +646,20 @@ TEST_CASE("invalid event list data fails to load and leaves the library "
             std::string(".inf");
       },
       "events.events[0].reactions[3].seconds");
+
+  fails_mentioning(
+      [](YAML::Node& root) {
+        root["events"]["events"][0]["reactions"][4]["strength"] =
+            std::string(".nan");
+      },
+      "events.events[0].reactions[4].strength");
+
+  fails_mentioning(
+      [](YAML::Node& root) {
+        root["events"]["events"][0]["reactions"][4]["seconds"] =
+            std::string(".inf");
+      },
+      "events.events[0].reactions[4].seconds");
 
   fails_mentioning(
       [](YAML::Node& root) {

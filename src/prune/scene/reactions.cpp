@@ -26,6 +26,7 @@ namespace prune {
             [](const PlaySound&) { return play_sound_kind; },
             [](const FlashScreen&) { return flash_screen_kind; },
             [](const FadeScreen&) { return fade_screen_kind; },
+            [](const ShakeScreen&) { return shake_screen_kind; },
         },
         reaction);
   }
@@ -54,6 +55,10 @@ namespace prune {
       return Reaction{FadeScreen{}};
     }
 
+    if (kind_id == shake_screen_kind) {
+      return Reaction{ShakeScreen{}};
+    }
+
     return std::nullopt;
   }
 
@@ -77,6 +82,15 @@ namespace prune {
         std::clamp(fade.to_alpha, k_min_fade_alpha, k_max_fade_alpha);
     clamped.seconds =
         std::clamp(fade.seconds, k_min_fade_seconds, k_max_fade_seconds);
+    return clamped;
+  }
+
+  ShakeScreen clamp_shake(const ShakeScreen& shake) noexcept {
+    ShakeScreen clamped = shake;
+    clamped.strength =
+        std::clamp(shake.strength, k_min_shake_pixels, k_max_shake_pixels);
+    clamped.seconds =
+        std::clamp(shake.seconds, k_min_shake_seconds, k_max_shake_seconds);
     return clamped;
   }
 

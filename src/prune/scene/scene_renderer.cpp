@@ -432,12 +432,38 @@ namespace prune {
                      &layout->rotation_center, SDL_FLIP_NONE);
   }
 
+  namespace {
+
+    [[nodiscard]] SceneCamera shaken_camera(const SceneCamera& camera,
+                                            const SceneEffects& effects) {
+      SceneCamera shaken = camera;
+
+      if (!effects.shake) {
+        return shaken;
+      }
+
+      const ShakeOffset offset = shake_offset(*effects.shake);
+      Camera& active = shaken.active();
+      const float zoom = std::max(active.zoom, 0.01f);
+
+      active.x -= offset.x / zoom;
+      active.y -= offset.y / zoom;
+
+      return shaken;
+    }
+
+  } // namespace
+
   void SceneRenderer::render(SDL_Renderer* renderer, const Scene& scene,
-                             const SceneState& state, const SceneCamera& camera,
+                             const SceneState& state,
+                             const SceneCamera& unshaken_camera,
                              const GridOptions& grid_options) {
     if (!state.editor.viewport.has_area()) {
       return;
     }
+
+    const SceneCamera camera =
+        shaken_camera(unshaken_camera, state.world.effects);
 
     draw_background(renderer, scene, state, camera);
     draw_grid(renderer, state.editor.viewport, camera, grid_options);

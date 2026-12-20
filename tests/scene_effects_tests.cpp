@@ -499,6 +499,212 @@ TEST_CASE("a screen fade starts black, clear to opaque, and under the HUD",
   CHECK_FALSE(fade.cover_hud);
 }
 
+TEST_CASE("a shake's values are clamped when it starts", "[effects][shake]") {
+  SceneEffects effects;
+  start_screen_shake(effects, ShakeScreen{.strength = 500.0f, .seconds = 0.0f},
+                     false);
+
+  REQUIRE(effects.shake.has_value());
+  CHECK(effects.shake->strength == k_max_shake_pixels);
+  CHECK(effects.shake->seconds == k_min_shake_seconds);
+  CHECK(effects.shake->elapsed == 0.0f);
+  CHECK_FALSE(effects.shake->preview);
+
+  start_screen_shake(effects, ShakeScreen{.strength = -3.0f, .seconds = 900.0f},
+                     false);
+  CHECK(effects.shake->strength == k_min_shake_pixels);
+  CHECK(effects.shake->seconds == k_max_shake_seconds);
+}
+
+TEST_CASE("a shake starts with a full-strength jolt along x",
+          "[effects][shake]") {
+  const ScreenShake shake{.strength = 10.0f, .seconds = 1.0f};
+  const ShakeOffset offset = shake_offset(shake);
+
+  CHECK(offset.x == 10.0f);
+  CHECK(offset.y == Approx(10.0f * std::cos(k_shake_y_phase_radians)));
+}
+
+TEST_CASE("a shake is a fixed function of how long it has run",
+          "[effects][shake]") {
+  const ScreenShake halfway{
+      .strength = 10.0f, .seconds = 1.0f, .elapsed = 0.5f};
+  const ShakeOffset offset = shake_offset(halfway);
+
+  CHECK(offset.x == Approx(-5.0f).margin(0.001));
+  CHECK(offset.y ==
+        Approx(-5.0f * std::cos(k_shake_y_phase_radians)).margin(0.001));
+  CHECK(shake_offset(halfway) == offset);
+}
+
+TEST_CASE("a shake never leaves its shrinking envelope", "[effects][shake]") {
+  ScreenShake shake{.strength = 20.0f, .seconds = 2.0f};
+
+  for (int step = 0; step < 200; ++step) {
+    shake.elapsed = static_cast<float>(step) * 0.01f;
+    const float envelope = shake.strength * (1.0f - shake.elapsed / 2.0f);
+    const ShakeOffset offset = shake_offset(shake);
+
+    CHECK(std::abs(offset.x) <= envelope + 0.001f);
+    CHECK(std::abs(offset.y) <= envelope + 0.001f);
+  }
+}
+
+TEST_CASE("a shake's offset does not depend on how the time was sliced",
+          "[effects][shake]") {
+  SceneEffects steps;
+  SceneEffects once;
+  start_screen_shake(steps, ShakeScreen{.strength = 12.0f, .seconds = 2.0f},
+                     false);
+  start_screen_shake(once, ShakeScreen{.strength = 12.0f, .seconds = 2.0f},
+                     false);
+
+  for (int i = 0; i < 10; ++i) {
+    advance_effects(steps, 0.05f);
+  }
+  advance_effects(once, 0.5f);
+
+  const ShakeOffset a = shake_offset(*steps.shake);
+  const ShakeOffset b = shake_offset(*once.shake);
+  CHECK(a.x == Approx(b.x).margin(0.01));
+  CHECK(a.y == Approx(b.y).margin(0.01));
+}
+
+TEST_CASE("a shake ends and clears itself, even on a long or negative frame",
+          "[effects][shake]") {
+  SceneEffects effects;
+  start_screen_shake(effects, ShakeScreen{.seconds = 1.0f}, false);
+
+  advance_effects(effects, 0.5f);
+  CHECK(effects.shake.has_value());
+
+  advance_effects(effects, -3.0f);
+  REQUIRE(effects.shake.has_value());
+  CHECK(effects.shake->elapsed == 0.5f);
+
+  advance_effects(effects, 0.5f);
+  CHECK(effects == SceneEffects{});
+
+  start_screen_shake(effects, ShakeScreen{.seconds = 1.0f}, false);
+  advance_effects(effects, 1000.0f);
+  CHECK(effects == SceneEffects{});
+
+  const ScreenShake finished{
+      .strength = 10.0f, .seconds = 1.0f, .elapsed = 1.0f};
+  CHECK(shake_finished(finished));
+  CHECK(shake_offset(finished) == ShakeOffset{});
+}
+
+TEST_CASE("a new shake replaces a running one", "[effects][shake]") {
+  SceneEffects effects;
+  start_screen_shake(effects, ShakeScreen{.strength = 10.0f, .seconds = 2.0f},
+                     false);
+  advance_effects(effects, 1.5f);
+
+  start_screen_shake(effects, ShakeScreen{.strength = 30.0f, .seconds = 1.0f},
+                     false);
+
+  REQUIRE(effects.shake.has_value());
+  CHECK(effects.shake->strength == 30.0f);
+  CHECK(effects.shake->seconds == 1.0f);
+  CHECK(effects.shake->elapsed == 0.0f);
+}
+
+TEST_CASE("a preview shake keeps the scene updating and then clears itself",
+          "[effects][shake][preview]") {
+  SceneEffects effects;
+  start_screen_shake(effects, ShakeScreen{.seconds = 1.0f}, true);
+  CHECK(has_preview_effect(effects));
+
+  advance_effects(effects, 0.5f);
+  CHECK(has_preview_effect(effects));
+
+  advance_effects(effects, 0.5f);
+  CHECK(effects == SceneEffects{});
+  CHECK_FALSE(has_preview_effect(effects));
+
+  start_screen_shake(effects, ShakeScreen{.seconds = 1.0f}, false);
+  CHECK_FALSE(has_preview_effect(effects));
+}
+
+TEST_CASE("a shake runs alongside the fades and the flash without clearing "
+          "them",
+          "[effects][shake][flash][fade][screenfade]") {
+  SceneEffects effects = started_fade(0.0f, 1.0f, 10.0f);
+  start_screen_fade(effects, FadeScreen{.seconds = 2.0f}, false);
+  start_screen_flash(effects, FlashScreen{.seconds = 5.0f}, false);
+  start_screen_shake(effects, ShakeScreen{.seconds = 0.5f}, false);
+
+  advance_effects(effects, 1.0f);
+
+  CHECK_FALSE(effects.shake.has_value());
+  CHECK(effects.flash.has_value());
+  CHECK(effects.screen_fade.has_value());
+  CHECK(effects.background_fade.has_value());
+
+  start_screen_shake(effects, ShakeScreen{.seconds = 5.0f}, true);
+  advance_effects(effects, 1.0f);
+  CHECK(effects.shake.has_value());
+  CHECK(effects.screen_fade.has_value());
+}
+
+TEST_CASE("a finished preview shake leaves a held screen fade alone",
+          "[effects][shake][screenfade][preview]") {
+  SceneEffects effects;
+  start_screen_fade(effects, FadeScreen{.seconds = 1.0f}, false);
+  start_screen_shake(effects, ShakeScreen{.seconds = 0.5f}, true);
+
+  advance_effects(effects, 1.0f);
+
+  CHECK_FALSE(effects.shake.has_value());
+  REQUIRE(effects.screen_fade.has_value());
+  CHECK(fade_alpha(effects.screen_fade->fade) == 1.0f);
+  CHECK_FALSE(has_preview_effect(effects));
+}
+
+TEST_CASE("applying a shake reaction starts the shake", "[effects][reaction]") {
+  SceneEffects effects;
+  SoundRequestQueue sounds;
+
+  apply_reaction({effects, sounds},
+                 Reaction{ShakeScreen{.strength = 20.0f, .seconds = 1.5f}},
+                 false);
+
+  REQUIRE(effects.shake.has_value());
+  CHECK(effects.shake->strength == 20.0f);
+  CHECK(effects.shake->seconds == 1.5f);
+  CHECK_FALSE(effects.shake->preview);
+  CHECK_FALSE(effects.flash.has_value());
+  CHECK_FALSE(effects.screen_fade.has_value());
+  CHECK_FALSE(effects.background_fade.has_value());
+  CHECK(sounds.pending().empty());
+
+  apply_reaction({effects, sounds}, Reaction{ShakeScreen{}}, true);
+  CHECK(effects.shake->preview);
+}
+
+TEST_CASE("the shake reaction is listed, labelled and made by its kind",
+          "[effects][reaction]") {
+  CHECK(reaction_kind_id(Reaction{ShakeScreen{}}) == "shake_screen");
+  CHECK(reaction_label(Reaction{ShakeScreen{}}) == "Shake screen");
+
+  const std::optional<Reaction> made = make_default_reaction("shake_screen");
+  REQUIRE(made.has_value());
+  CHECK(std::get<ShakeScreen>(*made) == ShakeScreen{});
+
+  CHECK(std::ranges::find(reaction_kinds, shake_screen_kind,
+                          &ReactionKind::id) != reaction_kinds.end());
+}
+
+TEST_CASE("a shake starts as a short, small jolt", "[effects][shake]") {
+  const ShakeScreen shake;
+
+  CHECK(shake.strength == k_default_shake_pixels);
+  CHECK(shake.seconds == k_default_shake_seconds);
+  CHECK(shake.strength >= k_min_shake_pixels);
+  CHECK(shake.strength <= k_max_shake_pixels);
+}
+
 TEST_CASE("a unit value maps to a colour or alpha byte", "[effects][alpha]") {
   CHECK(unit_to_byte(0.0f) == 0);
   CHECK(unit_to_byte(1.0f) == 255);

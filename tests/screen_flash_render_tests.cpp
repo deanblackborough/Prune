@@ -62,6 +62,14 @@ namespace {
       start_screen_fade(m_state.world.effects, fade, false);
     }
 
+    void shake(const ShakeScreen& shake) {
+      start_screen_shake(m_state.world.effects, shake, false);
+    }
+
+    [[nodiscard]] const SceneEffects& effects() const {
+      return m_state.world.effects;
+    }
+
     void advance(float dt) { advance_effects(m_state.world.effects, dt); }
 
     void render() {
@@ -268,4 +276,42 @@ TEST_CASE("a flash draws over a screen fade, and each follows its own HUD "
 
   check_pixel(scene.pixel_at(k_empty_pixel), 128, 128, 128, 2);
   check_pixel(scene.pixel_at(k_hud_pixel), 128, 255, 128, 2);
+}
+
+TEST_CASE("a shake moves the world and leaves the HUD where it is",
+          "[render][shake]") {
+  constexpr SDL_Point shaken_world_pixel{52, 46};
+
+  RenderedScene scene;
+  scene.shake(ShakeScreen{.strength = 8.0f, .seconds = 1.0f});
+  scene.render();
+
+  check_pixel(scene.pixel_at(k_world_pixel), 80, 80, 80);
+  check_pixel(scene.pixel_at(shaken_world_pixel), 255, 0, 0);
+  check_pixel(scene.pixel_at(k_hud_pixel), 0, 255, 0);
+}
+
+TEST_CASE("a finished shake draws the world back in place", "[render][shake]") {
+  constexpr SDL_Point shaken_world_pixel{52, 46};
+
+  RenderedScene scene;
+  scene.shake(ShakeScreen{.strength = 8.0f, .seconds = 0.5f});
+  scene.advance(2.0f);
+  scene.render();
+
+  check_pixel(scene.pixel_at(k_world_pixel), 255, 0, 0);
+  check_pixel(scene.pixel_at(shaken_world_pixel), 80, 80, 80);
+  check_pixel(scene.pixel_at(k_hud_pixel), 0, 255, 0);
+}
+
+TEST_CASE("drawing a shake does not advance it", "[render][shake]") {
+  RenderedScene scene;
+  scene.shake(ShakeScreen{.strength = 8.0f, .seconds = 1.0f});
+
+  scene.render();
+  scene.render();
+  scene.render();
+
+  REQUIRE(scene.effects().shake.has_value());
+  CHECK(scene.effects().shake->elapsed == 0.0f);
 }

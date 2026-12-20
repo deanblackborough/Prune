@@ -3711,6 +3711,86 @@ namespace prune {
     CHECK(scene.effects() == SceneEffects{});
   }
 
+  TEST_CASE("a shake bound to an event starts when it fires and runs out",
+            "[authoring][events][shake]") {
+    GridOptions grid_options{};
+    AuthoringTestScene scene(grid_options);
+    scene.on_enter();
+    scene.emit_on_update("test.thing");
+
+    EventBinding* binding =
+        scene.event_bindings().find_or_add_event("test.thing");
+    REQUIRE(binding != nullptr);
+    binding->reactions.push_back(
+        ShakeScreen{.strength = 10.0f, .seconds = 1.0f});
+
+    scene.play_runtime();
+    static_cast<void>(tick(scene, 0.1f));
+    REQUIRE(scene.effects().shake.has_value());
+    CHECK_FALSE(scene.effects().shake->preview);
+    CHECK(scene.effects().shake->elapsed == 0.0f);
+
+    scene.emit_on_update("");
+    static_cast<void>(tick(scene, 0.25f));
+    CHECK(scene.effects().shake->elapsed == Approx(0.25f));
+
+    scene.pause_runtime();
+    static_cast<void>(tick(scene, 0.5f));
+    CHECK(scene.effects().shake->elapsed == Approx(0.25f));
+
+    scene.play_runtime();
+    static_cast<void>(tick(scene, 1.0f));
+    CHECK_FALSE(scene.effects().shake.has_value());
+  }
+
+  TEST_CASE("a shake previews while Stopped, clears itself, and Play clears it",
+            "[authoring][events][shake][preview]") {
+    GridOptions grid_options{};
+    AuthoringTestScene scene(grid_options);
+    scene.on_enter();
+    REQUIRE_FALSE(scene.needs_continuous_updates());
+
+    scene.preview_reaction(ShakeScreen{.seconds = 1.0f});
+    REQUIRE(scene.effects().shake.has_value());
+    CHECK(scene.effects().shake->preview);
+    CHECK(scene.needs_continuous_updates());
+
+    static_cast<void>(tick(scene, 0.5f));
+    CHECK(scene.effects().shake.has_value());
+    CHECK(scene.runtime_stopped());
+
+    static_cast<void>(tick(scene, 0.5f));
+    CHECK(scene.effects() == SceneEffects{});
+    CHECK_FALSE(scene.needs_continuous_updates());
+
+    scene.preview_reaction(ShakeScreen{.seconds = 1.0f});
+    scene.play_runtime();
+    CHECK(scene.effects() == SceneEffects{});
+  }
+
+  TEST_CASE("Stop and Reset clear a shake, and one cannot be previewed while "
+            "the scene plays",
+            "[authoring][events][shake][preview]") {
+    GridOptions grid_options{};
+    AuthoringTestScene scene(grid_options);
+    scene.on_enter();
+
+    scene.preview_reaction(ShakeScreen{.seconds = 5.0f});
+    scene.stop_runtime();
+    CHECK(scene.effects() == SceneEffects{});
+
+    scene.preview_reaction(ShakeScreen{.seconds = 5.0f});
+    scene.reset_runtime();
+    CHECK(scene.effects() == SceneEffects{});
+
+    scene.preview_reaction(ShakeScreen{.seconds = 5.0f});
+    CHECK(scene.effects() == SceneEffects{});
+
+    scene.pause_runtime();
+    scene.preview_reaction(ShakeScreen{.seconds = 5.0f});
+    CHECK(scene.effects() == SceneEffects{});
+  }
+
   TEST_CASE("a preview does not hold up the scene's own start",
             "[authoring][events][fade][preview]") {
     GridOptions grid_options{};

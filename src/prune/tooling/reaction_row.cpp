@@ -20,6 +20,7 @@ namespace prune::tooling {
     constexpr ImVec4 k_warning_color = ImVec4(1.0f, 0.65f, 0.3f, 1.0f);
     constexpr float k_alpha_drag_speed = 0.005f;
     constexpr float k_seconds_drag_speed = 0.05f;
+    constexpr float k_pixels_drag_speed = 0.25f;
 
     void track_edit(const ReactionRowContext& context,
                     ReactionRowResult& result) {
@@ -86,6 +87,23 @@ namespace prune::tooling {
                  k_min_flash_seconds, k_max_flash_seconds, "%.2f", context,
                  result);
       draw_cover_hud_row(flash.cover_hud, context, result);
+
+      imgui::property_table::end();
+    }
+
+    void draw_shake_fields(ShakeScreen& shake,
+                           const ReactionRowContext& context,
+                           ReactionRowResult& result) {
+      if (!imgui::property_table::begin("##shake_fields")) {
+        return;
+      }
+
+      drag_field("Strength (px)", "##strength", shake.strength,
+                 k_pixels_drag_speed, k_min_shake_pixels, k_max_shake_pixels,
+                 "%.1f", context, result);
+      drag_field("Over (s)", "##seconds", shake.seconds, k_seconds_drag_speed,
+                 k_min_shake_seconds, k_max_shake_seconds, "%.2f", context,
+                 result);
 
       imgui::property_table::end();
     }
@@ -244,6 +262,9 @@ namespace prune::tooling {
                    },
                    [&](FadeScreen& fade) {
                      draw_screen_fade_fields(fade, context, result);
+                   },
+                   [&](ShakeScreen& shake) {
+                     draw_shake_fields(shake, context, result);
                    },
                },
                reaction);

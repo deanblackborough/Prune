@@ -37,11 +37,28 @@ namespace prune {
     [[nodiscard]] bool operator==(const ScreenFlash&) const = default;
   };
 
+  struct ScreenShake {
+    float strength = k_default_shake_pixels;
+    float seconds = k_default_shake_seconds;
+    float elapsed = 0.0f;
+    bool preview = false;
+
+    [[nodiscard]] bool operator==(const ScreenShake&) const = default;
+  };
+
+  struct ShakeOffset {
+    float x = 0.0f;
+    float y = 0.0f;
+
+    [[nodiscard]] bool operator==(const ShakeOffset&) const = default;
+  };
+
   struct SceneEffects {
     float background_alpha = 1.0f;
     std::optional<AlphaFade> background_fade;
     std::optional<ScreenFade> screen_fade;
     std::optional<ScreenFlash> flash;
+    std::optional<ScreenShake> shake;
 
     [[nodiscard]] bool operator==(const SceneEffects&) const = default;
   };
@@ -63,6 +80,13 @@ namespace prune {
   [[nodiscard]] bool flash_finished(const ScreenFlash& flash) noexcept;
 
   void start_screen_flash(SceneEffects& effects, const FlashScreen& flash,
+                          bool preview) noexcept;
+
+  [[nodiscard]] bool shake_finished(const ScreenShake& shake) noexcept;
+
+  [[nodiscard]] ShakeOffset shake_offset(const ScreenShake& shake) noexcept;
+
+  void start_screen_shake(SceneEffects& effects, const ShakeScreen& shake,
                           bool preview) noexcept;
 
   void advance_effects(SceneEffects& effects, float dt) noexcept;

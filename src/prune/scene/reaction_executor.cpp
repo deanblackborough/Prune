@@ -18,6 +18,9 @@ namespace prune {
             [&](const FadeScreen& fade) {
               start_screen_fade(targets.effects, fade, preview);
             },
+            [&](const ShakeScreen& shake) {
+              start_screen_shake(targets.effects, shake, preview);
+            },
         },
         reaction);
   }

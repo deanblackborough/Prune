@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <numbers>
 
 namespace prune {
 
@@ -81,6 +82,38 @@ namespace prune {
     };
   }
 
+  bool shake_finished(const ScreenShake& shake) noexcept {
+    return shake.elapsed >= shake.seconds;
+  }
+
+  ShakeOffset shake_offset(const ScreenShake& shake) noexcept {
+    if (shake_finished(shake)) {
+      return ShakeOffset{};
+    }
+
+    constexpr float two_pi = 2.0f * std::numbers::pi_v<float>;
+    const float remaining = 1.0f - shake.elapsed / shake.seconds;
+    const float amplitude = shake.strength * remaining;
+
+    return ShakeOffset{
+        .x = amplitude * std::cos(two_pi * k_shake_x_hertz * shake.elapsed),
+        .y = amplitude * std::cos(two_pi * k_shake_y_hertz * shake.elapsed +
+                                  k_shake_y_phase_radians),
+    };
+  }
+
+  void start_screen_shake(SceneEffects& effects, const ShakeScreen& shake,
+                          bool preview) noexcept {
+    const ShakeScreen clamped = clamp_shake(shake);
+
+    effects.shake = ScreenShake{
+        .strength = clamped.strength,
+        .seconds = clamped.seconds,
+        .elapsed = 0.0f,
+        .preview = preview,
+    };
+  }
+
   namespace {
 
     void advance_background_fade(SceneEffects& effects, float dt) noexcept {
@@ -132,18 +165,32 @@ namespace prune {
       }
     }
 
+    void advance_screen_shake(SceneEffects& effects, float dt) noexcept {
+      if (!effects.shake) {
+        return;
+      }
+
+      effects.shake->elapsed += std::max(dt, 0.0f);
+
+      if (shake_finished(*effects.shake)) {
+        effects.shake.reset();
+      }
+    }
+
   } // namespace
 
   void advance_effects(SceneEffects& effects, float dt) noexcept {
     advance_background_fade(effects, dt);
     advance_screen_fade(effects, dt);
     advance_screen_flash(effects, dt);
+    advance_screen_shake(effects, dt);
   }
 
   bool has_preview_effect(const SceneEffects& effects) noexcept {
     return (effects.background_fade && effects.background_fade->preview) ||
            (effects.screen_fade && effects.screen_fade->fade.preview) ||
-           (effects.flash && effects.flash->preview);
+           (effects.flash && effects.flash->preview) ||
+           (effects.shake && effects.shake->preview);
   }
 
   std::uint8_t unit_to_byte(float value) noexcept {
