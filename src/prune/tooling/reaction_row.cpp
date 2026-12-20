@@ -1,6 +1,7 @@
 #include "prune/tooling/reaction_row.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <string>
 
@@ -47,6 +48,30 @@ namespace prune::tooling {
       return changed;
     }
 
+    void draw_color_row(std::array<float, 3>& color,
+                        const ReactionRowContext& context,
+                        ReactionRowResult& result) {
+      float edited[3] = {color[0], color[1], color[2]};
+
+      if (imgui::property_table::color3("Colour", "##color", edited)) {
+        for (std::size_t i = 0; i < color.size(); ++i) {
+          if (std::isfinite(edited[i])) {
+            color[i] = std::clamp(edited[i], 0.0f, 1.0f);
+          }
+        }
+      }
+
+      track_edit(context, result);
+    }
+
+    void draw_cover_hud_row(bool& cover_hud, const ReactionRowContext& context,
+                            ReactionRowResult& result) {
+      if (imgui::property_table::checkbox("Cover HUD", "##cover_hud",
+                                          cover_hud)) {
+        result.finished_edit = context.before;
+      }
+    }
+
     void draw_flash_fields(FlashScreen& flash,
                            const ReactionRowContext& context,
                            ReactionRowResult& result) {
@@ -54,28 +79,33 @@ namespace prune::tooling {
         return;
       }
 
-      float color[3] = {flash.color[0], flash.color[1], flash.color[2]};
-
-      if (imgui::property_table::color3("Colour", "##flash_color", color)) {
-        for (std::size_t i = 0; i < flash.color.size(); ++i) {
-          if (std::isfinite(color[i])) {
-            flash.color[i] = std::clamp(color[i], 0.0f, 1.0f);
-          }
-        }
-      }
-
-      track_edit(context, result);
-
+      draw_color_row(flash.color, context, result);
       drag_field("Strength", "##strength", flash.strength, k_alpha_drag_speed,
                  k_min_fade_alpha, k_max_fade_alpha, "%.2f", context, result);
       drag_field("Over (s)", "##seconds", flash.seconds, k_seconds_drag_speed,
                  k_min_flash_seconds, k_max_flash_seconds, "%.2f", context,
                  result);
+      draw_cover_hud_row(flash.cover_hud, context, result);
 
-      if (imgui::property_table::checkbox("Cover HUD", "##cover_hud",
-                                          flash.cover_hud)) {
-        result.finished_edit = context.before;
+      imgui::property_table::end();
+    }
+
+    void draw_screen_fade_fields(FadeScreen& fade,
+                                 const ReactionRowContext& context,
+                                 ReactionRowResult& result) {
+      if (!imgui::property_table::begin("##screen_fade_fields")) {
+        return;
       }
+
+      draw_color_row(fade.color, context, result);
+      drag_field("From", "##from", fade.from_alpha, k_alpha_drag_speed,
+                 k_min_fade_alpha, k_max_fade_alpha, "%.2f", context, result);
+      drag_field("To", "##to", fade.to_alpha, k_alpha_drag_speed,
+                 k_min_fade_alpha, k_max_fade_alpha, "%.2f", context, result);
+      drag_field("Over (s)", "##seconds", fade.seconds, k_seconds_drag_speed,
+                 k_min_fade_seconds, k_max_fade_seconds, "%.1f", context,
+                 result);
+      draw_cover_hud_row(fade.cover_hud, context, result);
 
       imgui::property_table::end();
     }
@@ -211,6 +241,9 @@ namespace prune::tooling {
                    },
                    [&](FlashScreen& flash) {
                      draw_flash_fields(flash, context, result);
+                   },
+                   [&](FadeScreen& fade) {
+                     draw_screen_fade_fields(fade, context, result);
                    },
                },
                reaction);

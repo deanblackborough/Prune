@@ -5,9 +5,12 @@
 
 namespace prune {
 
-  float advance_fade(BackgroundFade& fade, float dt) noexcept {
+  float advance_fade(AlphaFade& fade, float dt) noexcept {
     fade.elapsed += std::max(dt, 0.0f);
+    return fade_alpha(fade);
+  }
 
+  float fade_alpha(const AlphaFade& fade) noexcept {
     if (fade_finished(fade)) {
       return fade.to_alpha;
     }
@@ -16,7 +19,7 @@ namespace prune {
     return fade.from_alpha + (fade.to_alpha - fade.from_alpha) * progress;
   }
 
-  bool fade_finished(const BackgroundFade& fade) noexcept {
+  bool fade_finished(const AlphaFade& fade) noexcept {
     return fade.elapsed >= fade.seconds;
   }
 
@@ -25,12 +28,30 @@ namespace prune {
     const FadeBackground clamped = clamp_fade(fade);
 
     effects.background_alpha = clamped.from_alpha;
-    effects.background_fade = BackgroundFade{
+    effects.background_fade = AlphaFade{
         .from_alpha = clamped.from_alpha,
         .to_alpha = clamped.to_alpha,
         .seconds = clamped.seconds,
         .elapsed = 0.0f,
         .preview = preview,
+    };
+  }
+
+  void start_screen_fade(SceneEffects& effects, const FadeScreen& fade,
+                         bool preview) noexcept {
+    const FadeScreen clamped = clamp_screen_fade(fade);
+
+    effects.screen_fade = ScreenFade{
+        .color = clamped.color,
+        .cover_hud = clamped.cover_hud,
+        .fade =
+            AlphaFade{
+                .from_alpha = clamped.from_alpha,
+                .to_alpha = clamped.to_alpha,
+                .seconds = clamped.seconds,
+                .elapsed = 0.0f,
+                .preview = preview,
+            },
     };
   }
 
@@ -67,7 +88,7 @@ namespace prune {
         return;
       }
 
-      BackgroundFade& fade = *effects.background_fade;
+      AlphaFade& fade = *effects.background_fade;
       effects.background_alpha = advance_fade(fade, dt);
 
       if (!fade_finished(fade)) {
@@ -79,6 +100,24 @@ namespace prune {
       }
 
       effects.background_fade.reset();
+    }
+
+    void advance_screen_fade(SceneEffects& effects, float dt) noexcept {
+      if (!effects.screen_fade) {
+        return;
+      }
+
+      AlphaFade& fade = effects.screen_fade->fade;
+
+      if (fade_finished(fade)) {
+        return;
+      }
+
+      static_cast<void>(advance_fade(fade, dt));
+
+      if (fade.preview && fade_finished(fade)) {
+        effects.screen_fade.reset();
+      }
     }
 
     void advance_screen_flash(SceneEffects& effects, float dt) noexcept {
@@ -97,11 +136,13 @@ namespace prune {
 
   void advance_effects(SceneEffects& effects, float dt) noexcept {
     advance_background_fade(effects, dt);
+    advance_screen_fade(effects, dt);
     advance_screen_flash(effects, dt);
   }
 
   bool has_preview_effect(const SceneEffects& effects) noexcept {
     return (effects.background_fade && effects.background_fade->preview) ||
+           (effects.screen_fade && effects.screen_fade->fade.preview) ||
            (effects.flash && effects.flash->preview);
   }
 

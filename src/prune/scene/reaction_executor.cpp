@@ -15,6 +15,9 @@ namespace prune {
             [&](const FlashScreen& flash) {
               start_screen_flash(targets.effects, flash, preview);
             },
+            [&](const FadeScreen& fade) {
+              start_screen_fade(targets.effects, fade, preview);
+            },
         },
         reaction);
   }

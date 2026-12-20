@@ -8,14 +8,22 @@
 
 namespace prune {
 
-  struct BackgroundFade {
+  struct AlphaFade {
     float from_alpha = k_min_fade_alpha;
     float to_alpha = k_max_fade_alpha;
     float seconds = k_default_fade_seconds;
     float elapsed = 0.0f;
     bool preview = false;
 
-    [[nodiscard]] bool operator==(const BackgroundFade&) const = default;
+    [[nodiscard]] bool operator==(const AlphaFade&) const = default;
+  };
+
+  struct ScreenFade {
+    std::array<float, 3> color{0.0f, 0.0f, 0.0f};
+    bool cover_hud = false;
+    AlphaFade fade;
+
+    [[nodiscard]] bool operator==(const ScreenFade&) const = default;
   };
 
   struct ScreenFlash {
@@ -31,18 +39,24 @@ namespace prune {
 
   struct SceneEffects {
     float background_alpha = 1.0f;
-    std::optional<BackgroundFade> background_fade;
+    std::optional<AlphaFade> background_fade;
+    std::optional<ScreenFade> screen_fade;
     std::optional<ScreenFlash> flash;
 
     [[nodiscard]] bool operator==(const SceneEffects&) const = default;
   };
 
-  [[nodiscard]] float advance_fade(BackgroundFade& fade, float dt) noexcept;
+  [[nodiscard]] float advance_fade(AlphaFade& fade, float dt) noexcept;
 
-  [[nodiscard]] bool fade_finished(const BackgroundFade& fade) noexcept;
+  [[nodiscard]] float fade_alpha(const AlphaFade& fade) noexcept;
+
+  [[nodiscard]] bool fade_finished(const AlphaFade& fade) noexcept;
 
   void start_background_fade(SceneEffects& effects, const FadeBackground& fade,
                              bool preview) noexcept;
+
+  void start_screen_fade(SceneEffects& effects, const FadeScreen& fade,
+                         bool preview) noexcept;
 
   [[nodiscard]] float flash_alpha(const ScreenFlash& flash) noexcept;
 

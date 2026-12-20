@@ -148,7 +148,7 @@ TEST_CASE("a running fade is not a preview", "[effects][fade][preview]") {
 
 TEST_CASE("advance_fade reports the alpha for the time that has passed",
           "[effects][fade]") {
-  BackgroundFade fade{.from_alpha = 0.0f, .to_alpha = 1.0f, .seconds = 4.0f};
+  AlphaFade fade{.from_alpha = 0.0f, .to_alpha = 1.0f, .seconds = 4.0f};
 
   CHECK(advance_fade(fade, 1.0f) == Approx(0.25f));
   CHECK(advance_fade(fade, 1.0f) == Approx(0.5f));
@@ -333,6 +333,170 @@ TEST_CASE("the flash defaults leave the HUD uncovered", "[effects][flash]") {
   CHECK(flash.color == std::array<float, 3>{1.0f, 1.0f, 1.0f});
   CHECK(flash.strength == k_default_flash_strength);
   CHECK(flash.seconds == k_default_flash_seconds);
+}
+
+TEST_CASE("a screen fade's values are clamped when it starts",
+          "[effects][screenfade]") {
+  SceneEffects effects;
+  start_screen_fade(effects,
+                    FadeScreen{.color = {-1.0f, 0.5f, 7.0f},
+                               .from_alpha = -3.0f,
+                               .to_alpha = 8.0f,
+                               .seconds = 0.0f,
+                               .cover_hud = true},
+                    false);
+
+  REQUIRE(effects.screen_fade.has_value());
+  CHECK(effects.screen_fade->color == std::array<float, 3>{0.0f, 0.5f, 1.0f});
+  CHECK(effects.screen_fade->cover_hud);
+  CHECK(effects.screen_fade->fade.from_alpha == k_min_fade_alpha);
+  CHECK(effects.screen_fade->fade.to_alpha == k_max_fade_alpha);
+  CHECK(effects.screen_fade->fade.seconds == k_min_fade_seconds);
+  CHECK(effects.screen_fade->fade.elapsed == 0.0f);
+  CHECK_FALSE(effects.screen_fade->fade.preview);
+}
+
+TEST_CASE("a screen fade moves to its target and holds it",
+          "[effects][screenfade]") {
+  SceneEffects effects;
+  start_screen_fade(effects, FadeScreen{.seconds = 2.0f}, false);
+
+  CHECK(fade_alpha(effects.screen_fade->fade) == 0.0f);
+
+  advance_effects(effects, 0.5f);
+  CHECK(fade_alpha(effects.screen_fade->fade) == Approx(0.25f));
+
+  advance_effects(effects, 1.5f);
+  REQUIRE(effects.screen_fade.has_value());
+  CHECK(fade_finished(effects.screen_fade->fade));
+  CHECK(fade_alpha(effects.screen_fade->fade) == 1.0f);
+
+  advance_effects(effects, 100.0f);
+  advance_effects(effects, 100.0f);
+  REQUIRE(effects.screen_fade.has_value());
+  CHECK(fade_alpha(effects.screen_fade->fade) == 1.0f);
+  CHECK(effects.screen_fade->fade.elapsed == 2.0f);
+}
+
+TEST_CASE("a new screen fade replaces the old one, colour and all",
+          "[effects][screenfade]") {
+  SceneEffects effects;
+  start_screen_fade(effects, FadeScreen{.seconds = 2.0f}, false);
+  advance_effects(effects, 5.0f);
+
+  start_screen_fade(effects,
+                    FadeScreen{.color = {1.0f, 1.0f, 1.0f},
+                               .from_alpha = 1.0f,
+                               .to_alpha = 0.0f,
+                               .seconds = 1.0f},
+                    false);
+
+  REQUIRE(effects.screen_fade.has_value());
+  CHECK(effects.screen_fade->color == std::array<float, 3>{1.0f, 1.0f, 1.0f});
+  CHECK(effects.screen_fade->fade.elapsed == 0.0f);
+  CHECK(fade_alpha(effects.screen_fade->fade) == 1.0f);
+}
+
+TEST_CASE("a preview screen fade clears itself when it finishes",
+          "[effects][screenfade][preview]") {
+  SceneEffects effects;
+  start_screen_fade(effects, FadeScreen{.seconds = 1.0f}, true);
+
+  CHECK(has_preview_effect(effects));
+
+  advance_effects(effects, 0.5f);
+  CHECK(has_preview_effect(effects));
+
+  advance_effects(effects, 0.5f);
+  CHECK(effects == SceneEffects{});
+  CHECK_FALSE(has_preview_effect(effects));
+
+  start_screen_fade(effects, FadeScreen{.seconds = 1.0f}, false);
+  CHECK_FALSE(has_preview_effect(effects));
+}
+
+TEST_CASE("the screen fade, the flash and the background fade are independent",
+          "[effects][screenfade][flash][fade]") {
+  SceneEffects effects = started_fade(0.0f, 1.0f, 10.0f);
+  start_screen_fade(effects, FadeScreen{.seconds = 2.0f}, false);
+  start_screen_flash(effects, FlashScreen{.seconds = 1.0f}, false);
+
+  advance_effects(effects, 1.0f);
+  CHECK_FALSE(effects.flash.has_value());
+  REQUIRE(effects.screen_fade.has_value());
+  CHECK(fade_alpha(effects.screen_fade->fade) == Approx(0.5f));
+  CHECK(effects.background_alpha == Approx(0.1f));
+
+  advance_effects(effects, 1.0f);
+  REQUIRE(effects.screen_fade.has_value());
+  CHECK(fade_alpha(effects.screen_fade->fade) == 1.0f);
+  REQUIRE(effects.background_fade.has_value());
+}
+
+TEST_CASE("a finished preview flash leaves a held screen fade alone",
+          "[effects][screenfade][flash][preview]") {
+  SceneEffects effects;
+  start_screen_fade(effects, FadeScreen{.seconds = 1.0f}, false);
+  start_screen_flash(effects, FlashScreen{.seconds = 0.5f}, true);
+
+  advance_effects(effects, 1.0f);
+
+  CHECK_FALSE(effects.flash.has_value());
+  REQUIRE(effects.screen_fade.has_value());
+  CHECK(fade_alpha(effects.screen_fade->fade) == 1.0f);
+  CHECK_FALSE(has_preview_effect(effects));
+}
+
+TEST_CASE("applying a screen fade reaction starts the fade",
+          "[effects][reaction]") {
+  SceneEffects effects;
+  SoundRequestQueue sounds;
+
+  apply_reaction({effects, sounds},
+                 Reaction{FadeScreen{.color = {0.0f, 0.0f, 1.0f},
+                                     .from_alpha = 0.25f,
+                                     .to_alpha = 0.75f,
+                                     .seconds = 3.0f,
+                                     .cover_hud = true}},
+                 false);
+
+  REQUIRE(effects.screen_fade.has_value());
+  CHECK(effects.screen_fade->color == std::array<float, 3>{0.0f, 0.0f, 1.0f});
+  CHECK(effects.screen_fade->cover_hud);
+  CHECK(effects.screen_fade->fade.from_alpha == 0.25f);
+  CHECK(effects.screen_fade->fade.to_alpha == 0.75f);
+  CHECK(effects.screen_fade->fade.seconds == 3.0f);
+  CHECK_FALSE(effects.screen_fade->fade.preview);
+  CHECK_FALSE(effects.flash.has_value());
+  CHECK_FALSE(effects.background_fade.has_value());
+  CHECK(sounds.pending().empty());
+
+  apply_reaction({effects, sounds}, Reaction{FadeScreen{}}, true);
+  CHECK(effects.screen_fade->fade.preview);
+}
+
+TEST_CASE("the screen fade reaction is listed, labelled and made by its kind",
+          "[effects][reaction]") {
+  CHECK(reaction_kind_id(Reaction{FadeScreen{}}) == "fade_screen");
+  CHECK(reaction_label(Reaction{FadeScreen{}}) == "Fade screen");
+
+  const std::optional<Reaction> made = make_default_reaction("fade_screen");
+  REQUIRE(made.has_value());
+  CHECK(std::get<FadeScreen>(*made) == FadeScreen{});
+
+  CHECK(std::ranges::find(reaction_kinds, fade_screen_kind,
+                          &ReactionKind::id) != reaction_kinds.end());
+}
+
+TEST_CASE("a screen fade starts black, clear to opaque, and under the HUD",
+          "[effects][screenfade]") {
+  const FadeScreen fade;
+
+  CHECK(fade.color == std::array<float, 3>{0.0f, 0.0f, 0.0f});
+  CHECK(fade.from_alpha == k_min_fade_alpha);
+  CHECK(fade.to_alpha == k_max_fade_alpha);
+  CHECK(fade.seconds == k_default_fade_seconds);
+  CHECK_FALSE(fade.cover_hud);
 }
 
 TEST_CASE("a unit value maps to a colour or alpha byte", "[effects][alpha]") {

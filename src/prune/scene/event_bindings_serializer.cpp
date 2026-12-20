@@ -1,6 +1,7 @@
 #include "prune/scene/event_bindings_serializer.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <utility>
 
@@ -30,6 +31,18 @@ namespace prune {
       return true;
     }
 
+    [[nodiscard]] YAML::Node
+    make_color_node(const std::array<float, 3>& color) {
+      YAML::Node node(YAML::NodeType::Sequence);
+
+      for (const float channel : color) {
+        node.push_back(channel);
+      }
+
+      node.SetStyle(YAML::EmitterStyle::Flow);
+      return node;
+    }
+
     [[nodiscard]] YAML::Node make_reaction_node(const Reaction& reaction) {
       YAML::Node node;
       node["type"] = std::string(reaction_kind_id(reaction));
@@ -42,17 +55,17 @@ namespace prune {
                      },
                      [&](const PlaySound& sound) { node["name"] = sound.name; },
                      [&](const FlashScreen& flash) {
-                       YAML::Node color(YAML::NodeType::Sequence);
-
-                       for (const float channel : flash.color) {
-                         color.push_back(channel);
-                       }
-
-                       color.SetStyle(YAML::EmitterStyle::Flow);
-                       node["color"] = color;
+                       node["color"] = make_color_node(flash.color);
                        node["strength"] = flash.strength;
                        node["seconds"] = flash.seconds;
                        node["cover_hud"] = flash.cover_hud;
+                     },
+                     [&](const FadeScreen& fade) {
+                       node["color"] = make_color_node(fade.color);
+                       node["from"] = fade.from_alpha;
+                       node["to"] = fade.to_alpha;
+                       node["seconds"] = fade.seconds;
+                       node["cover_hud"] = fade.cover_hud;
                      },
                  },
                  reaction);
@@ -130,30 +143,40 @@ namespace prune {
       return true;
     }
 
+    [[nodiscard]] bool read_color(const YAML::Node& node,
+                                  const std::string& context,
+                                  std::array<float, 3>& out,
+                                  std::string& error) {
+      if (!node["color"]) {
+        return true;
+      }
+
+      const YAML::Node color = node["color"];
+
+      if (!color.IsSequence() || color.size() != out.size()) {
+        error = context + ".color must be a list of three numbers.";
+        return false;
+      }
+
+      for (std::size_t i = 0; i < out.size(); ++i) {
+        out[i] = color[i].as<float>();
+
+        if (!std::isfinite(out[i])) {
+          error = context + ".color must be a list of three numbers.";
+          return false;
+        }
+      }
+
+      return true;
+    }
+
     [[nodiscard]] bool load_flash(const YAML::Node& node,
                                   const std::string& context, Reaction& out,
                                   std::string& error) {
       FlashScreen flash;
 
-      if (node["color"]) {
-        const YAML::Node color = node["color"];
-
-        if (!color.IsSequence() || color.size() != flash.color.size()) {
-          error = context + ".color must be a list of three numbers.";
-          return false;
-        }
-
-        for (std::size_t i = 0; i < flash.color.size(); ++i) {
-          flash.color[i] = color[i].as<float>();
-
-          if (!std::isfinite(flash.color[i])) {
-            error = context + ".color must be a list of three numbers.";
-            return false;
-          }
-        }
-      }
-
-      if (!read_finite(node, "strength", context, flash.strength, error) ||
+      if (!read_color(node, context, flash.color, error) ||
+          !read_finite(node, "strength", context, flash.strength, error) ||
           !read_finite(node, "seconds", context, flash.seconds, error)) {
         return false;
       }
@@ -163,6 +186,26 @@ namespace prune {
       }
 
       out = clamp_flash(flash);
+      return true;
+    }
+
+    [[nodiscard]] bool load_screen_fade(const YAML::Node& node,
+                                        const std::string& context,
+                                        Reaction& out, std::string& error) {
+      FadeScreen fade;
+
+      if (!read_color(node, context, fade.color, error) ||
+          !read_finite(node, "from", context, fade.from_alpha, error) ||
+          !read_finite(node, "to", context, fade.to_alpha, error) ||
+          !read_finite(node, "seconds", context, fade.seconds, error)) {
+        return false;
+      }
+
+      if (node["cover_hud"]) {
+        fade.cover_hud = node["cover_hud"].as<bool>();
+      }
+
+      out = clamp_screen_fade(fade);
       return true;
     }
 
@@ -209,6 +252,10 @@ namespace prune {
 
       if (type == flash_screen_kind) {
         return load_flash(node, context, out, error);
+      }
+
+      if (type == fade_screen_kind) {
+        return load_screen_fade(node, context, out, error);
       }
 
       error = context + ".type is not a known reaction: " + type;

@@ -406,8 +406,10 @@ renderer and the audio system](images/events-plan-flow.svg)
    hook from slice 1: a shake offsets the drawn world, and a flash or fade draws a rectangle over the
    viewport. Flash screen has a colour, a strength (its peak opacity), a time and a Cover HUD
    checkbox; it fades from its strength to nothing and then clears, and a new flash replaces a running
-   one. Fade screen has a colour, a from and a to opacity, a time and the same checkbox, and like the
-   background fade it holds its last opacity until Stop or Reset. Cover HUD is off by default: the
+   one. Fade screen has a colour (black by default), a from and a to opacity, a time and the same
+   checkbox, and like the background fade it holds its last opacity until Stop or Reset; it has its
+   own slot in the effects, so a flash can play over a held fade, and a flash that finishes or a
+   preview that ends never clears it. Cover HUD is off by default: the
    overlay is then drawn under the camera-anchored objects, so a damage flash leaves the HUD readable,
    and with it on the overlay is drawn over everything. A one-shot animation writes the same
    `sprite_sheet_override` as a state's sprite and wins until it finishes, and it needs a subject, so

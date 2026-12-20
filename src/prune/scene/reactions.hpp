@@ -33,7 +33,18 @@ namespace prune {
     [[nodiscard]] bool operator==(const FlashScreen&) const = default;
   };
 
-  using Reaction = std::variant<FadeBackground, PlaySound, FlashScreen>;
+  struct FadeScreen {
+    std::array<float, 3> color{0.0f, 0.0f, 0.0f};
+    float from_alpha = k_min_fade_alpha;
+    float to_alpha = k_max_fade_alpha;
+    float seconds = k_default_fade_seconds;
+    bool cover_hud = false;
+
+    [[nodiscard]] bool operator==(const FadeScreen&) const = default;
+  };
+
+  using Reaction =
+      std::variant<FadeBackground, PlaySound, FlashScreen, FadeScreen>;
 
   struct ReactionKind {
     std::string_view id;
@@ -43,11 +54,13 @@ namespace prune {
   inline constexpr std::string_view fade_background_kind = "fade_background";
   inline constexpr std::string_view play_sound_kind = "play_sound";
   inline constexpr std::string_view flash_screen_kind = "flash_screen";
+  inline constexpr std::string_view fade_screen_kind = "fade_screen";
 
-  inline constexpr std::array<ReactionKind, 3> reaction_kinds{{
+  inline constexpr std::array<ReactionKind, 4> reaction_kinds{{
       {fade_background_kind, "Fade background"},
       {play_sound_kind, "Play sound"},
       {flash_screen_kind, "Flash screen"},
+      {fade_screen_kind, "Fade screen"},
   }};
 
   [[nodiscard]] std::string_view reaction_kind_id(const Reaction& reaction);
@@ -60,5 +73,7 @@ namespace prune {
   [[nodiscard]] FadeBackground clamp_fade(const FadeBackground& fade) noexcept;
 
   [[nodiscard]] FlashScreen clamp_flash(const FlashScreen& flash) noexcept;
+
+  [[nodiscard]] FadeScreen clamp_screen_fade(const FadeScreen& fade) noexcept;
 
 } // namespace prune

@@ -144,31 +144,44 @@ namespace prune {
     }
   }
 
-  void SceneRenderer::draw_screen_flash(SDL_Renderer* renderer,
-                                        const SceneState& state,
-                                        bool cover_hud) const {
-    const std::optional<ScreenFlash>& flash = state.world.effects.flash;
+  namespace {
 
-    if (!flash || flash->cover_hud != cover_hud) {
-      return;
+    void fill_overlay(SDL_Renderer* renderer, const SceneViewport& viewport,
+                      const std::array<float, 3>& color, float alpha) {
+      const std::uint8_t alpha_byte = unit_to_byte(alpha);
+      if (alpha_byte == 0) {
+        return;
+      }
+
+      const SDL_Rect area{0, 0, viewport.width, viewport.height};
+
+      SDL_BlendMode previous_mode = SDL_BLENDMODE_NONE;
+      SDL_GetRenderDrawBlendMode(renderer, &previous_mode);
+      SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
+      SDL_SetRenderDrawColor(renderer, unit_to_byte(color[0]),
+                             unit_to_byte(color[1]), unit_to_byte(color[2]),
+                             alpha_byte);
+      SDL_RenderFillRect(renderer, &area);
+      SDL_SetRenderDrawBlendMode(renderer, previous_mode);
     }
 
-    const std::uint8_t alpha = unit_to_byte(flash_alpha(*flash));
-    if (alpha == 0) {
-      return;
-    }
+  } // namespace
 
+  void SceneRenderer::draw_screen_overlays(SDL_Renderer* renderer,
+                                           const SceneState& state,
+                                           bool cover_hud) const {
+    const SceneEffects& effects = state.world.effects;
     const SceneViewport& viewport = state.editor.viewport;
-    const SDL_Rect area{0, 0, viewport.width, viewport.height};
 
-    SDL_BlendMode previous_mode = SDL_BLENDMODE_NONE;
-    SDL_GetRenderDrawBlendMode(renderer, &previous_mode);
-    SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
-    SDL_SetRenderDrawColor(renderer, unit_to_byte(flash->color[0]),
-                           unit_to_byte(flash->color[1]),
-                           unit_to_byte(flash->color[2]), alpha);
-    SDL_RenderFillRect(renderer, &area);
-    SDL_SetRenderDrawBlendMode(renderer, previous_mode);
+    if (effects.screen_fade && effects.screen_fade->cover_hud == cover_hud) {
+      fill_overlay(renderer, viewport, effects.screen_fade->color,
+                   fade_alpha(effects.screen_fade->fade));
+    }
+
+    if (effects.flash && effects.flash->cover_hud == cover_hud) {
+      fill_overlay(renderer, viewport, effects.flash->color,
+                   flash_alpha(*effects.flash));
+    }
   }
 
   void SceneRenderer::draw_grid(SDL_Renderer* renderer,
@@ -469,23 +482,23 @@ namespace prune {
                        return lhs->render.z_index < rhs->render.z_index;
                      });
 
-    bool flash_below_hud_drawn = false;
+    bool overlays_below_hud_drawn = false;
 
     for (const GameObject* object : draw_order) {
-      if (!flash_below_hud_drawn && object->anchored_to_camera()) {
-        draw_screen_flash(renderer, state, false);
-        flash_below_hud_drawn = true;
+      if (!overlays_below_hud_drawn && object->anchored_to_camera()) {
+        draw_screen_overlays(renderer, state, false);
+        overlays_below_hud_drawn = true;
       }
 
       draw_object(renderer, state, camera, *object);
       draw_debug_overlays(renderer, state, camera, *object);
     }
 
-    if (!flash_below_hud_drawn) {
-      draw_screen_flash(renderer, state, false);
+    if (!overlays_below_hud_drawn) {
+      draw_screen_overlays(renderer, state, false);
     }
 
-    draw_screen_flash(renderer, state, true);
+    draw_screen_overlays(renderer, state, true);
 
     if (state.editor.scene_options.highlight_selected) {
       for (const auto& object : state.world.objects.objects()) {

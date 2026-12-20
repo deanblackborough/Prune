@@ -58,6 +58,10 @@ namespace {
       start_screen_flash(m_state.world.effects, flash, false);
     }
 
+    void fade(const FadeScreen& fade) {
+      start_screen_fade(m_state.world.effects, fade, false);
+    }
+
     void advance(float dt) { advance_effects(m_state.world.effects, dt); }
 
     void render() {
@@ -200,4 +204,68 @@ TEST_CASE("a flash dims as it runs and draws nothing once it has finished",
   check_pixel(scene.pixel_at(k_empty_pixel), 80, 80, 80);
   check_pixel(scene.pixel_at(k_world_pixel), 255, 0, 0);
   check_pixel(scene.pixel_at(k_hud_pixel), 0, 255, 0);
+}
+
+TEST_CASE("a screen fade holds its last opacity after it has finished",
+          "[render][screenfade]") {
+  RenderedScene scene;
+  scene.fade(FadeScreen{.color = {0.0f, 0.0f, 0.0f},
+                        .from_alpha = 0.0f,
+                        .to_alpha = 1.0f,
+                        .seconds = 1.0f,
+                        .cover_hud = false});
+
+  scene.render();
+  check_pixel(scene.pixel_at(k_empty_pixel), 80, 80, 80);
+  check_pixel(scene.pixel_at(k_world_pixel), 255, 0, 0);
+
+  scene.advance(0.5f);
+  scene.render();
+  check_pixel(scene.pixel_at(k_empty_pixel), 40, 40, 40, 2);
+  check_pixel(scene.pixel_at(k_world_pixel), 128, 0, 0, 2);
+  check_pixel(scene.pixel_at(k_hud_pixel), 0, 255, 0);
+
+  scene.advance(5.0f);
+  scene.render();
+  check_pixel(scene.pixel_at(k_empty_pixel), 0, 0, 0);
+  check_pixel(scene.pixel_at(k_world_pixel), 0, 0, 0);
+  check_pixel(scene.pixel_at(k_hud_pixel), 0, 255, 0);
+
+  scene.advance(5.0f);
+  scene.render();
+  check_pixel(scene.pixel_at(k_world_pixel), 0, 0, 0);
+}
+
+TEST_CASE("a screen fade set to cover the HUD covers it too",
+          "[render][screenfade]") {
+  RenderedScene scene;
+  scene.fade(FadeScreen{.color = {0.0f, 0.0f, 0.0f},
+                        .from_alpha = 1.0f,
+                        .to_alpha = 1.0f,
+                        .seconds = 1.0f,
+                        .cover_hud = true});
+  scene.render();
+
+  check_pixel(scene.pixel_at(k_world_pixel), 0, 0, 0);
+  check_pixel(scene.pixel_at(k_hud_pixel), 0, 0, 0);
+  CHECK(scene.draw_blend_mode() == SDL_BLENDMODE_NONE);
+}
+
+TEST_CASE("a flash draws over a screen fade, and each follows its own HUD "
+          "setting",
+          "[render][screenfade][flash]") {
+  RenderedScene scene;
+  scene.fade(FadeScreen{.color = {0.0f, 0.0f, 0.0f},
+                        .from_alpha = 1.0f,
+                        .to_alpha = 1.0f,
+                        .seconds = 1.0f,
+                        .cover_hud = false});
+  scene.flash(FlashScreen{.color = {1.0f, 1.0f, 1.0f},
+                          .strength = 0.5f,
+                          .seconds = 1.0f,
+                          .cover_hud = true});
+  scene.render();
+
+  check_pixel(scene.pixel_at(k_empty_pixel), 128, 128, 128, 2);
+  check_pixel(scene.pixel_at(k_hud_pixel), 128, 255, 128, 2);
 }
