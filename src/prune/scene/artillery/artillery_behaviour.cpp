@@ -270,7 +270,7 @@ namespace prune {
                              hit_id)) {
       if (GameObject* hit = state.objects.get_by_id(hit_id);
           hit && artillery_concepts::is_tank(*hit)) {
-        state.events.emit(scene_events::player_hit);
+        state.events.emit(artillery_events::tank_hit, hit_id);
         reset_round(state, artillery_state);
         return;
       }

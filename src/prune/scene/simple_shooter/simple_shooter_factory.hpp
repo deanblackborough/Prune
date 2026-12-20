@@ -1,8 +1,11 @@
 #pragma once
 
+#include "prune/scene/event_bindings.hpp"
 #include "prune/scene/game_object.hpp"
 
 namespace prune::simple_shooter_factory {
+
+  [[nodiscard]] EventBindingLibrary create_default_event_bindings();
 
   [[nodiscard]] GameObject create_player();
   [[nodiscard]] GameObject create_wall();

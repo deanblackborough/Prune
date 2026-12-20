@@ -8,6 +8,7 @@
 #include "prune/scene/event_bindings.hpp"
 #include "prune/scene/event_descriptors.hpp"
 #include "prune/scene/game_object_manager.hpp"
+#include "prune/scene/recent_events.hpp"
 #include "prune/scene/sprite_sheet.hpp"
 #include "prune/tooling/editor/edit_tracker.hpp"
 #include "prune/tooling/reaction_row.hpp"
@@ -44,6 +45,9 @@ namespace prune {
     void draw_state_hooks(Scene& scene, EventBindingLibrary& library,
                           const StateDescriptor& state, bool editable,
                           bool background_missing);
+    void draw_player_events(Scene& scene, EventBindingLibrary& library,
+                            bool editable, bool background_missing,
+                            const RecentEvents* recent);
     void draw_unused_bindings(Scene& scene, EventBindingLibrary& library,
                               std::span<const StateDescriptor> defined,
                               bool editable);

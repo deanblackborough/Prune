@@ -66,7 +66,6 @@ namespace prune {
 
     m_sounds.clear();
     m_sound_indices.clear();
-    m_event_sound_map.clear();
 
     if (m_owns_audio_subsystem) {
       SDL_QuitSubSystem(SDL_INIT_AUDIO);
@@ -148,39 +147,6 @@ namespace prune {
 
     SDL_UnlockAudioDevice(m_device_id);
     return true;
-  }
-
-  void AudioSystem::map_event_to_sound(std::string_view event_id,
-                                       std::string_view sound_name) {
-    if (event_id.empty() || sound_name.empty()) {
-      return;
-    }
-
-    m_event_sound_map.insert_or_assign(std::string(event_id),
-                                       std::string(sound_name));
-  }
-
-  void AudioSystem::handle_events(std::span<const SceneEvent> events) {
-    if (!m_enabled.load() || m_device_id == 0 || events.empty()) {
-      return;
-    }
-
-    for (const SceneEvent& event : events) {
-      play_event(event.id);
-    }
-  }
-
-  void AudioSystem::play_event(std::string_view event_id) {
-    if (!m_enabled.load() || m_device_id == 0 || event_id.empty()) {
-      return;
-    }
-
-    const auto event_match = m_event_sound_map.find(std::string(event_id));
-    if (event_match == m_event_sound_map.end()) {
-      return;
-    }
-
-    play(event_match->second);
   }
 
   void AudioSystem::play(std::string_view sound_name) {

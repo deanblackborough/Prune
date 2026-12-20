@@ -1,6 +1,7 @@
 #include "prune/tooling/reaction_list.hpp"
 
 #include <cstddef>
+#include <format>
 #include <optional>
 #include <string>
 #include <vector>
@@ -16,6 +17,11 @@ namespace prune::tooling {
   namespace {
 
     constexpr std::string_view k_edit_label = "Change reaction";
+    constexpr float k_fired_outline_seconds = 0.5f;
+
+    [[nodiscard]] bool is_playing(const Scene& scene) {
+      return !scene.runtime_stopped() && !scene.runtime_paused();
+    }
 
     void record(Scene& scene, std::string_view label,
                 const EventBindingLibrary& before,
@@ -130,6 +136,41 @@ namespace prune::tooling {
 
     ImGui::PopID();
     ImGui::PopID();
+  }
+
+  void draw_event_block(const ReactionListContext& context,
+                        const EventDescriptor& descriptor,
+                        const RecentEvents* recent) {
+    ImGui::PushID(std::string(descriptor.id).c_str());
+
+    const bool fired =
+        recent != nullptr && is_playing(context.scene) &&
+        recent->fired_within(descriptor.id, k_fired_outline_seconds);
+    const ImVec2 outline_start = ImGui::GetCursorScreenPos();
+
+    const std::string title(descriptor.label);
+    ImGui::SeparatorText(title.c_str());
+
+    draw_reaction_list(context, SceneEventKind::Event, descriptor.id,
+                       descriptor.id);
+
+    if (fired) {
+      const ImVec2 outline_end(outline_start.x +
+                                   ImGui::GetContentRegionAvail().x,
+                               ImGui::GetCursorScreenPos().y);
+      ImGui::GetWindowDrawList()->AddRect(
+          outline_start, outline_end,
+          ImGui::GetColorU32(ImGuiCol_PlotHistogram));
+    }
+
+    ImGui::PopID();
+  }
+
+  std::string state_hook_title(std::string_view owner,
+                               std::string_view state_label,
+                               SceneEventKind kind) {
+    return std::format("{} {}:{}", owner, state_label,
+                       kind == SceneEventKind::StateStop ? "Stop" : "Start");
   }
 
 } // namespace prune::tooling

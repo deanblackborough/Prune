@@ -4,7 +4,9 @@
 #include <cmath>
 #include <format>
 #include <fstream>
+#include <span>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -157,12 +159,27 @@ namespace prune {
   }
 
   void WorldScene::log_recent_events() {
+    const std::span<const StateDescriptor> states = state_descriptors();
+
     for (const SceneEvent& event : m_state.world.events.pending()) {
-      if (event.kind == SceneEventKind::Event &&
-          scene_event_descriptors::find(event_descriptors(), event.id) !=
-              nullptr) {
-        m_state.editor.recent_events.record(event.id);
+      const bool known =
+          event.kind == SceneEventKind::Event
+              ? scene_event_descriptors::find(event_descriptors(), event.id) !=
+                    nullptr
+              : std::ranges::find(states, event.id, &StateDescriptor::id) !=
+                    states.end();
+
+      if (!known) {
+        continue;
       }
+
+      const GameObject* subject =
+          m_state.world.objects.get_by_id(event.subject);
+
+      m_state.editor.recent_events.record(
+          event.id, event.kind,
+          subject != nullptr ? std::string_view(subject->identity.name)
+                             : std::string_view{});
     }
   }
 

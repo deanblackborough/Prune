@@ -9,6 +9,7 @@
 #include "prune/scene/object_state.hpp"
 #include "prune/scene/platformer/platformer_behaviour.hpp"
 #include "prune/scene/platformer/platformer_concepts.hpp"
+#include "prune/scene/platformer/platformer_events.hpp"
 #include "prune/scene/platformer/platformer_states.hpp"
 
 namespace prune {
@@ -204,7 +205,7 @@ namespace prune {
     }
 
     if (touches_hazard(state, *player) || player->transform.y > 512.0f) {
-      state.events.emit(scene_events::player_hit);
+      state.events.emit(platformer_events::player_hit, player->identity.id);
       reset_player(state, platformer_state);
     }
 

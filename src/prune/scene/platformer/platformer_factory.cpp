@@ -4,6 +4,7 @@
 
 #include "prune/core/defaults.hpp"
 #include "prune/resources/sounds.hpp"
+#include "prune/scene/platformer/platformer_events.hpp"
 #include "prune/scene/platformer/platformer_factory.hpp"
 #include "prune/scene/platformer/platformer_ids.hpp"
 #include "prune/scene/platformer/platformer_states.hpp"
@@ -71,6 +72,9 @@ namespace prune::platformer_factory {
     bindings.states.push_back(make_binding(platformer_states::falling,
                                            "creature-fall",
                                            k_default_frames_per_second));
+    bindings.events.push_back(
+        EventBinding{std::string(platformer_events::player_hit),
+                     {PlaySound{std::string(sound_names::explosion)}}});
     return bindings;
   }
 

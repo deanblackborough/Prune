@@ -3,6 +3,7 @@
 
 #include "prune/core/defaults.hpp"
 #include "prune/resources/sounds.hpp"
+#include "prune/scene/artillery/artillery_events.hpp"
 #include "prune/scene/artillery/artillery_factory.hpp"
 #include "prune/scene/artillery/artillery_ids.hpp"
 #include "prune/scene/artillery/artillery_states.hpp"
@@ -86,6 +87,9 @@ namespace prune::artillery_factory {
 
     EventBindingLibrary bindings;
     bindings.states.push_back(std::move(in_flight));
+    bindings.events.push_back(
+        EventBinding{std::string(artillery_events::tank_hit),
+                     {PlaySound{std::string(sound_names::explosion)}}});
     return bindings;
   }
 

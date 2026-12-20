@@ -7,6 +7,7 @@
 #include <yaml-cpp/yaml.h>
 
 #include "prune/scene/platformer/platformer_concepts.hpp"
+#include "prune/scene/platformer/platformer_events.hpp"
 #include "prune/scene/platformer/platformer_factory.hpp"
 #include "prune/scene/platformer/platformer_ids.hpp"
 #include "prune/scene/platformer/platformer_scene.hpp"
@@ -180,6 +181,11 @@ namespace prune {
   std::span<const StateDescriptor>
   PlatformerScene::state_descriptors() const noexcept {
     return platformer_states::descriptors;
+  }
+
+  std::span<const EventDescriptor>
+  PlatformerScene::event_descriptors() const noexcept {
+    return platformer_events::descriptors;
   }
 
   std::string_view PlatformerScene::default_file_path() const noexcept {

@@ -258,12 +258,6 @@ namespace prune {
           name, std::filesystem::path(sound_path(name)), error));
     }
 
-    m_audio->map_event_to_sound(scene_events::player_fired, sound_names::shoot);
-    m_audio->map_event_to_sound(scene_events::player_hit,
-                                sound_names::explosion);
-    m_audio->map_event_to_sound(scene_events::enemy_destroyed,
-                                sound_names::explosion);
-
     m_audio->start();
   }
 
@@ -273,8 +267,6 @@ namespace prune {
     }
 
     if (m_audio) {
-      m_audio->handle_events(m_scene->pending_scene_events());
-
       for (const std::string& name : m_scene->pending_sound_requests()) {
         m_audio->play(name);
       }

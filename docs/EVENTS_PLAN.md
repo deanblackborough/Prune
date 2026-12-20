@@ -41,7 +41,8 @@ reused. All the pictures in this plan show what it describes and do not fix the 
   touched", so every row the editor shows can fire. The panel never lists something that cannot do
   anything.
 * **Bindings are one scene-level table**, grouped by owner, not per object. Bullets and spawned enemies
-  are runtime objects with nothing authored to hang a binding on.
+  are runtime objects with nothing authored to hang a binding on, so an event about one names its
+  concept and carries no subject.
 * **Reactions are fire and forget.** An event runs its reactions in order and forgets them. There are
   no conditions, variables, counters, chaining, delays or flow control such as next level or restart.
 * **Everything on the player is a first-class state.** A state is a named condition of an object within
@@ -369,13 +370,18 @@ renderer and the audio system](images/events-plan-flow.svg)
      ear, the jump and artillery shot sounds are as they are today.
 3. **Player, enemy and tank events.** The four emit sites that remain use descriptors:
    `platformer.player.hit`, `simple_shooter.player.fired`, `simple_shooter.enemy.destroyed` and
-   `artillery.tank.hit`, each carrying its subject. The last three global ids and the `scene_events`
-   constants go, and so do `map_event_to_sound`, `handle_events`, `play_event` and `AudioSystem`'s use
-   of `scene_event.hpp`. `App::init_audio` stops hard-coding mappings. New scenes are seeded to sound as
+   `artillery.tank.hit`. The player's and the tank's events carry their subject, the authored object
+   the event is about. The enemy's carries none, because an event about a runtime object names its
+   concept and not the object: the shooter removes a destroyed runtime enemy in the same update that
+   emits the event, so an id would no longer resolve when the event is logged or run. The last three
+   global ids go and the `scene_events` constants with them, apart from `scene.started`, and so do
+   `map_event_to_sound`, `handle_events`, `play_event` and `AudioSystem`'s use of `scene_event.hpp`. `App::init_audio` stops hard-coding mappings. New scenes are seeded to sound as
    they do today: hit and enemy destroyed play the explosion, and the shooter's shot plays the shoot
    sound. The Player tab gains an Events section with the player's events, such as `Player:Hit`, and
-   the Events tab gains the other owners, so the shooter's enemy appears. The latest events list now
-   shows the subject. It reads like this:
+   the Events tab gains the other owners, so the shooter's enemy appears, with a line saying that the
+   player's events are in the Player tab. The latest events list now shows the subject's name where an
+   event has one, and it lists state hooks too, such as `Player Walking:Start`, so a flickering state
+   shows at once. It reads like this:
 
        Platformer > Player tab
          Player:Hit ............. explosion.wav    [test]
@@ -386,11 +392,12 @@ renderer and the audio system](images/events-plan-flow.svg)
    destroyed event and the latest events naming their subjects](images/events-plan-slice-3.svg)
 
    *The shooter's two tabs when the slice is in, with the new parts framed. The latest events list now
-   names the subject of each event.*
+   names the subject of each event that has one, and the enemy's has none.*
 
    * Done means: scene tests that a new platformer scene asks for its hit sound on a hazard, a new
      shooter scene for its shot and enemy sounds, and a new artillery scene for its tank hit sound;
-     tests for the latest events list (it keeps the last few and shows the subject, and Stop clears
+     tests for the latest events list (it keeps the last few, shows the subject and lists state
+     hooks, an enemy destroyed has no subject whether the enemy is authored or runtime, and Stop clears
      it); the old mapping code gone; and, by ear, all three scene types sound as they do today.
 4. **More reactions, one at a time.** Each is a struct, a scene-file form with validation and limits,
    an executor, a widget, a test button and a test. Candidates, in no order: screen shake, a flash or a
@@ -399,7 +406,8 @@ renderer and the audio system](images/events-plan-flow.svg)
    offsets the drawn world, and a flash or fade draws a rectangle over the viewport. Whether a fade
    covers the HUD is decided when it starts. A one-shot animation writes the same
    `sprite_sheet_override` as a state's sprite and wins until it finishes, and it needs a subject, so
-   it is not offered on the scene's events. Spawning an object is not here, because it needs prefabs.
+   it is not offered on the scene's events or on events about runtime objects, such as an enemy
+   destroyed. Spawning an object is not here, because it needs prefabs.
    * Done means: per reaction, a test of the executor and of its scene-file form, and a click-through
      of its test button.
 5. **Docs.** A decision in DECISIONS.md for events and states, with "Audio remains a code baseline

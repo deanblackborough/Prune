@@ -18,9 +18,11 @@
 #include "prune/editor/grid_options.hpp"
 #include "prune/editor/tools/transform_gizmo.hpp"
 #include "prune/resources/fonts.hpp"
+#include "prune/scene/artillery/artillery_events.hpp"
 #include "prune/scene/artillery/artillery_ids.hpp"
 #include "prune/scene/artillery/artillery_scene.hpp"
 #include "prune/scene/object_concept.hpp"
+#include "prune/scene/platformer/platformer_events.hpp"
 #include "prune/scene/platformer/platformer_factory.hpp"
 #include "prune/scene/platformer/platformer_scene.hpp"
 #include "prune/scene/platformer/platformer_serializer.hpp"
@@ -28,6 +30,8 @@
 #include "prune/scene/scene_effects.hpp"
 #include "prune/scene/scene_event.hpp"
 #include "prune/scene/scene_event_descriptors.hpp"
+#include "prune/scene/simple_shooter/simple_shooter_concepts.hpp"
+#include "prune/scene/simple_shooter/simple_shooter_events.hpp"
 #include "prune/scene/simple_shooter/simple_shooter_ids.hpp"
 #include "prune/scene/simple_shooter/simple_shooter_scene.hpp"
 #include "prune/scene/sprite_sheet_layout.hpp"
@@ -2824,8 +2828,7 @@ namespace prune {
     }
   }
 
-  TEST_CASE("only the platformer seeds its state bindings",
-            "[authoring][state]") {
+  TEST_CASE("every scene type seeds its bindings", "[authoring][state]") {
     GridOptions grid_options{};
 
     PlatformerScene platformer(800, 600, grid_options);
@@ -2834,7 +2837,7 @@ namespace prune {
 
     SimpleShooterScene shooter(800, 600, grid_options);
     shooter.new_scene();
-    CHECK(shooter.world_scene_context().event_bindings->empty());
+    CHECK_FALSE(shooter.world_scene_context().event_bindings->empty());
 
     ArtilleryScene artillery(800, 600, grid_options);
     artillery.new_scene();
@@ -3591,12 +3594,30 @@ namespace prune {
     SimpleShooterScene shooter(800, 600, grid_options);
     ArtilleryScene artillery(800, 600, grid_options);
 
-    CHECK(platformer.event_descriptors().empty());
-    CHECK(shooter.event_descriptors().empty());
-    REQUIRE(artillery.event_descriptors().size() == 1);
+    REQUIRE(platformer.event_descriptors().size() == 1);
+    CHECK(platformer.event_descriptors()[0].id == "platformer.player.hit");
+    CHECK(platformer.event_descriptors()[0].label == "Player:Hit");
+    CHECK(platformer.event_descriptors()[0].owner ==
+          platformer.player_concept_id());
+
+    REQUIRE(shooter.event_descriptors().size() == 2);
+    CHECK(shooter.event_descriptors()[0].id == "simple_shooter.player.fired");
+    CHECK(shooter.event_descriptors()[0].label == "Player:Fired");
+    CHECK(shooter.event_descriptors()[0].owner == shooter.player_concept_id());
+    CHECK(shooter.event_descriptors()[1].id ==
+          "simple_shooter.enemy.destroyed");
+    CHECK(shooter.event_descriptors()[1].label == "Enemy:Destroyed");
+    CHECK(shooter.event_descriptors()[1].owner ==
+          simple_shooter_ids::enemy_concept);
+
+    REQUIRE(artillery.event_descriptors().size() == 2);
     CHECK(artillery.event_descriptors()[0].id == "artillery.round_reset");
     CHECK(artillery.event_descriptors()[0].label == "Artillery:Round reset");
     CHECK(artillery.event_descriptors()[0].owner == "artillery");
+    CHECK(artillery.event_descriptors()[1].id == "artillery.tank.hit");
+    CHECK(artillery.event_descriptors()[1].label == "Tank:Hit");
+    CHECK(artillery.event_descriptors()[1].owner ==
+          artillery.player_concept_id());
 
     const EventDescriptor* started = scene_event_descriptors::find(
         platformer.event_descriptors(), "scene.started");
@@ -3630,21 +3651,34 @@ namespace prune {
     CHECK(count_resets() == 0);
   }
 
-  TEST_CASE("a new scene is not seeded with any event binding",
+  TEST_CASE("a new scene binds the events it has always made a sound for",
             "[authoring][events]") {
     GridOptions grid_options{};
 
     PlatformerScene platformer(800, 600, grid_options);
     platformer.new_scene();
-    CHECK(platformer.world_scene_context().event_bindings->events.empty());
+    const EventBindingLibrary& platformer_bindings =
+        *platformer.world_scene_context().event_bindings;
+    CHECK(platformer_bindings.events.size() == 1);
+    CHECK(platformer_bindings.find_event(platformer_events::player_hit) !=
+          nullptr);
 
     SimpleShooterScene shooter(800, 600, grid_options);
     shooter.new_scene();
-    CHECK(shooter.world_scene_context().event_bindings->events.empty());
+    const EventBindingLibrary& shooter_bindings =
+        *shooter.world_scene_context().event_bindings;
+    CHECK(shooter_bindings.events.size() == 2);
+    CHECK(shooter_bindings.find_event(simple_shooter_events::player_fired) !=
+          nullptr);
+    CHECK(shooter_bindings.find_event(simple_shooter_events::enemy_destroyed) !=
+          nullptr);
 
     ArtilleryScene artillery(800, 600, grid_options);
     artillery.new_scene();
-    CHECK(artillery.world_scene_context().event_bindings->events.empty());
+    const EventBindingLibrary& artillery_bindings =
+        *artillery.world_scene_context().event_bindings;
+    CHECK(artillery_bindings.events.size() == 1);
+    CHECK(artillery_bindings.find_event(artillery_events::tank_hit) != nullptr);
   }
 
   namespace {
@@ -3839,7 +3873,8 @@ namespace prune {
     CHECK(scene.pending_sound_requests().empty());
   }
 
-  TEST_CASE("state events are not listed in the latest events",
+  TEST_CASE("a state the scene does not define is not listed in the latest "
+            "events",
             "[authoring][events][recent]") {
     GridOptions grid_options{};
     AuthoringTestScene scene(grid_options);
@@ -3919,6 +3954,207 @@ namespace prune {
 
     played.tick(scene, 20);
     CHECK(played.heard == Ids{"shoot.wav"});
+  }
+
+  namespace {
+
+    [[nodiscard]] const RecentEvent*
+    find_recent(const Scene& scene, std::string_view id,
+                SceneEventKind kind = SceneEventKind::Event) {
+      const RecentEvents* recent = scene.world_scene_context().recent_events;
+
+      for (const RecentEvent& entry : recent->entries) {
+        if (entry.id == id && entry.kind == kind) {
+          return &entry;
+        }
+      }
+
+      return nullptr;
+    }
+
+    [[nodiscard]] GameObject* find_with_concept(Scene& scene,
+                                                std::string_view concept_id) {
+      for (GameObject& object : scene.get_object_manager().objects()) {
+        if (object.semantics.concept_id == concept_id) {
+          return &object;
+        }
+      }
+
+      return nullptr;
+    }
+
+  } // namespace
+
+  TEST_CASE("a new platformer scene asks for its hit sound on a hazard",
+            "[authoring][platformer][events][sound]") {
+    GridOptions grid_options{};
+    PlatformerScene scene(800, 600, grid_options);
+    scene.new_scene();
+    scene.on_enter();
+    scene.set_viewport(keyboard_viewport());
+
+    GameObject* player =
+        find_with_concept(scene, platformer_ids::player_concept);
+    REQUIRE(player != nullptr);
+    const std::string player_name = player->identity.name;
+
+    scene.get_object_manager().create_object(platformer_factory::create_hazard(
+        player->transform.x, player->transform.y));
+    scene.play_runtime();
+
+    PlayedScene played;
+    played.tick(scene);
+    CHECK(played.heard == Ids{"explosion.wav"});
+
+    const RecentEvent* hit = find_recent(scene, platformer_events::player_hit);
+    REQUIRE(hit != nullptr);
+    CHECK(hit->subject == player_name);
+  }
+
+  TEST_CASE("a new shooter scene asks for its shot sound when the player fires",
+            "[authoring][shooter][events][sound]") {
+    GridOptions grid_options{};
+    SimpleShooterScene scene(800, 600, grid_options);
+    scene.new_scene();
+    scene.on_enter();
+    scene.set_viewport(keyboard_viewport());
+    scene.play_runtime();
+
+    const GameObject* player =
+        find_with_concept(scene, simple_shooter_ids::player_concept);
+    REQUIRE(player != nullptr);
+    const std::string player_name = player->identity.name;
+
+    PlayedScene played;
+    played.tick(scene, 10);
+    CHECK(played.heard.empty());
+
+    played.press(SDL_SCANCODE_SPACE);
+    played.tick(scene);
+    CHECK(played.heard == Ids{"shoot.wav"});
+
+    const RecentEvent* fired =
+        find_recent(scene, simple_shooter_events::player_fired);
+    REQUIRE(fired != nullptr);
+    CHECK(fired->subject == player_name);
+  }
+
+  TEST_CASE("a new shooter scene asks for its explosion when an enemy is "
+            "destroyed, and the event has no subject",
+            "[authoring][shooter][events][sound]") {
+    for (const int live_enemies : {1, 2}) {
+      GridOptions grid_options{};
+      SimpleShooterScene scene(800, 600, grid_options);
+      scene.new_scene();
+      scene.on_enter();
+      scene.set_viewport(keyboard_viewport());
+      scene.simple_shooter_state().settings.max_live_enemies = live_enemies;
+      scene.play_runtime();
+
+      PlayedScene played;
+      played.tick(scene, 2);
+
+      played.press(SDL_SCANCODE_SPACE);
+      played.tick(scene);
+      REQUIRE(played.heard == Ids{"shoot.wav"});
+
+      GameObject* projectile =
+          find_with_concept(scene, simple_shooter_ids::projectile_concept);
+      REQUIRE(projectile != nullptr);
+
+      GameObject* enemy = nullptr;
+      for (GameObject& object : scene.get_object_manager().objects()) {
+        if (simple_shooter_concepts::is_enemy(object)) {
+          enemy = &object;
+        }
+      }
+      REQUIRE(enemy != nullptr);
+
+      enemy->transform.x = projectile->transform.x - 6.0f;
+      enemy->transform.y = projectile->transform.y - 6.0f;
+
+      played.tick(scene);
+      CHECK(played.heard == Ids{"shoot.wav", "explosion.wav"});
+
+      const RecentEvent* destroyed =
+          find_recent(scene, simple_shooter_events::enemy_destroyed);
+      REQUIRE(destroyed != nullptr);
+      CHECK(destroyed->subject.empty());
+    }
+  }
+
+  TEST_CASE("a new artillery scene asks for its hit sound when a tank is hit",
+            "[authoring][artillery][events][sound]") {
+    GridOptions grid_options{};
+    ArtilleryScene scene(800, 600, grid_options);
+    scene.new_scene();
+    scene.on_enter();
+    scene.set_viewport(keyboard_viewport());
+    scene.play_runtime();
+
+    PlayedScene played;
+    played.tick(scene, 10);
+    played.press(SDL_SCANCODE_SPACE);
+    played.tick(scene, 3);
+    REQUIRE(played.heard == Ids{"shoot.wav"});
+
+    const ArtilleryRuntime& runtime = scene.artillery_state().runtime;
+    REQUIRE(runtime.projectile_active);
+
+    const GameObjectId target_id =
+        runtime.projectile_owner_id == scene.artillery_state().player_one_id
+            ? scene.artillery_state().player_two_id
+            : scene.artillery_state().player_one_id;
+
+    GameObject* projectile =
+        scene.get_object_manager().get_by_id(runtime.projectile_id);
+    GameObject* target = scene.get_object_manager().get_by_id(target_id);
+    REQUIRE(projectile != nullptr);
+    REQUIRE(target != nullptr);
+
+    const std::string target_name = target->identity.name;
+    projectile->transform.x = target->transform.x + 4.0f;
+    projectile->transform.y = target->transform.y + 4.0f;
+
+    played.tick(scene);
+    CHECK(played.heard == Ids{"shoot.wav", "explosion.wav"});
+
+    const RecentEvent* hit = find_recent(scene, artillery_events::tank_hit);
+    REQUIRE(hit != nullptr);
+    CHECK(hit->subject == target_name);
+  }
+
+  TEST_CASE("a state change is listed in the latest events with its object",
+            "[authoring][platformer][events][recent]") {
+    GridOptions grid_options{};
+    PlatformerScene scene(800, 600, grid_options);
+    scene.new_scene();
+    scene.on_enter();
+    scene.set_viewport(keyboard_viewport());
+    scene.play_runtime();
+
+    const GameObject* player =
+        find_with_concept(scene, platformer_ids::player_concept);
+    REQUIRE(player != nullptr);
+    const std::string player_name = player->identity.name;
+
+    PlayedScene played;
+    played.tick(scene, 120);
+    CHECK(find_recent(scene, platformer_states::jumping,
+                      SceneEventKind::StateStart) == nullptr);
+
+    played.press(SDL_SCANCODE_SPACE);
+    played.tick(scene);
+
+    const RecentEvent* start = find_recent(scene, platformer_states::jumping,
+                                           SceneEventKind::StateStart);
+    REQUIRE(start != nullptr);
+    CHECK(start->subject == player_name);
+
+    const RecentEvent* stop =
+        find_recent(scene, platformer_states::idle, SceneEventKind::StateStop);
+    REQUIRE(stop != nullptr);
+    CHECK(stop->subject == player_name);
   }
 
   TEST_CASE("the shooter asks for no sound from a state hook",

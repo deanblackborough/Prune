@@ -10,12 +10,14 @@ namespace prune {
     elapsed += std::max(dt, 0.0f);
   }
 
-  void RecentEvents::record(std::string_view id) {
+  void RecentEvents::record(std::string_view id, SceneEventKind kind,
+                            std::string_view subject) {
     if (entries.size() >= k_recent_event_limit) {
       entries.erase(entries.begin());
     }
 
-    entries.push_back(RecentEvent{elapsed, std::string(id)});
+    entries.push_back(
+        RecentEvent{elapsed, std::string(id), kind, std::string(subject)});
   }
 
   void RecentEvents::clear() noexcept {

@@ -19,10 +19,6 @@ namespace prune {
     void reset();
 
   private:
-    void draw_event(Scene& scene, EventBindingLibrary& library,
-                    const EventBindingLibrary& before,
-                    const EventDescriptor& descriptor, bool editable,
-                    bool background_missing, const RecentEvents* recent);
     void draw_unused_events(Scene& scene, EventBindingLibrary& library,
                             bool editable);
     void draw_latest_events(Scene& scene, const RecentEvents* recent);

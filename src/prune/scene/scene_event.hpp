@@ -10,9 +10,6 @@
 namespace prune {
 
   namespace scene_events {
-    inline constexpr std::string_view player_fired = "player_fired";
-    inline constexpr std::string_view player_hit = "player_hit";
-    inline constexpr std::string_view enemy_destroyed = "enemy_destroyed";
     inline constexpr std::string_view started = "scene.started";
   } // namespace scene_events
 

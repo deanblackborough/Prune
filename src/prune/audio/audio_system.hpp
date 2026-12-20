@@ -3,15 +3,12 @@
 #include <atomic>
 #include <cstdint>
 #include <filesystem>
-#include <span>
 #include <string>
 #include <string_view>
 #include <unordered_map>
 #include <vector>
 
 #include <SDL2/SDL.h>
-
-#include "prune/scene/scene_event.hpp"
 
 namespace prune {
 
@@ -32,11 +29,6 @@ namespace prune {
                                   std::string& error);
 
     void play(std::string_view sound_name);
-
-    void map_event_to_sound(std::string_view event_id,
-                            std::string_view sound_name);
-    void handle_events(std::span<const SceneEvent> events);
-    void play_event(std::string_view event_id);
 
     void set_enabled(bool enabled) noexcept;
     [[nodiscard]] bool enabled() const noexcept { return m_enabled.load(); }
@@ -65,7 +57,6 @@ namespace prune {
     std::vector<SoundResource> m_sounds;
     std::vector<ActiveVoice> m_voices;
     std::unordered_map<std::string, std::size_t> m_sound_indices;
-    std::unordered_map<std::string, std::string> m_event_sound_map;
 
     std::atomic_bool m_enabled = true;
   };

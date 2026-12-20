@@ -155,9 +155,12 @@ namespace prune {
     const auto selected =
         std::ranges::find(states, m_selected_state, &StateDescriptor::id);
     draw_state_fields(scene, library, sheets, *selected, editable);
-    draw_state_hooks(scene, library, *selected, editable,
-                     context.background == nullptr ||
-                         !context.background->has_image());
+    const bool background_missing =
+        context.background == nullptr || !context.background->has_image();
+
+    draw_state_hooks(scene, library, *selected, editable, background_missing);
+    draw_player_events(scene, library, editable, background_missing,
+                       context.recent_events);
     draw_unused_bindings(scene, library, defined, editable);
     commit_abandoned_edit(scene, library);
   }
@@ -416,17 +419,46 @@ namespace prune {
     const std::string owner(scene.player_concept_label());
     const std::string state_label(state.label);
 
-    const auto draw_hook = [&](SceneEventKind kind, std::string_view suffix) {
+    const auto draw_hook = [&](SceneEventKind kind) {
       const std::string title =
-          std::format("{} {}:{}", owner, state_label, suffix);
+          tooling::state_hook_title(owner, state_label, kind);
       ImGui::SeparatorText(title.c_str());
       tooling::draw_reaction_list({scene, library, before, m_hook_tracker,
                                    m_sounds, editable, background_missing},
                                   kind, state.id, title);
     };
 
-    draw_hook(SceneEventKind::StateStart, "Start");
-    draw_hook(SceneEventKind::StateStop, "Stop");
+    draw_hook(SceneEventKind::StateStart);
+    draw_hook(SceneEventKind::StateStop);
+  }
+
+  void PlayerPanel::draw_player_events(Scene& scene,
+                                       EventBindingLibrary& library,
+                                       bool editable, bool background_missing,
+                                       const RecentEvents* recent) {
+    const std::string_view player = scene.player_concept_id();
+    std::vector<EventDescriptor> owned;
+
+    for (const EventDescriptor& descriptor : scene.event_descriptors()) {
+      if (descriptor.owner == player) {
+        owned.push_back(descriptor);
+      }
+    }
+
+    if (owned.empty()) {
+      return;
+    }
+
+    const EventBindingLibrary before = library;
+    const tooling::ReactionListContext list_context{
+        scene,    library,           before, m_hook_tracker, m_sounds,
+        editable, background_missing};
+
+    ImGui::SeparatorText("Events");
+
+    for (const EventDescriptor& descriptor : owned) {
+      tooling::draw_event_block(list_context, descriptor, recent);
+    }
   }
 
   void

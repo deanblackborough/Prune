@@ -309,6 +309,26 @@ TEST_CASE("the recent events keep the latest ones with their time",
         "filler " + std::to_string(k_recent_event_limit + 2));
 }
 
+TEST_CASE("the recent events remember the kind and subject of each entry",
+          "[events][recent]") {
+  RecentEvents recent;
+
+  recent.record("test.plain");
+  recent.record("test.hit", SceneEventKind::Event, "Hero");
+  recent.record("test.state", SceneEventKind::StateStart, "Hero");
+
+  REQUIRE(recent.entries.size() == 3);
+  CHECK(recent.entries[0].kind == SceneEventKind::Event);
+  CHECK(recent.entries[0].subject.empty());
+  CHECK(recent.entries[1].kind == SceneEventKind::Event);
+  CHECK(recent.entries[1].subject == "Hero");
+  CHECK(recent.entries[2].kind == SceneEventKind::StateStart);
+  CHECK(recent.entries[2].subject == "Hero");
+
+  recent.clear();
+  CHECK(recent.entries.empty());
+}
+
 TEST_CASE("an event fired recently can be told from one long ago",
           "[events][recent]") {
   RecentEvents recent;

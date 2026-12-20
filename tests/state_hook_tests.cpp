@@ -7,15 +7,19 @@
 
 #include "prune/core/defaults.hpp"
 #include "prune/resources/sounds.hpp"
+#include "prune/scene/artillery/artillery_events.hpp"
 #include "prune/scene/artillery/artillery_factory.hpp"
 #include "prune/scene/artillery/artillery_states.hpp"
 #include "prune/scene/event_bindings.hpp"
 #include "prune/scene/event_bindings_serializer.hpp"
 #include "prune/scene/event_dispatch.hpp"
 #include "prune/scene/object_state.hpp"
+#include "prune/scene/platformer/platformer_events.hpp"
 #include "prune/scene/platformer/platformer_factory.hpp"
 #include "prune/scene/platformer/platformer_states.hpp"
 #include "prune/scene/scene_event.hpp"
+#include "prune/scene/simple_shooter/simple_shooter_events.hpp"
+#include "prune/scene/simple_shooter/simple_shooter_factory.hpp"
 
 using namespace prune;
 
@@ -528,7 +532,7 @@ TEST_CASE("a new platformer scene's jump sound is bound to the jumping state's "
     }
   }
 
-  CHECK(bindings.events.empty());
+  CHECK(bindings.events.size() == 1);
 }
 
 TEST_CASE("a new artillery scene's shot sound is bound to the shot in flight "
@@ -547,7 +551,51 @@ TEST_CASE("a new artillery scene's shot sound is bound to the shot in flight "
   CHECK(sound_names_of(in_flight->start) == expected);
   CHECK(in_flight->stop.empty());
   CHECK(in_flight->sprite == StateSprite{});
-  CHECK(bindings.events.empty());
+  CHECK(bindings.events.size() == 1);
+}
+
+TEST_CASE("a new platformer scene's hit sound is bound to its hit event",
+          "[events][seed]") {
+  const EventBindingLibrary bindings =
+      platformer_factory::create_default_event_bindings();
+
+  const EventBinding* hit = bindings.find_event(platformer_events::player_hit);
+  REQUIRE(hit != nullptr);
+  CHECK(sound_names_of(hit->reactions) ==
+        std::vector<std::string>{std::string(sound_names::explosion)});
+}
+
+TEST_CASE("a new shooter scene's shot and enemy sounds are bound to their "
+          "events",
+          "[events][seed]") {
+  const EventBindingLibrary bindings =
+      simple_shooter_factory::create_default_event_bindings();
+
+  REQUIRE(bindings.events.size() == 2);
+  CHECK(bindings.states.empty());
+
+  const EventBinding* fired =
+      bindings.find_event(simple_shooter_events::player_fired);
+  REQUIRE(fired != nullptr);
+  CHECK(sound_names_of(fired->reactions) ==
+        std::vector<std::string>{std::string(sound_names::shoot)});
+
+  const EventBinding* destroyed =
+      bindings.find_event(simple_shooter_events::enemy_destroyed);
+  REQUIRE(destroyed != nullptr);
+  CHECK(sound_names_of(destroyed->reactions) ==
+        std::vector<std::string>{std::string(sound_names::explosion)});
+}
+
+TEST_CASE("a new artillery scene's hit sound is bound to its tank hit event",
+          "[events][seed]") {
+  const EventBindingLibrary bindings =
+      artillery_factory::create_default_event_bindings();
+
+  const EventBinding* hit = bindings.find_event(artillery_events::tank_hit);
+  REQUIRE(hit != nullptr);
+  CHECK(sound_names_of(hit->reactions) ==
+        std::vector<std::string>{std::string(sound_names::explosion)});
 }
 
 TEST_CASE("a seeded hook leaves the state's sprite untouched",

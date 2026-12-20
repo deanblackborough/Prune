@@ -6,6 +6,7 @@
 #include "prune/scene/object_state.hpp"
 #include "prune/scene/simple_shooter/simple_shooter_behaviour.hpp"
 #include "prune/scene/simple_shooter/simple_shooter_concepts.hpp"
+#include "prune/scene/simple_shooter/simple_shooter_events.hpp"
 #include "prune/scene/simple_shooter/simple_shooter_factory.hpp"
 #include "prune/scene/simple_shooter/simple_shooter_ids.hpp"
 #include "prune/scene/simple_shooter/simple_shooter_states.hpp"
@@ -215,7 +216,7 @@ namespace prune {
             *player, shooter_state.settings.projectile_speed,
             shooter_state.settings.projectile_lifetime));
 
-    state.events.emit(scene_events::player_fired);
+    state.events.emit(simple_shooter_events::player_fired, player->identity.id);
     shooter_state.runtime.fire_cooldown_remaining =
         shooter_state.settings.fire_cooldown;
   }
@@ -327,7 +328,7 @@ namespace prune {
         enemy.lifecycle.active = false;
         enemy.render.visible = false;
         enemy.runtime.velocity = {};
-        state.events.emit(scene_events::enemy_destroyed);
+        state.events.emit(simple_shooter_events::enemy_destroyed);
         break;
       }
     }
