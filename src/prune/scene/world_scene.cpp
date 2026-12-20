@@ -9,7 +9,9 @@
 #include <vector>
 
 #include "prune/scene/collision.hpp"
+#include "prune/scene/event_dispatch.hpp"
 #include "prune/scene/object_state.hpp"
+#include "prune/scene/scene_event_descriptors.hpp"
 #include "prune/scene/scene_serializer.hpp"
 #include "prune/scene/sprite_animation.hpp"
 #include "prune/scene/sprite_sheet_edit.hpp"
@@ -28,12 +30,27 @@ namespace prune {
       : m_grid_options(&grid_options) {}
 
   void WorldScene::update(float dt, const Input& input) {
+    if (m_start_pending && !m_state.world.paused) {
+      m_start_pending = false;
+      m_state.world.events.emit(scene_events::started);
+    }
+
     update_runtime(m_state.world, dt, input, scene_keyboard_input_enabled());
 
     if (!m_state.world.paused) {
       apply_state_sprites(m_state.world.objects, m_state.event_bindings);
       advance_sprite_animations(m_state.world.objects, m_state.sprite_sheets,
                                 dt);
+      m_state.editor.recent_events.advance(dt);
+    }
+
+    if (!m_state.world.paused || has_preview_fade(m_state.world.effects)) {
+      advance_effects(m_state.world.effects, dt);
+    }
+
+    if (!m_state.world.paused) {
+      log_recent_events();
+      run_event_reactions();
     }
 
     const std::size_t removal_generation =
@@ -74,11 +91,14 @@ namespace prune {
     m_state.world.objects = m_authored_store.objects();
     m_state.editor.selection.select_many(m_state.world.objects, selected_ids);
     m_state.world.events.clear();
+    m_state.world.effects = {};
+    m_state.editor.recent_events.clear();
     m_state.editor.drag_state = {};
 
     restart_runtime();
     m_state.world.paused = true;
     m_stopped = true;
+    m_start_pending = false;
     m_camera.update_game_camera(m_state.editor.viewport, game_camera_target());
   }
 
@@ -90,6 +110,11 @@ namespace prune {
   void WorldScene::pause_runtime() noexcept { m_state.world.paused = true; }
 
   void WorldScene::play_runtime() noexcept {
+    if (m_stopped) {
+      m_start_pending = true;
+      m_state.world.effects = {};
+    }
+
     m_state.world.paused = false;
     m_stopped = false;
   }
@@ -101,6 +126,36 @@ namespace prune {
   void WorldScene::stop_runtime() { enter_stopped_state(); }
 
   bool WorldScene::runtime_stopped() const noexcept { return m_stopped; }
+
+  bool WorldScene::scene_start_pending() const noexcept {
+    return m_start_pending && !m_state.world.paused;
+  }
+
+  void WorldScene::preview_reaction(const Reaction& reaction) {
+    if (!m_stopped) {
+      return;
+    }
+
+    apply_reaction(m_state.world.effects, reaction, true);
+  }
+
+  void WorldScene::run_event_reactions() {
+    const std::vector<Reaction> reactions = reactions_for_events(
+        m_state.world.events.pending(), m_state.event_bindings);
+
+    for (const Reaction& reaction : reactions) {
+      apply_reaction(m_state.world.effects, reaction, false);
+    }
+  }
+
+  void WorldScene::log_recent_events() {
+    for (const SceneEvent& event : m_state.world.events.pending()) {
+      if (scene_event_descriptors::find(event_descriptors(), event.id) !=
+          nullptr) {
+        m_state.editor.recent_events.record(event.id);
+      }
+    }
+  }
 
   bool WorldScene::execute_scene_creation_action(std::string_view action_id) {
     if (!runtime_stopped()) {
@@ -411,14 +466,17 @@ namespace prune {
   }
 
   WorldSceneContext WorldScene::world_scene_context() noexcept {
-    return WorldSceneContext{m_grid_options, &m_camera, &m_state.background,
-                             &m_state.sprite_sheets, &m_state.event_bindings};
+    return WorldSceneContext{
+        m_grid_options,          &m_camera,
+        &m_state.background,     &m_state.sprite_sheets,
+        &m_state.event_bindings, &m_state.editor.recent_events};
   }
 
   ConstWorldSceneContext WorldScene::world_scene_context() const noexcept {
-    return ConstWorldSceneContext{m_grid_options, &m_camera,
-                                  &m_state.background, &m_state.sprite_sheets,
-                                  &m_state.event_bindings};
+    return ConstWorldSceneContext{
+        m_grid_options,          &m_camera,
+        &m_state.background,     &m_state.sprite_sheets,
+        &m_state.event_bindings, &m_state.editor.recent_events};
   }
 
   namespace {

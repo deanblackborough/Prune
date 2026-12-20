@@ -12,7 +12,7 @@ namespace prune {
     inline constexpr std::string_view player_jumped = "player_jumped";
     inline constexpr std::string_view player_hit = "player_hit";
     inline constexpr std::string_view enemy_destroyed = "enemy_destroyed";
-    inline constexpr std::string_view round_reset = "round_reset";
+    inline constexpr std::string_view started = "scene.started";
   } // namespace scene_events
 
   struct SceneEvent {

@@ -8,6 +8,7 @@
 
 #include "prune/core/defaults.hpp"
 #include "prune/scene/game_object.hpp"
+#include "prune/scene/reactions.hpp"
 #include "prune/scene/sprite_sheet.hpp"
 
 namespace prune {
@@ -32,8 +33,16 @@ namespace prune {
     [[nodiscard]] bool operator==(const StateBinding&) const = default;
   };
 
+  struct EventBinding {
+    std::string id;
+    std::vector<Reaction> reactions;
+
+    [[nodiscard]] bool operator==(const EventBinding&) const = default;
+  };
+
   struct EventBindingLibrary {
     std::vector<StateBinding> states;
+    std::vector<EventBinding> events;
 
     [[nodiscard]] const StateBinding*
     find_state(std::string_view id) const noexcept {
@@ -67,7 +76,41 @@ namespace prune {
       return &states.back();
     }
 
-    [[nodiscard]] bool empty() const noexcept { return states.empty(); }
+    [[nodiscard]] const EventBinding*
+    find_event(std::string_view id) const noexcept {
+      const auto found =
+          std::ranges::find_if(events, [&](const EventBinding& binding) {
+            return binding.id == id;
+          });
+
+      return found == events.end() ? nullptr : &*found;
+    }
+
+    [[nodiscard]] EventBinding* find_event(std::string_view id) noexcept {
+      const auto found =
+          std::ranges::find_if(events, [&](const EventBinding& binding) {
+            return binding.id == id;
+          });
+
+      return found == events.end() ? nullptr : &*found;
+    }
+
+    [[nodiscard]] EventBinding* find_or_add_event(std::string_view id) {
+      if (EventBinding* existing = find_event(id)) {
+        return existing;
+      }
+
+      if (events.size() >= k_max_event_bindings) {
+        return nullptr;
+      }
+
+      events.push_back(EventBinding{std::string(id), {}});
+      return &events.back();
+    }
+
+    [[nodiscard]] bool empty() const noexcept {
+      return states.empty() && events.empty();
+    }
 
     [[nodiscard]] bool operator==(const EventBindingLibrary&) const = default;
   };

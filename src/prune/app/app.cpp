@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <filesystem>
 #include <memory>
 #include <stdexcept>
@@ -128,6 +129,10 @@ namespace prune {
         }
 
         m_scene->update_editor(frame_time, *m_input);
+
+        if (m_scene->scene_start_pending()) {
+          m_accumulator = std::max(m_accumulator, m_fixed_timestep);
+        }
       }
 
       while (m_accumulator >= m_fixed_timestep) {

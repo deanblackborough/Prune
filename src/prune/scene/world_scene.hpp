@@ -34,6 +34,8 @@ namespace prune {
     [[nodiscard]] bool runtime_paused() const noexcept final;
     void stop_runtime() final;
     [[nodiscard]] bool runtime_stopped() const noexcept final;
+    [[nodiscard]] bool scene_start_pending() const noexcept final;
+    void preview_reaction(const Reaction& reaction) final;
 
     [[nodiscard]] bool save_to_file(std::string_view path,
                                     std::string& error) final;
@@ -125,6 +127,8 @@ namespace prune {
   private:
     void sanitize_loaded_selection() noexcept;
     void enter_stopped_state();
+    void run_event_reactions();
+    void log_recent_events();
     void apply_editor_command(const EditorCommand& command,
                               bool use_after_state);
 
@@ -132,6 +136,7 @@ namespace prune {
     SceneInteraction m_interaction;
     AuthoredStore m_authored_store;
     bool m_stopped = true;
+    bool m_start_pending = false;
     bool m_camera_framing_pending = false;
     std::size_t m_last_sanitized_removal_generation = 0;
   };

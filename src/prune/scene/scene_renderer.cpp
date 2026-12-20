@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdint>
 #include <optional>
 #include <vector>
 
@@ -13,6 +14,7 @@
 #include "prune/scene/background_layout.hpp"
 #include "prune/scene/collision.hpp"
 #include "prune/scene/scene.hpp"
+#include "prune/scene/scene_effects.hpp"
 #include "prune/scene/scene_renderer.hpp"
 #include "prune/scene/sprite_sheet_layout.hpp"
 #include "prune/scene/text_layout.hpp"
@@ -114,6 +116,14 @@ namespace prune {
     if (!texture) {
       return;
     }
+
+    const std::uint8_t alpha_mod =
+        background_alpha_mod(state.world.effects.background_alpha);
+    if (alpha_mod == 0) {
+      return;
+    }
+
+    SDL_SetTextureAlphaMod(texture, alpha_mod);
 
     int image_width = 0;
     int image_height = 0;
@@ -744,6 +754,10 @@ namespace prune {
     }
 
     m_background_texture = IMG_LoadTexture(renderer, resource->path.data());
+
+    if (m_background_texture) {
+      SDL_SetTextureBlendMode(m_background_texture, SDL_BLENDMODE_BLEND);
+    }
 
     return m_background_texture;
   }

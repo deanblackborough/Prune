@@ -33,6 +33,16 @@ namespace {
     bare.id = "test.player.movement.falling";
     library.states.push_back(bare);
 
+    EventBinding started;
+    started.id = "scene.started";
+    started.reactions.push_back(FadeBackground{0.25f, 1.0f, 3.5f});
+    started.reactions.push_back(FadeBackground{1.0f, 0.0f, 0.5f});
+    library.events.push_back(started);
+
+    EventBinding bare_event;
+    bare_event.id = "test.nothing.yet";
+    library.events.push_back(bare_event);
+
     return library;
   }
 
@@ -99,6 +109,15 @@ TEST_CASE("a file without an events section loads with no bindings",
 
   loaded = make_library();
   REQUIRE(EventBindingsSerializer::load_from_node(no_states, loaded, error));
+  CHECK(loaded.states.empty());
+  CHECK(loaded.events == make_library().events);
+
+  YAML::Node no_lists = saved_root(make_library());
+  no_lists["events"].remove("states");
+  no_lists["events"].remove("events");
+
+  loaded = make_library();
+  REQUIRE(EventBindingsSerializer::load_from_node(no_lists, loaded, error));
   CHECK(loaded.empty());
 }
 
@@ -251,6 +270,233 @@ TEST_CASE("invalid event binding data fails to load and leaves the library "
         root["events"]["states"] = states;
       },
       "events.states has more than");
+}
+
+TEST_CASE("the events section lists each event with its reactions in order",
+          "[events][serializer]") {
+  const YAML::Node root = saved_root(make_library());
+
+  const YAML::Node events = root["events"]["events"];
+  REQUIRE(events.IsSequence());
+  REQUIRE(events.size() == 2);
+
+  CHECK(events[0]["id"].as<std::string>() == "scene.started");
+
+  const YAML::Node reactions = events[0]["reactions"];
+  REQUIRE(reactions.IsSequence());
+  REQUIRE(reactions.size() == 2);
+  CHECK(reactions[0]["type"].as<std::string>() == "fade_background");
+  CHECK(reactions[0]["from"].as<float>() == 0.25f);
+  CHECK(reactions[0]["to"].as<float>() == 1.0f);
+  CHECK(reactions[0]["seconds"].as<float>() == 3.5f);
+  CHECK(reactions[1]["from"].as<float>() == 1.0f);
+  CHECK(reactions[1]["to"].as<float>() == 0.0f);
+
+  CHECK(events[1]["reactions"].size() == 0);
+}
+
+TEST_CASE("a file with states but no events list loads the states only",
+          "[events][serializer]") {
+  const YAML::Node root = YAML::Load("events: {states: [{id: a}]}");
+
+  EventBindingLibrary loaded;
+  std::string error;
+  REQUIRE(EventBindingsSerializer::load_from_node(root, loaded, error));
+  CHECK(loaded.states.size() == 1);
+  CHECK(loaded.events.empty());
+}
+
+TEST_CASE("a fade's values are clamped on load", "[events][serializer]") {
+  const auto load_fade = [](const char* from, const char* to,
+                            const char* seconds) {
+    YAML::Node root = saved_root(make_library());
+    YAML::Node reaction = root["events"]["events"][0]["reactions"][0];
+    reaction["from"] = std::string(from);
+    reaction["to"] = std::string(to);
+    reaction["seconds"] = std::string(seconds);
+
+    EventBindingLibrary loaded;
+    std::string error;
+    REQUIRE(EventBindingsSerializer::load_from_node(root, loaded, error));
+    return std::get<FadeBackground>(loaded.events[0].reactions[0]);
+  };
+
+  const FadeBackground high = load_fade("-4", "9", "1000");
+  CHECK(high.from_alpha == k_min_fade_alpha);
+  CHECK(high.to_alpha == k_max_fade_alpha);
+  CHECK(high.seconds == k_max_fade_seconds);
+
+  const FadeBackground low = load_fade("0.5", "0.75", "0");
+  CHECK(low.from_alpha == 0.5f);
+  CHECK(low.to_alpha == 0.75f);
+  CHECK(low.seconds == k_min_fade_seconds);
+}
+
+TEST_CASE("a reaction with missing keys loads the defaults for them",
+          "[events][serializer]") {
+  const YAML::Node root = YAML::Load(
+      "events: {events: [{id: a, reactions: [{type: fade_background}]}]}");
+
+  EventBindingLibrary loaded;
+  std::string error;
+  REQUIRE(EventBindingsSerializer::load_from_node(root, loaded, error));
+  REQUIRE(loaded.events.size() == 1);
+  REQUIRE(loaded.events[0].reactions.size() == 1);
+  CHECK(std::get<FadeBackground>(loaded.events[0].reactions[0]) ==
+        FadeBackground{});
+
+  const YAML::Node id_only = YAML::Load("events: {events: [{id: b}]}");
+  REQUIRE(EventBindingsSerializer::load_from_node(id_only, loaded, error));
+  REQUIRE(loaded.events.size() == 1);
+  CHECK(loaded.events[0].reactions.empty());
+}
+
+TEST_CASE("events the scene does not define still load",
+          "[events][serializer]") {
+  const YAML::Node root =
+      YAML::Load("events: {events: [{id: nothing.fires.this}]}");
+
+  EventBindingLibrary loaded;
+  std::string error;
+  REQUIRE(EventBindingsSerializer::load_from_node(root, loaded, error));
+  CHECK(loaded.find_event("nothing.fires.this") != nullptr);
+}
+
+TEST_CASE("invalid event list data fails to load and leaves the library "
+          "alone",
+          "[events][serializer]") {
+  const auto fails_mentioning = [](auto&& edit, const char* expected) {
+    YAML::Node root = saved_root(make_library());
+    edit(root);
+
+    EventBindingLibrary loaded;
+    loaded.events.push_back(EventBinding{"untouched", {}});
+
+    std::string error;
+    CHECK_FALSE(EventBindingsSerializer::load_from_node(root, loaded, error));
+    CHECK(error.find(expected) != std::string::npos);
+    CHECK(loaded.events.size() == 1);
+    CHECK(loaded.find_event("untouched") != nullptr);
+  };
+
+  fails_mentioning(
+      [](YAML::Node& root) { root["events"]["events"] = std::string("nope"); },
+      "events.events is not a list");
+
+  fails_mentioning(
+      [](YAML::Node& root) {
+        root["events"]["events"][0] = std::string("nope");
+      },
+      "events.events[0] is not a map");
+
+  fails_mentioning(
+      [](YAML::Node& root) { root["events"]["events"][1].remove("id"); },
+      "events.events[1].id is missing");
+
+  fails_mentioning(
+      [](YAML::Node& root) {
+        root["events"]["events"][1]["id"] = std::string("two\nlines");
+      },
+      "events.events[1].id");
+
+  fails_mentioning(
+      [](YAML::Node& root) {
+        root["events"]["events"][1]["id"] = std::string("scene.started");
+      },
+      "events.events[1].id is listed more than once");
+
+  fails_mentioning(
+      [](YAML::Node& root) {
+        root["events"]["events"][0]["reactions"] = std::string("nope");
+      },
+      "events.events[0].reactions is not a list");
+
+  fails_mentioning(
+      [](YAML::Node& root) {
+        root["events"]["events"][0]["reactions"][1] = std::string("nope");
+      },
+      "events.events[0].reactions[1] is not a map");
+
+  fails_mentioning(
+      [](YAML::Node& root) {
+        root["events"]["events"][0]["reactions"][1].remove("type");
+      },
+      "events.events[0].reactions[1].type is missing");
+
+  fails_mentioning(
+      [](YAML::Node& root) {
+        root["events"]["events"][0]["reactions"][0]["type"] =
+            std::string("explode");
+      },
+      "events.events[0].reactions[0].type is not a known reaction: explode");
+
+  fails_mentioning(
+      [](YAML::Node& root) {
+        root["events"]["events"][0]["reactions"][0]["from"] =
+            std::string(".nan");
+      },
+      "events.events[0].reactions[0].from");
+
+  fails_mentioning(
+      [](YAML::Node& root) {
+        root["events"]["events"][0]["reactions"][0]["seconds"] =
+            std::string(".inf");
+      },
+      "events.events[0].reactions[0].seconds");
+
+  fails_mentioning(
+      [](YAML::Node& root) {
+        YAML::Node reactions(YAML::NodeType::Sequence);
+
+        for (std::size_t i = 0; i <= k_max_reactions_per_event; ++i) {
+          YAML::Node reaction;
+          reaction["type"] = "fade_background";
+          reactions.push_back(reaction);
+        }
+
+        root["events"]["events"][0]["reactions"] = reactions;
+      },
+      "events.events[0].reactions has more than");
+
+  fails_mentioning(
+      [](YAML::Node& root) {
+        YAML::Node events(YAML::NodeType::Sequence);
+
+        for (std::size_t i = 0; i <= k_max_event_bindings; ++i) {
+          YAML::Node entry;
+          entry["id"] = "event " + std::to_string(i);
+          events.push_back(entry);
+        }
+
+        root["events"]["events"] = events;
+      },
+      "events.events has more than");
+}
+
+TEST_CASE("find_or_add_event adds once and stops at the limit",
+          "[events][library]") {
+  EventBindingLibrary library;
+
+  EventBinding* first = library.find_or_add_event("a");
+  REQUIRE(first != nullptr);
+  CHECK(library.find_or_add_event("a") == library.find_event("a"));
+  CHECK(library.events.size() == 1);
+
+  for (std::size_t i = 1; i < k_max_event_bindings; ++i) {
+    REQUIRE(library.find_or_add_event("event " + std::to_string(i)) != nullptr);
+  }
+
+  CHECK(library.events.size() == k_max_event_bindings);
+  CHECK(library.find_or_add_event("one too many") == nullptr);
+  CHECK(library.find_or_add_event("a") != nullptr);
+}
+
+TEST_CASE("a library with only events is not empty", "[events][library]") {
+  EventBindingLibrary library;
+  CHECK(library.empty());
+
+  library.events.push_back(EventBinding{"a", {}});
+  CHECK_FALSE(library.empty());
 }
 
 TEST_CASE("make_event_bindings_change produces an EventBindingsChange payload "

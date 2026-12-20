@@ -9,6 +9,7 @@
 
 #include "prune/core/defaults.hpp"
 #include "prune/scene/artillery/artillery_concepts.hpp"
+#include "prune/scene/artillery/artillery_events.hpp"
 #include "prune/scene/artillery/artillery_factory.hpp"
 #include "prune/scene/artillery/artillery_ids.hpp"
 #include "prune/scene/artillery/artillery_scene.hpp"
@@ -153,6 +154,11 @@ namespace prune {
   std::span<const StateDescriptor>
   ArtilleryScene::state_descriptors() const noexcept {
     return artillery_states::descriptors;
+  }
+
+  std::span<const EventDescriptor>
+  ArtilleryScene::event_descriptors() const noexcept {
+    return artillery_events::descriptors;
   }
 
   std::span<const SceneCreationAction>

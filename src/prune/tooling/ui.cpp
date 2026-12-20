@@ -113,6 +113,7 @@ namespace prune {
       m_requested_tab.reset();
       m_background_panel.reset();
       m_player_panel.reset();
+      m_events_panel.reset();
       m_sprite_sheets_panel.reset();
     }
 
@@ -394,6 +395,7 @@ namespace prune {
       bool show_object_tab = false;
       bool show_scene_tab = false;
       bool show_player_tab = false;
+      bool show_events_tab = false;
       bool show_sheets_tab = false;
 
       request_player_tab_on_selection_change(scene);
@@ -427,6 +429,14 @@ namespace prune {
           }
         }
 
+        if (scene.world_scene_context().event_bindings != nullptr) {
+          show_events_tab = ImGui::BeginTabItem(
+              "Events", nullptr, tab_flags(InspectorTab::Events));
+          if (show_events_tab) {
+            ImGui::EndTabItem();
+          }
+        }
+
         if (scene.world_scene_context().sprite_sheets != nullptr) {
           show_sheets_tab = ImGui::BeginTabItem(
               "Sprites", nullptr, tab_flags(InspectorTab::Sprites));
@@ -446,6 +456,8 @@ namespace prune {
           scene_editor.draw_scene_tools(scene);
         } else if (show_player_tab) {
           m_player_panel.draw(scene);
+        } else if (show_events_tab) {
+          m_events_panel.draw(scene);
         } else if (show_sheets_tab) {
           m_sprite_sheets_panel.draw(scene, renderer);
         }

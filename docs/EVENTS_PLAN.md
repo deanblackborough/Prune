@@ -313,10 +313,12 @@ renderer and the audio system](images/events-plan-flow.svg)
      *While playing, the row that fires is outlined and its fields are locked. A fade's Test button is
      offered while Stopped.*
 
-   * Test on a fade runs it in the viewport while Stopped. `Ui::build` reports the reaction to test the
-     way it reports `new_scene_requested`, and `App` hands it to the scene. The scene starts the fade
-     with a preview flag that lets it advance while Stopped, the fade clears itself when it finishes,
-     and Play, Reset and Stop clear it.
+   * Test on a fade runs it in the viewport while Stopped. The Events tab calls
+     `Scene::preview_reaction()` directly, as the transport buttons call `play_runtime()`, and `App`
+     is not involved. The scene starts the fade with a preview flag that lets it advance while
+     Stopped, the fade clears itself when it finishes, and Play, Reset and Stop clear it. A Play
+     sound reaction's Test in slice 2 takes the same route, and the scene holds the sound request
+     until `App` collects it, as it does for a sound a running scene asks for.
    * Done means: tests that `scene.started` is emitted once when play begins from Stopped and again on
      Reset, and not on resume from Pause or on Stop, and that artillery emits `artillery.round_reset`
      when a round resets; dispatcher tests (an event runs its reactions in order; an unbound event

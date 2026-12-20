@@ -9,7 +9,9 @@
 #include "prune/scene/event_bindings.hpp"
 #include "prune/scene/game_object.hpp"
 #include "prune/scene/game_object_manager.hpp"
+#include "prune/scene/recent_events.hpp"
 #include "prune/scene/scene_background.hpp"
+#include "prune/scene/scene_effects.hpp"
 #include "prune/scene/scene_event.hpp"
 #include "prune/scene/sprite_sheet.hpp"
 
@@ -71,6 +73,7 @@ namespace prune {
   // viewport, active tool) belongs here.
   struct WorldState {
     SceneEventQueue events;
+    SceneEffects effects;
     GameObjectManager objects;
     bool paused = false;
   };
@@ -86,6 +89,7 @@ namespace prune {
     EditorTool editor_tool = EditorTool::Select;
     EditorCommandHistory editor_commands;
     EditorSelection selection;
+    RecentEvents recent_events;
   };
 
   struct SceneState {

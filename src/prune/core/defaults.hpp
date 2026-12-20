@@ -34,6 +34,15 @@ namespace prune {
 
   constexpr std::size_t k_max_event_id_length = 96;
   constexpr std::size_t k_max_state_bindings = 64;
+  constexpr std::size_t k_max_event_bindings = 64;
+  constexpr std::size_t k_max_reactions_per_event = 8;
+  constexpr std::size_t k_recent_event_limit = 8;
+
+  constexpr float k_min_fade_alpha = 0.0f;
+  constexpr float k_max_fade_alpha = 1.0f;
+  constexpr float k_min_fade_seconds = 0.1f;
+  constexpr float k_max_fade_seconds = 30.0f;
+  constexpr float k_default_fade_seconds = 2.0f;
 
   constexpr std::string_view k_default_sprite_key = "tank-red";
   constexpr std::string_view k_default_player_simple_shooter_sprite_key =

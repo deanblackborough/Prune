@@ -10,6 +10,7 @@
 #include "prune/tooling/background_panel.hpp"
 #include "prune/tooling/command_history.hpp"
 #include "prune/tooling/controls.hpp"
+#include "prune/tooling/events_panel.hpp"
 #include "prune/tooling/inspector.hpp"
 #include "prune/tooling/options.hpp"
 #include "prune/tooling/outliner.hpp"
@@ -54,7 +55,7 @@ namespace prune {
     void destroy_scene_render_target();
     SceneEditor& ensure_scene_editor(const Scene& scene);
 
-    enum class InspectorTab { Object, Scene, Player, Sprites };
+    enum class InspectorTab { Object, Scene, Player, Events, Sprites };
 
     SDL_Texture* m_scene_render_target = nullptr;
     int m_scene_render_target_width = 0;
@@ -64,6 +65,7 @@ namespace prune {
     Inspector m_inspector;
     BackgroundPanel m_background_panel;
     PlayerPanel m_player_panel;
+    EventsPanel m_events_panel;
     SpriteSheetsPanel m_sprite_sheets_panel;
     Controls m_controls;
     CommandHistoryPanel m_command_history;

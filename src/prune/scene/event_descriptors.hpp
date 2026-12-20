@@ -10,4 +10,10 @@ namespace prune {
     std::string_view owner;
   };
 
+  struct EventDescriptor {
+    std::string_view id;
+    std::string_view label;
+    std::string_view owner;
+  };
+
 } // namespace prune

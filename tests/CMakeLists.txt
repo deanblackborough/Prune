@@ -15,6 +15,7 @@ add_executable(PruneTests
     platformer_state_tests.cpp
     scene_player_state_tests.cpp
     event_bindings_tests.cpp
+    scene_effects_tests.cpp
     text_layout_tests.cpp
     screen_space_tests.cpp
 )

@@ -14,6 +14,8 @@
 #include "prune/scene/event_descriptors.hpp"
 #include "prune/scene/game_object_manager.hpp"
 #include "prune/scene/object_concept.hpp"
+#include "prune/scene/reactions.hpp"
+#include "prune/scene/recent_events.hpp"
 #include "prune/scene/scene_camera.hpp"
 #include "prune/scene/scene_event.hpp"
 #include "prune/scene/scene_state.hpp"
@@ -26,6 +28,7 @@ namespace prune {
     SceneBackground* background = nullptr;
     SpriteSheetLibrary* sprite_sheets = nullptr;
     EventBindingLibrary* event_bindings = nullptr;
+    const RecentEvents* recent_events = nullptr;
 
     [[nodiscard]] bool available() const noexcept {
       return grid_options != nullptr && camera != nullptr;
@@ -38,6 +41,7 @@ namespace prune {
     const SceneBackground* background = nullptr;
     const SpriteSheetLibrary* sprite_sheets = nullptr;
     const EventBindingLibrary* event_bindings = nullptr;
+    const RecentEvents* recent_events = nullptr;
 
     [[nodiscard]] bool available() const noexcept {
       return grid_options != nullptr && camera != nullptr;
@@ -160,6 +164,17 @@ namespace prune {
     state_descriptors() const noexcept {
       return {};
     }
+
+    [[nodiscard]] virtual std::span<const EventDescriptor>
+    event_descriptors() const noexcept {
+      return {};
+    }
+
+    [[nodiscard]] virtual bool scene_start_pending() const noexcept {
+      return false;
+    }
+
+    virtual void preview_reaction(const Reaction&) {}
 
     virtual GameObjectManager& get_object_manager() = 0;
     [[nodiscard]] virtual EditorSelection& selection() noexcept = 0;

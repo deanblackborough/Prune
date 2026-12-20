@@ -10,6 +10,7 @@
 
 #include "prune/scene/artillery/artillery_behaviour.hpp"
 #include "prune/scene/artillery/artillery_concepts.hpp"
+#include "prune/scene/artillery/artillery_events.hpp"
 #include "prune/scene/artillery/artillery_factory.hpp"
 #include "prune/scene/artillery/artillery_ids.hpp"
 #include "prune/scene/artillery/artillery_states.hpp"
@@ -327,7 +328,7 @@ namespace prune {
     artillery_state.runtime.projectile_owner_id = k_invalid_game_object_id;
     artillery_state.runtime.projectile_active = false;
     artillery_state.runtime.current_turn = ArtilleryTurn::PlayerOne;
-    state.events.emit(scene_events::round_reset);
+    state.events.emit(artillery_events::round_reset);
   }
 
   GameObject* ArtilleryBehaviour::current_tank(
