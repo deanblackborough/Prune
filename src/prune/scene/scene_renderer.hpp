@@ -41,6 +41,8 @@ namespace prune {
 
     void draw_background(SDL_Renderer* renderer, const Scene& scene,
                          const SceneState& state, const SceneCamera& camera);
+    void draw_screen_flash(SDL_Renderer* renderer, const SceneState& state,
+                           bool cover_hud) const;
     void draw_grid(SDL_Renderer* renderer, const SceneViewport& viewport,
                    const SceneCamera& camera,
                    const GridOptions& grid_options) const;

@@ -1,5 +1,8 @@
+#include <algorithm>
+#include <array>
 #include <cmath>
 #include <limits>
+#include <optional>
 #include <string>
 #include <variant>
 #include <vector>
@@ -127,20 +130,20 @@ TEST_CASE("a preview fade clears itself when it finishes",
           "[effects][fade][preview]") {
   SceneEffects effects = started_fade(0.0f, 1.0f, 1.0f, true);
 
-  CHECK(has_preview_fade(effects));
+  CHECK(has_preview_effect(effects));
 
   advance_effects(effects, 0.5f);
   CHECK(effects.background_alpha == Approx(0.5f));
-  CHECK(has_preview_fade(effects));
+  CHECK(has_preview_effect(effects));
 
   advance_effects(effects, 0.5f);
   CHECK(effects == SceneEffects{});
-  CHECK_FALSE(has_preview_fade(effects));
+  CHECK_FALSE(has_preview_effect(effects));
 }
 
 TEST_CASE("a running fade is not a preview", "[effects][fade][preview]") {
-  CHECK_FALSE(has_preview_fade(started_fade(0.0f, 1.0f, 1.0f, false)));
-  CHECK_FALSE(has_preview_fade(SceneEffects{}));
+  CHECK_FALSE(has_preview_effect(started_fade(0.0f, 1.0f, 1.0f, false)));
+  CHECK_FALSE(has_preview_effect(SceneEffects{}));
 }
 
 TEST_CASE("advance_fade reports the alpha for the time that has passed",
@@ -171,16 +174,182 @@ TEST_CASE("applying a fade reaction starts the fade", "[effects][reaction]") {
   CHECK(sounds.pending().empty());
 }
 
+TEST_CASE("a flash's values are clamped when it starts", "[effects][flash]") {
+  SceneEffects effects;
+  start_screen_flash(effects,
+                     FlashScreen{.color = {-1.0f, 0.5f, 7.0f},
+                                 .strength = 4.0f,
+                                 .seconds = 0.0f,
+                                 .cover_hud = true},
+                     false);
+
+  REQUIRE(effects.flash.has_value());
+  CHECK(effects.flash->color == std::array<float, 3>{0.0f, 0.5f, 1.0f});
+  CHECK(effects.flash->strength == k_max_fade_alpha);
+  CHECK(effects.flash->seconds == k_min_flash_seconds);
+  CHECK(effects.flash->cover_hud);
+  CHECK(effects.flash->elapsed == 0.0f);
+  CHECK_FALSE(effects.flash->preview);
+}
+
+TEST_CASE("a flash fades from its strength to nothing and then clears",
+          "[effects][flash]") {
+  SceneEffects effects;
+  start_screen_flash(effects, FlashScreen{.strength = 0.8f, .seconds = 2.0f},
+                     false);
+
+  CHECK(flash_alpha(*effects.flash) == Approx(0.8f));
+
+  advance_effects(effects, 0.5f);
+  REQUIRE(effects.flash.has_value());
+  CHECK(flash_alpha(*effects.flash) == Approx(0.6f));
+
+  advance_effects(effects, 1.0f);
+  REQUIRE(effects.flash.has_value());
+  CHECK(flash_alpha(*effects.flash) == Approx(0.2f));
+
+  advance_effects(effects, 0.5f);
+  CHECK_FALSE(effects.flash.has_value());
+  CHECK(effects == SceneEffects{});
+}
+
+TEST_CASE("a long frame ends a flash and a negative one does not rewind it",
+          "[effects][flash]") {
+  SceneEffects effects;
+  start_screen_flash(effects, FlashScreen{.seconds = 1.0f}, false);
+
+  advance_effects(effects, 0.25f);
+  advance_effects(effects, -5.0f);
+  REQUIRE(effects.flash.has_value());
+  CHECK(effects.flash->elapsed == 0.25f);
+
+  advance_effects(effects, 100.0f);
+  CHECK_FALSE(effects.flash.has_value());
+}
+
+TEST_CASE("a new flash replaces a running one", "[effects][flash]") {
+  SceneEffects effects;
+  start_screen_flash(effects, FlashScreen{.seconds = 2.0f}, false);
+  advance_effects(effects, 1.0f);
+
+  start_screen_flash(effects, FlashScreen{.color = {1.0f, 0.0f, 0.0f}}, false);
+
+  REQUIRE(effects.flash.has_value());
+  CHECK(effects.flash->elapsed == 0.0f);
+  CHECK(effects.flash->color == std::array<float, 3>{1.0f, 0.0f, 0.0f});
+}
+
+TEST_CASE("a flash and a background fade run side by side",
+          "[effects][flash][fade]") {
+  SceneEffects effects = started_fade(0.0f, 1.0f, 4.0f);
+  start_screen_flash(effects, FlashScreen{.seconds = 1.0f}, false);
+
+  advance_effects(effects, 1.0f);
+
+  CHECK_FALSE(effects.flash.has_value());
+  REQUIRE(effects.background_fade.has_value());
+  CHECK(effects.background_alpha == Approx(0.25f));
+
+  start_screen_flash(effects, FlashScreen{.seconds = 5.0f}, false);
+  advance_effects(effects, 3.0f);
+
+  CHECK_FALSE(effects.background_fade.has_value());
+  CHECK(effects.background_alpha == 1.0f);
+  REQUIRE(effects.flash.has_value());
+}
+
+TEST_CASE("a preview flash is a preview effect until it finishes",
+          "[effects][flash][preview]") {
+  SceneEffects effects;
+  start_screen_flash(effects, FlashScreen{.seconds = 1.0f}, true);
+
+  CHECK(has_preview_effect(effects));
+
+  advance_effects(effects, 0.5f);
+  CHECK(has_preview_effect(effects));
+
+  advance_effects(effects, 0.5f);
+  CHECK_FALSE(has_preview_effect(effects));
+  CHECK(effects == SceneEffects{});
+
+  start_screen_flash(effects, FlashScreen{}, false);
+  CHECK_FALSE(has_preview_effect(effects));
+}
+
+TEST_CASE("a finished preview fade leaves a running preview flash alone",
+          "[effects][flash][preview]") {
+  SceneEffects effects = started_fade(0.0f, 1.0f, 1.0f, true);
+  start_screen_flash(effects, FlashScreen{.seconds = 3.0f}, true);
+
+  advance_effects(effects, 1.0f);
+
+  CHECK_FALSE(effects.background_fade.has_value());
+  CHECK(effects.background_alpha == 1.0f);
+  CHECK(effects.flash.has_value());
+  CHECK(has_preview_effect(effects));
+}
+
+TEST_CASE("applying a flash reaction starts the flash", "[effects][reaction]") {
+  SceneEffects effects;
+  SoundRequestQueue sounds;
+
+  apply_reaction({effects, sounds},
+                 Reaction{FlashScreen{.color = {1.0f, 0.0f, 0.0f},
+                                      .strength = 0.5f,
+                                      .seconds = 1.5f,
+                                      .cover_hud = true}},
+                 false);
+
+  REQUIRE(effects.flash.has_value());
+  CHECK(effects.flash->color == std::array<float, 3>{1.0f, 0.0f, 0.0f});
+  CHECK(effects.flash->strength == 0.5f);
+  CHECK(effects.flash->seconds == 1.5f);
+  CHECK(effects.flash->cover_hud);
+  CHECK_FALSE(effects.flash->preview);
+  CHECK_FALSE(effects.background_fade.has_value());
+  CHECK(sounds.pending().empty());
+
+  apply_reaction({effects, sounds}, Reaction{FlashScreen{}}, true);
+  CHECK(effects.flash->preview);
+}
+
+TEST_CASE("the flash reaction is listed, labelled and made by its kind",
+          "[effects][reaction]") {
+  CHECK(reaction_kind_id(Reaction{FlashScreen{}}) == "flash_screen");
+  CHECK(reaction_label(Reaction{FlashScreen{}}) == "Flash screen");
+
+  const std::optional<Reaction> made = make_default_reaction("flash_screen");
+  REQUIRE(made.has_value());
+  CHECK(std::get<FlashScreen>(*made) == FlashScreen{});
+
+  CHECK(std::ranges::find(reaction_kinds, flash_screen_kind,
+                          &ReactionKind::id) != reaction_kinds.end());
+}
+
+TEST_CASE("the flash defaults leave the HUD uncovered", "[effects][flash]") {
+  const FlashScreen flash;
+
+  CHECK_FALSE(flash.cover_hud);
+  CHECK(flash.color == std::array<float, 3>{1.0f, 1.0f, 1.0f});
+  CHECK(flash.strength == k_default_flash_strength);
+  CHECK(flash.seconds == k_default_flash_seconds);
+}
+
+TEST_CASE("a unit value maps to a colour or alpha byte", "[effects][alpha]") {
+  CHECK(unit_to_byte(0.0f) == 0);
+  CHECK(unit_to_byte(1.0f) == 255);
+}
+
 TEST_CASE("the background alpha maps to a texture alpha byte",
           "[effects][alpha]") {
-  CHECK(background_alpha_mod(0.0f) == 0);
-  CHECK(background_alpha_mod(1.0f) == 255);
-  CHECK(background_alpha_mod(0.5f) == 128);
-  CHECK(background_alpha_mod(0.25f) == 64);
-  CHECK(background_alpha_mod(-1.0f) == 0);
-  CHECK(background_alpha_mod(3.0f) == 255);
-  CHECK(background_alpha_mod(std::numeric_limits<float>::quiet_NaN()) == 255);
-  CHECK(background_alpha_mod(std::numeric_limits<float>::infinity()) == 255);
+  CHECK(unit_to_byte(0.0f) == 0);
+  CHECK(unit_to_byte(1.0f) == 255);
+  CHECK(unit_to_byte(0.5f) == 128);
+  CHECK(unit_to_byte(0.25f) == 64);
+  CHECK(unit_to_byte(-1.0f) == 0);
+  CHECK(unit_to_byte(3.0f) == 255);
+  CHECK(unit_to_byte(std::numeric_limits<float>::quiet_NaN()) == 255);
+  CHECK(unit_to_byte(std::numeric_limits<float>::infinity()) == 255);
 }
 
 TEST_CASE("reactions have a kind, a label and a default", "[reaction]") {

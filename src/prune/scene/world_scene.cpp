@@ -47,7 +47,7 @@ namespace prune {
       m_state.editor.recent_events.advance(dt);
     }
 
-    if (!m_state.world.paused || has_preview_fade(m_state.world.effects)) {
+    if (!m_state.world.paused || has_preview_effect(m_state.world.effects)) {
       advance_effects(m_state.world.effects, dt);
     }
 
@@ -132,7 +132,7 @@ namespace prune {
   bool WorldScene::runtime_stopped() const noexcept { return m_stopped; }
 
   bool WorldScene::needs_continuous_updates() const noexcept {
-    return !m_state.world.paused || has_preview_fade(m_state.world.effects);
+    return !m_state.world.paused || has_preview_effect(m_state.world.effects);
   }
 
   bool WorldScene::scene_start_pending() const noexcept {

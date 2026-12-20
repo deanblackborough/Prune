@@ -20,6 +20,16 @@ namespace prune::tooling {
     constexpr float k_alpha_drag_speed = 0.005f;
     constexpr float k_seconds_drag_speed = 0.05f;
 
+    void track_edit(const ReactionRowContext& context,
+                    ReactionRowResult& result) {
+      context.tracker.capture_if_activated(context.before);
+
+      if (std::optional<EventBindingLibrary> start =
+              context.tracker.take_before_if_deactivated_after_edit()) {
+        result.finished_edit = std::move(start);
+      }
+    }
+
     bool drag_field(const char* label, const char* id, float& value,
                     float speed, float min, float max, const char* format,
                     const ReactionRowContext& context,
@@ -32,14 +42,42 @@ namespace prune::tooling {
         value = std::clamp(edited, min, max);
       }
 
-      context.tracker.capture_if_activated(context.before);
-
-      if (std::optional<EventBindingLibrary> start =
-              context.tracker.take_before_if_deactivated_after_edit()) {
-        result.finished_edit = std::move(start);
-      }
+      track_edit(context, result);
 
       return changed;
+    }
+
+    void draw_flash_fields(FlashScreen& flash,
+                           const ReactionRowContext& context,
+                           ReactionRowResult& result) {
+      if (!imgui::property_table::begin("##flash_fields")) {
+        return;
+      }
+
+      float color[3] = {flash.color[0], flash.color[1], flash.color[2]};
+
+      if (imgui::property_table::color3("Colour", "##flash_color", color)) {
+        for (std::size_t i = 0; i < flash.color.size(); ++i) {
+          if (std::isfinite(color[i])) {
+            flash.color[i] = std::clamp(color[i], 0.0f, 1.0f);
+          }
+        }
+      }
+
+      track_edit(context, result);
+
+      drag_field("Strength", "##strength", flash.strength, k_alpha_drag_speed,
+                 k_min_fade_alpha, k_max_fade_alpha, "%.2f", context, result);
+      drag_field("Over (s)", "##seconds", flash.seconds, k_seconds_drag_speed,
+                 k_min_flash_seconds, k_max_flash_seconds, "%.2f", context,
+                 result);
+
+      if (imgui::property_table::checkbox("Cover HUD", "##cover_hud",
+                                          flash.cover_hud)) {
+        result.finished_edit = context.before;
+      }
+
+      imgui::property_table::end();
     }
 
     void draw_fade_fields(FadeBackground& fade,
@@ -170,6 +208,9 @@ namespace prune::tooling {
                    },
                    [&](PlaySound& sound) {
                      draw_sound_fields(sound, context, result);
+                   },
+                   [&](FlashScreen& flash) {
+                     draw_flash_fields(flash, context, result);
                    },
                },
                reaction);

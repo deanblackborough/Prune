@@ -41,6 +41,19 @@ namespace prune {
                        node["seconds"] = fade.seconds;
                      },
                      [&](const PlaySound& sound) { node["name"] = sound.name; },
+                     [&](const FlashScreen& flash) {
+                       YAML::Node color(YAML::NodeType::Sequence);
+
+                       for (const float channel : flash.color) {
+                         color.push_back(channel);
+                       }
+
+                       color.SetStyle(YAML::EmitterStyle::Flow);
+                       node["color"] = color;
+                       node["strength"] = flash.strength;
+                       node["seconds"] = flash.seconds;
+                       node["cover_hud"] = flash.cover_hud;
+                     },
                  },
                  reaction);
 
@@ -117,6 +130,42 @@ namespace prune {
       return true;
     }
 
+    [[nodiscard]] bool load_flash(const YAML::Node& node,
+                                  const std::string& context, Reaction& out,
+                                  std::string& error) {
+      FlashScreen flash;
+
+      if (node["color"]) {
+        const YAML::Node color = node["color"];
+
+        if (!color.IsSequence() || color.size() != flash.color.size()) {
+          error = context + ".color must be a list of three numbers.";
+          return false;
+        }
+
+        for (std::size_t i = 0; i < flash.color.size(); ++i) {
+          flash.color[i] = color[i].as<float>();
+
+          if (!std::isfinite(flash.color[i])) {
+            error = context + ".color must be a list of three numbers.";
+            return false;
+          }
+        }
+      }
+
+      if (!read_finite(node, "strength", context, flash.strength, error) ||
+          !read_finite(node, "seconds", context, flash.seconds, error)) {
+        return false;
+      }
+
+      if (node["cover_hud"]) {
+        flash.cover_hud = node["cover_hud"].as<bool>();
+      }
+
+      out = clamp_flash(flash);
+      return true;
+    }
+
     [[nodiscard]] bool load_sound(const YAML::Node& node,
                                   const std::string& context, Reaction& out,
                                   std::string& error) {
@@ -156,6 +205,10 @@ namespace prune {
 
       if (type == play_sound_kind) {
         return load_sound(node, context, out, error);
+      }
+
+      if (type == flash_screen_kind) {
+        return load_flash(node, context, out, error);
       }
 
       error = context + ".type is not a known reaction: " + type;

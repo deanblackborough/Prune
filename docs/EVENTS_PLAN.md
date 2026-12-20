@@ -400,11 +400,16 @@ renderer and the audio system](images/events-plan-flow.svg)
      hooks, an enemy destroyed has no subject whether the enemy is authored or runtime, and Stop clears
      it); the old mapping code gone; and, by ear, all three scene types sound as they do today.
 4. **More reactions, one at a time.** Each is a struct, a scene-file form with validation and limits,
-   an executor, a widget, a test button and a test. Candidates, in no order: screen shake, a flash or a
-   fade of the whole view (the background fade is already done), and playing an animation once on the
-   subject. The screen effects reuse the effects member and the renderer hook from slice 1: a shake
-   offsets the drawn world, and a flash or fade draws a rectangle over the viewport. Whether a fade
-   covers the HUD is decided when it starts. A one-shot animation writes the same
+   an executor, a widget, a test button and a test. Decided on 2026-12-20: four reactions, built in
+   this order with a stop for review after each: Flash screen, Fade screen, Screen shake and a
+   one-shot animation on the subject. The screen effects reuse the effects member and the renderer
+   hook from slice 1: a shake offsets the drawn world, and a flash or fade draws a rectangle over the
+   viewport. Flash screen has a colour, a strength (its peak opacity), a time and a Cover HUD
+   checkbox; it fades from its strength to nothing and then clears, and a new flash replaces a running
+   one. Fade screen has a colour, a from and a to opacity, a time and the same checkbox, and like the
+   background fade it holds its last opacity until Stop or Reset. Cover HUD is off by default: the
+   overlay is then drawn under the camera-anchored objects, so a damage flash leaves the HUD readable,
+   and with it on the overlay is drawn over everything. A one-shot animation writes the same
    `sprite_sheet_override` as a state's sprite and wins until it finishes, and it needs a subject, so
    it is not offered on the scene's events or on events about runtime objects, such as an enemy
    destroyed. Spawning an object is not here, because it needs prefabs.

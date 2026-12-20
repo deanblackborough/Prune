@@ -118,7 +118,7 @@ namespace prune {
     }
 
     const std::uint8_t alpha_mod =
-        background_alpha_mod(state.world.effects.background_alpha);
+        unit_to_byte(state.world.effects.background_alpha);
     if (alpha_mod == 0) {
       return;
     }
@@ -142,6 +142,33 @@ namespace prune {
                                  viewport.width, viewport.height, background)) {
       SDL_RenderCopy(renderer, texture, nullptr, &tile);
     }
+  }
+
+  void SceneRenderer::draw_screen_flash(SDL_Renderer* renderer,
+                                        const SceneState& state,
+                                        bool cover_hud) const {
+    const std::optional<ScreenFlash>& flash = state.world.effects.flash;
+
+    if (!flash || flash->cover_hud != cover_hud) {
+      return;
+    }
+
+    const std::uint8_t alpha = unit_to_byte(flash_alpha(*flash));
+    if (alpha == 0) {
+      return;
+    }
+
+    const SceneViewport& viewport = state.editor.viewport;
+    const SDL_Rect area{0, 0, viewport.width, viewport.height};
+
+    SDL_BlendMode previous_mode = SDL_BLENDMODE_NONE;
+    SDL_GetRenderDrawBlendMode(renderer, &previous_mode);
+    SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
+    SDL_SetRenderDrawColor(renderer, unit_to_byte(flash->color[0]),
+                           unit_to_byte(flash->color[1]),
+                           unit_to_byte(flash->color[2]), alpha);
+    SDL_RenderFillRect(renderer, &area);
+    SDL_SetRenderDrawBlendMode(renderer, previous_mode);
   }
 
   void SceneRenderer::draw_grid(SDL_Renderer* renderer,
@@ -442,10 +469,23 @@ namespace prune {
                        return lhs->render.z_index < rhs->render.z_index;
                      });
 
+    bool flash_below_hud_drawn = false;
+
     for (const GameObject* object : draw_order) {
+      if (!flash_below_hud_drawn && object->anchored_to_camera()) {
+        draw_screen_flash(renderer, state, false);
+        flash_below_hud_drawn = true;
+      }
+
       draw_object(renderer, state, camera, *object);
       draw_debug_overlays(renderer, state, camera, *object);
     }
+
+    if (!flash_below_hud_drawn) {
+      draw_screen_flash(renderer, state, false);
+    }
+
+    draw_screen_flash(renderer, state, true);
 
     if (state.editor.scene_options.highlight_selected) {
       for (const auto& object : state.world.objects.objects()) {

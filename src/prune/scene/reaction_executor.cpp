@@ -12,6 +12,9 @@ namespace prune {
               start_background_fade(targets.effects, fade, preview);
             },
             [&](const PlaySound& sound) { targets.sounds.request(sound.name); },
+            [&](const FlashScreen& flash) {
+              start_screen_flash(targets.effects, flash, preview);
+            },
         },
         reaction);
   }

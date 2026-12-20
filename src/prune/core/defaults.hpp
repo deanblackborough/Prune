@@ -49,6 +49,11 @@ namespace prune {
   constexpr float k_max_fade_seconds = 30.0f;
   constexpr float k_default_fade_seconds = 2.0f;
 
+  constexpr float k_min_flash_seconds = 0.05f;
+  constexpr float k_max_flash_seconds = 5.0f;
+  constexpr float k_default_flash_seconds = 0.4f;
+  constexpr float k_default_flash_strength = 0.8f;
+
   constexpr std::string_view k_default_sprite_key = "tank-red";
   constexpr std::string_view k_default_player_simple_shooter_sprite_key =
       "tank-green";

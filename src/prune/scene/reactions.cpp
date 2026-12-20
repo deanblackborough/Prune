@@ -11,6 +11,7 @@ namespace prune {
         overloaded{
             [](const FadeBackground&) { return fade_background_kind; },
             [](const PlaySound&) { return play_sound_kind; },
+            [](const FlashScreen&) { return flash_screen_kind; },
         },
         reaction);
   }
@@ -31,6 +32,10 @@ namespace prune {
       return Reaction{PlaySound{}};
     }
 
+    if (kind_id == flash_screen_kind) {
+      return Reaction{FlashScreen{}};
+    }
+
     return std::nullopt;
   }
 
@@ -42,6 +47,20 @@ namespace prune {
         std::clamp(fade.to_alpha, k_min_fade_alpha, k_max_fade_alpha);
     clamped.seconds =
         std::clamp(fade.seconds, k_min_fade_seconds, k_max_fade_seconds);
+    return clamped;
+  }
+
+  FlashScreen clamp_flash(const FlashScreen& flash) noexcept {
+    FlashScreen clamped = flash;
+
+    for (float& channel : clamped.color) {
+      channel = std::clamp(channel, 0.0f, 1.0f);
+    }
+
+    clamped.strength =
+        std::clamp(flash.strength, k_min_fade_alpha, k_max_fade_alpha);
+    clamped.seconds =
+        std::clamp(flash.seconds, k_min_flash_seconds, k_max_flash_seconds);
     return clamped;
   }
 

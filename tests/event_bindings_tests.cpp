@@ -1,3 +1,4 @@
+#include <array>
 #include <string>
 #include <variant>
 
@@ -37,6 +38,12 @@ namespace {
     started.id = "scene.started";
     started.reactions.push_back(FadeBackground{0.25f, 1.0f, 3.5f});
     started.reactions.push_back(FadeBackground{1.0f, 0.0f, 0.5f});
+    started.reactions.push_back(FlashScreen{
+        .color = {1.0f, 0.25f, 0.0f},
+        .strength = 0.6f,
+        .seconds = 0.75f,
+        .cover_hud = true,
+    });
     library.events.push_back(started);
 
     EventBinding bare_event;
@@ -284,7 +291,7 @@ TEST_CASE("the events section lists each event with its reactions in order",
 
   const YAML::Node reactions = events[0]["reactions"];
   REQUIRE(reactions.IsSequence());
-  REQUIRE(reactions.size() == 2);
+  REQUIRE(reactions.size() == 3);
   CHECK(reactions[0]["type"].as<std::string>() == "fade_background");
   CHECK(reactions[0]["from"].as<float>() == 0.25f);
   CHECK(reactions[0]["to"].as<float>() == 1.0f);
@@ -330,6 +337,50 @@ TEST_CASE("a fade's values are clamped on load", "[events][serializer]") {
   CHECK(low.from_alpha == 0.5f);
   CHECK(low.to_alpha == 0.75f);
   CHECK(low.seconds == k_min_fade_seconds);
+}
+
+TEST_CASE("a flash is saved with its colour, strength, time and HUD flag",
+          "[events][serializer]") {
+  const YAML::Node root = saved_root(make_library());
+  const YAML::Node reaction = root["events"]["events"][0]["reactions"][2];
+
+  CHECK(reaction["type"].as<std::string>() == "flash_screen");
+  REQUIRE(reaction["color"].IsSequence());
+  REQUIRE(reaction["color"].size() == 3);
+  CHECK(reaction["color"][1].as<float>() == 0.25f);
+  CHECK(reaction["strength"].as<float>() == 0.6f);
+  CHECK(reaction["seconds"].as<float>() == 0.75f);
+  CHECK(reaction["cover_hud"].as<bool>());
+}
+
+TEST_CASE("a flash's values are clamped on load", "[events][serializer]") {
+  YAML::Node root = saved_root(make_library());
+  YAML::Node reaction = root["events"]["events"][0]["reactions"][2];
+  reaction["color"] = YAML::Load("[-2, 0.5, 9]");
+  reaction["strength"] = std::string("4");
+  reaction["seconds"] = std::string("1000");
+
+  EventBindingLibrary loaded;
+  std::string error;
+  REQUIRE(EventBindingsSerializer::load_from_node(root, loaded, error));
+
+  const FlashScreen flash =
+      std::get<FlashScreen>(loaded.events[0].reactions[2]);
+  CHECK(flash.color == std::array<float, 3>{0.0f, 0.5f, 1.0f});
+  CHECK(flash.strength == k_max_fade_alpha);
+  CHECK(flash.seconds == k_max_flash_seconds);
+}
+
+TEST_CASE("a flash with missing keys loads the defaults and no HUD cover",
+          "[events][serializer]") {
+  const YAML::Node root = YAML::Load(
+      "events: {events: [{id: a, reactions: [{type: flash_screen}]}]}");
+
+  EventBindingLibrary loaded;
+  std::string error;
+  REQUIRE(EventBindingsSerializer::load_from_node(root, loaded, error));
+  REQUIRE(loaded.events[0].reactions.size() == 1);
+  CHECK(std::get<FlashScreen>(loaded.events[0].reactions[0]) == FlashScreen{});
 }
 
 TEST_CASE("a reaction with missing keys loads the defaults for them",
@@ -443,6 +494,34 @@ TEST_CASE("invalid event list data fails to load and leaves the library "
             std::string(".inf");
       },
       "events.events[0].reactions[0].seconds");
+
+  fails_mentioning(
+      [](YAML::Node& root) {
+        root["events"]["events"][0]["reactions"][2]["color"] =
+            YAML::Load("[1, 0]");
+      },
+      "events.events[0].reactions[2].color must be a list of three numbers");
+
+  fails_mentioning(
+      [](YAML::Node& root) {
+        root["events"]["events"][0]["reactions"][2]["color"] =
+            std::string("red");
+      },
+      "events.events[0].reactions[2].color must be a list of three numbers");
+
+  fails_mentioning(
+      [](YAML::Node& root) {
+        root["events"]["events"][0]["reactions"][2]["color"] =
+            YAML::Load("[1, .nan, 0]");
+      },
+      "events.events[0].reactions[2].color must be a list of three numbers");
+
+  fails_mentioning(
+      [](YAML::Node& root) {
+        root["events"]["events"][0]["reactions"][2]["strength"] =
+            std::string(".inf");
+      },
+      "events.events[0].reactions[2].strength");
 
   fails_mentioning(
       [](YAML::Node& root) {

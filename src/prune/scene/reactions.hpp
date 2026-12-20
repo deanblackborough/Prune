@@ -24,7 +24,16 @@ namespace prune {
     [[nodiscard]] bool operator==(const PlaySound&) const = default;
   };
 
-  using Reaction = std::variant<FadeBackground, PlaySound>;
+  struct FlashScreen {
+    std::array<float, 3> color{1.0f, 1.0f, 1.0f};
+    float strength = k_default_flash_strength;
+    float seconds = k_default_flash_seconds;
+    bool cover_hud = false;
+
+    [[nodiscard]] bool operator==(const FlashScreen&) const = default;
+  };
+
+  using Reaction = std::variant<FadeBackground, PlaySound, FlashScreen>;
 
   struct ReactionKind {
     std::string_view id;
@@ -33,10 +42,12 @@ namespace prune {
 
   inline constexpr std::string_view fade_background_kind = "fade_background";
   inline constexpr std::string_view play_sound_kind = "play_sound";
+  inline constexpr std::string_view flash_screen_kind = "flash_screen";
 
-  inline constexpr std::array<ReactionKind, 2> reaction_kinds{{
+  inline constexpr std::array<ReactionKind, 3> reaction_kinds{{
       {fade_background_kind, "Fade background"},
       {play_sound_kind, "Play sound"},
+      {flash_screen_kind, "Flash screen"},
   }};
 
   [[nodiscard]] std::string_view reaction_kind_id(const Reaction& reaction);
@@ -47,5 +58,7 @@ namespace prune {
   make_default_reaction(std::string_view kind_id);
 
   [[nodiscard]] FadeBackground clamp_fade(const FadeBackground& fade) noexcept;
+
+  [[nodiscard]] FlashScreen clamp_flash(const FlashScreen& flash) noexcept;
 
 } // namespace prune

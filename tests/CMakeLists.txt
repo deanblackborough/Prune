@@ -21,6 +21,7 @@ add_executable(PruneTests
     state_hook_tests.cpp
     text_layout_tests.cpp
     screen_space_tests.cpp
+    screen_flash_render_tests.cpp
 )
 
 target_link_libraries(PruneTests PRIVATE
