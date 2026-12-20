@@ -53,6 +53,7 @@ namespace {
     });
     started.reactions.push_back(
         ShakeScreen{.strength = 12.5f, .seconds = 0.75f});
+    started.reactions.push_back(PlayAnimation{"sheet", "run", 12.5f});
     library.events.push_back(started);
 
     EventBinding bare_event;
@@ -300,7 +301,7 @@ TEST_CASE("the events section lists each event with its reactions in order",
 
   const YAML::Node reactions = events[0]["reactions"];
   REQUIRE(reactions.IsSequence());
-  REQUIRE(reactions.size() == 5);
+  REQUIRE(reactions.size() == 6);
   CHECK(reactions[0]["type"].as<std::string>() == "fade_background");
   CHECK(reactions[0]["from"].as<float>() == 0.25f);
   CHECK(reactions[0]["to"].as<float>() == 1.0f);
@@ -376,6 +377,50 @@ TEST_CASE(
   CHECK(reaction["to"].as<float>() == 0.75f);
   CHECK(reaction["seconds"].as<float>() == 4.5f);
   CHECK(reaction["cover_hud"].as<bool>());
+}
+
+TEST_CASE("an animation is saved with its sheet, sprite and speed",
+          "[events][serializer]") {
+  const YAML::Node root = saved_root(make_library());
+  const YAML::Node reaction = root["events"]["events"][0]["reactions"][5];
+
+  CHECK(reaction["type"].as<std::string>() == "play_animation");
+  CHECK(reaction["sheet"].as<std::string>() == "sheet");
+  CHECK(reaction["sprite"].as<std::string>() == "run");
+  CHECK(reaction["frames_per_second"].as<float>() == 12.5f);
+  CHECK_FALSE(reaction["loop"].IsDefined());
+}
+
+TEST_CASE("an animation's speed is clamped on load", "[events][serializer]") {
+  const auto load_speed = [](const char* value) {
+    YAML::Node root = saved_root(make_library());
+    root["events"]["events"][0]["reactions"][5]["frames_per_second"] =
+        std::string(value);
+
+    EventBindingLibrary loaded;
+    std::string error;
+    REQUIRE(EventBindingsSerializer::load_from_node(root, loaded, error));
+    return std::get<PlayAnimation>(loaded.events[0].reactions[5])
+        .frames_per_second;
+  };
+
+  CHECK(load_speed("5000") == k_max_frames_per_second);
+  CHECK(load_speed("0.0001") == k_min_frames_per_second);
+  CHECK(load_speed("-4") == k_min_frames_per_second);
+  CHECK(load_speed("24") == 24.0f);
+}
+
+TEST_CASE("an animation with missing keys loads empty at the default speed",
+          "[events][serializer]") {
+  const YAML::Node root = YAML::Load(
+      "events: {events: [{id: a, reactions: [{type: play_animation}]}]}");
+
+  EventBindingLibrary loaded;
+  std::string error;
+  REQUIRE(EventBindingsSerializer::load_from_node(root, loaded, error));
+  REQUIRE(loaded.events[0].reactions.size() == 1);
+  CHECK(std::get<PlayAnimation>(loaded.events[0].reactions[0]) ==
+        PlayAnimation{});
 }
 
 TEST_CASE("a shake is saved with its strength and time",
@@ -660,6 +705,27 @@ TEST_CASE("invalid event list data fails to load and leaves the library "
             std::string(".inf");
       },
       "events.events[0].reactions[4].seconds");
+
+  fails_mentioning(
+      [](YAML::Node& root) {
+        root["events"]["events"][0]["reactions"][5]["frames_per_second"] =
+            std::string(".nan");
+      },
+      "events.events[0].reactions[5].frames_per_second");
+
+  fails_mentioning(
+      [](YAML::Node& root) {
+        root["events"]["events"][0]["reactions"][5]["sheet"] =
+            std::string("two\nlines");
+      },
+      "events.events[0].reactions[5].sheet");
+
+  fails_mentioning(
+      [](YAML::Node& root) {
+        root["events"]["events"][0]["reactions"][5]["sprite"] =
+            std::string(k_max_sheet_name_length + 1, 'x');
+      },
+      "events.events[0].reactions[5].sprite");
 
   fails_mentioning(
       [](YAML::Node& root) {

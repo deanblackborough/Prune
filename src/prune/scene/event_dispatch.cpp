@@ -2,10 +2,10 @@
 
 namespace prune {
 
-  std::vector<Reaction>
+  std::vector<DispatchedReaction>
   reactions_for_events(std::span<const SceneEvent> events,
                        const EventBindingLibrary& bindings) {
-    std::vector<Reaction> reactions;
+    std::vector<DispatchedReaction> reactions;
 
     for (const SceneEvent& event : events) {
       const std::vector<Reaction>* bound =
@@ -15,7 +15,9 @@ namespace prune {
         continue;
       }
 
-      reactions.insert(reactions.end(), bound->begin(), bound->end());
+      for (const Reaction& reaction : *bound) {
+        reactions.push_back(DispatchedReaction{reaction, event.subject});
+      }
     }
 
     return reactions;

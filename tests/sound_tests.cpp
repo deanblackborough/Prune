@@ -110,14 +110,17 @@ TEST_CASE("a play sound reaction asks for its sound and touches nothing else",
           "[sound][reaction]") {
   SceneEffects effects;
   SoundRequestQueue sounds;
+  GameObjectManager objects;
 
-  apply_reaction({effects, sounds}, Reaction{PlaySound{"jump.wav"}}, false);
+  apply_reaction({effects, sounds, objects}, Reaction{PlaySound{"jump.wav"}},
+                 k_invalid_game_object_id, false);
 
   REQUIRE(sounds.pending().size() == 1);
   CHECK(sounds.pending()[0] == "jump.wav");
   CHECK(effects == SceneEffects{});
 
-  apply_reaction({effects, sounds}, Reaction{PlaySound{"shoot.wav"}}, true);
+  apply_reaction({effects, sounds, objects}, Reaction{PlaySound{"shoot.wav"}},
+                 k_invalid_game_object_id, true);
   CHECK(sounds.pending().size() == 2);
   CHECK(effects == SceneEffects{});
 }
@@ -126,8 +129,10 @@ TEST_CASE("a play sound reaction with no sound chosen is silent",
           "[sound][reaction]") {
   SceneEffects effects;
   SoundRequestQueue sounds;
+  GameObjectManager objects;
 
-  apply_reaction({effects, sounds}, Reaction{PlaySound{}}, false);
+  apply_reaction({effects, sounds, objects}, Reaction{PlaySound{}},
+                 k_invalid_game_object_id, false);
 
   CHECK(sounds.pending().empty());
 }
@@ -135,8 +140,10 @@ TEST_CASE("a play sound reaction with no sound chosen is silent",
 TEST_CASE("a fade reaction asks for no sound", "[sound][reaction]") {
   SceneEffects effects;
   SoundRequestQueue sounds;
+  GameObjectManager objects;
 
-  apply_reaction({effects, sounds}, Reaction{FadeBackground{}}, false);
+  apply_reaction({effects, sounds, objects}, Reaction{FadeBackground{}},
+                 k_invalid_game_object_id, false);
 
   CHECK(sounds.pending().empty());
 }

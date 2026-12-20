@@ -183,7 +183,8 @@ namespace prune {
       return false;
     }
 
-    virtual void preview_reaction(const Reaction&) {}
+    virtual void preview_reaction(const Reaction&,
+                                  std::string_view /*subject_concept*/) {}
 
     virtual GameObjectManager& get_object_manager() = 0;
     [[nodiscard]] virtual EditorSelection& selection() noexcept = 0;

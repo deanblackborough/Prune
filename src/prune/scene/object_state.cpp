@@ -35,7 +35,7 @@ namespace prune {
 
   void apply_state_sprite(GameObject& object,
                           const EventBindingLibrary& bindings) {
-    if (object.runtime.state.empty()) {
+    if (object.runtime.state.empty() || object.runtime.one_shot) {
       return;
     }
 
@@ -51,6 +51,48 @@ namespace prune {
     object.runtime.sprite_sheet_override = std::move(chosen);
     object.runtime.frame = 0;
     object.runtime.frame_elapsed = 0.0f;
+  }
+
+  bool start_one_shot(GameObject& object, const PlayAnimation& animation,
+                      bool preview) {
+    if (!object.lifecycle.active || object.runtime.one_shot) {
+      return false;
+    }
+
+    std::optional<SpriteSheetVisual> visual =
+        state_sprite_visual(animation_sprite(clamp_animation(animation)));
+
+    if (!visual) {
+      return false;
+    }
+
+    object.runtime.sprite_sheet_override = std::move(visual);
+    object.runtime.frame = 0;
+    object.runtime.frame_elapsed = 0.0f;
+    object.runtime.one_shot =
+        OneShotAnimation{.elapsed = 0.0f, .preview = preview};
+    return true;
+  }
+
+  void finish_one_shot(ObjectRuntimeState& runtime) noexcept {
+    runtime.sprite_sheet_override.reset();
+    runtime.one_shot.reset();
+    runtime.frame = 0;
+    runtime.frame_elapsed = 0.0f;
+  }
+
+  bool has_preview_one_shot(const GameObjectManager& objects) {
+    return std::ranges::any_of(objects.objects(), [](const GameObject& object) {
+      return object.runtime.one_shot && object.runtime.one_shot->preview;
+    });
+  }
+
+  void clear_preview_one_shots(GameObjectManager& objects) {
+    for (GameObject& object : objects.objects()) {
+      if (object.runtime.one_shot && object.runtime.one_shot->preview) {
+        finish_one_shot(object.runtime);
+      }
+    }
   }
 
   void apply_state_sprites(GameObjectManager& objects,

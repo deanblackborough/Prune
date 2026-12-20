@@ -17,6 +17,15 @@ namespace prune {
   void apply_state_sprite(GameObject& object,
                           const EventBindingLibrary& bindings);
 
+  bool start_one_shot(GameObject& object, const PlayAnimation& animation,
+                      bool preview);
+
+  void finish_one_shot(ObjectRuntimeState& runtime) noexcept;
+
+  [[nodiscard]] bool has_preview_one_shot(const GameObjectManager& objects);
+
+  void clear_preview_one_shots(GameObjectManager& objects);
+
   void apply_state_sprites(GameObjectManager& objects,
                            const EventBindingLibrary& bindings);
 

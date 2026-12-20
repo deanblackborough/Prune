@@ -21,6 +21,7 @@ namespace prune::tooling {
     constexpr float k_alpha_drag_speed = 0.005f;
     constexpr float k_seconds_drag_speed = 0.05f;
     constexpr float k_pixels_drag_speed = 0.25f;
+    constexpr float k_fps_drag_speed = 0.1f;
 
     void track_edit(const ReactionRowContext& context,
                     ReactionRowResult& result) {
@@ -153,6 +154,112 @@ namespace prune::tooling {
       imgui::property_table::end();
     }
 
+    [[nodiscard]] const char* animation_warning(StateSpriteStatus status) {
+      switch (status) {
+      case StateSpriteStatus::Unset:
+        return "Pick a sheet";
+      case StateSpriteStatus::NeedsSprite:
+        return "Pick a sprite";
+      case StateSpriteStatus::NotInSheets:
+        return "Not in this scene's sheets";
+      case StateSpriteStatus::NoDrawableCell:
+        return "No cell to draw, so a placeholder is shown";
+      case StateSpriteStatus::Ready:
+        break;
+      }
+
+      return nullptr;
+    }
+
+    void draw_animation_sheet_row(PlayAnimation& animation,
+                                  const ReactionRowContext& context,
+                                  ReactionRowResult& result) {
+      imgui::property_table::begin_row("Sheet");
+
+      imgui::literal::combo(
+          "##animation_sheet",
+          animation.sheet.empty() ? std::string("None") : animation.sheet, [&] {
+            if (context.sheets == nullptr) {
+              return;
+            }
+
+            int row = 0;
+
+            for (const SpriteSheet& sheet : context.sheets->sheets) {
+              const bool selected = sheet.name == animation.sheet;
+
+              if (imgui::literal::selectable(sheet.name, selected, row++) &&
+                  !selected) {
+                animation.sheet = sheet.name;
+                animation.sprite = sheet.sprites.empty()
+                                       ? std::string()
+                                       : sheet.sprites.front().name;
+                result.finished_edit = context.before;
+              }
+            }
+          });
+    }
+
+    void draw_animation_sprite_row(PlayAnimation& animation,
+                                   const ReactionRowContext& context,
+                                   ReactionRowResult& result) {
+      const SpriteSheet* sheet =
+          context.sheets != nullptr
+              ? context.sheets->find_sheet(animation.sheet)
+              : nullptr;
+
+      imgui::property_table::begin_row("Sprite");
+
+      ImGui::BeginDisabled(sheet == nullptr);
+
+      imgui::literal::combo(
+          "##animation_sprite",
+          animation.sprite.empty() ? std::string("None") : animation.sprite,
+          [&] {
+            if (sheet == nullptr) {
+              return;
+            }
+
+            int row = 0;
+
+            for (const SheetSprite& sprite : sheet->sprites) {
+              const bool selected = sprite.name == animation.sprite;
+
+              if (imgui::literal::selectable(sprite.name, selected, row++) &&
+                  !selected) {
+                animation.sprite = sprite.name;
+                result.finished_edit = context.before;
+              }
+            }
+          });
+
+      ImGui::EndDisabled();
+    }
+
+    void draw_animation_fields(PlayAnimation& animation,
+                               const ReactionRowContext& context,
+                               ReactionRowResult& result) {
+      if (!imgui::property_table::begin("##animation_fields")) {
+        return;
+      }
+
+      draw_animation_sheet_row(animation, context, result);
+      draw_animation_sprite_row(animation, context, result);
+      drag_field("Speed (fps)", "##animation_fps", animation.frames_per_second,
+                 k_fps_drag_speed, k_min_frames_per_second,
+                 k_max_frames_per_second, "%.1f", context, result);
+
+      if (const char* warning = animation_warning(state_sprite_status(
+              context.sheets, animation_sprite(animation)))) {
+        imgui::property_table::begin_row("Status");
+        ImGui::PushStyleColor(ImGuiCol_Text, k_warning_color);
+        ImGui::TextWrapped("%s", warning);
+        ImGui::PopStyleColor();
+      }
+
+      imgui::property_table::end();
+    }
+
     void draw_sound_fields(PlaySound& sound, const ReactionRowContext& context,
                            ReactionRowResult& result) {
       SoundChoices& choices = context.sounds;
@@ -265,6 +372,9 @@ namespace prune::tooling {
                    },
                    [&](ShakeScreen& shake) {
                      draw_shake_fields(shake, context, result);
+                   },
+                   [&](PlayAnimation& animation) {
+                     draw_animation_fields(animation, context, result);
                    },
                },
                reaction);

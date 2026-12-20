@@ -11,7 +11,7 @@ namespace prune::platformer_events {
   inline constexpr std::string_view player_hit = "platformer.player.hit";
 
   inline constexpr std::array<EventDescriptor, 1> descriptors{{
-      {player_hit, "Player:Hit", platformer_ids::player_concept},
+      {player_hit, "Player:Hit", platformer_ids::player_concept, true},
   }};
 
 } // namespace prune::platformer_events

@@ -45,6 +45,9 @@ namespace prune {
       advance_sprite_animations(m_state.world.objects, m_state.sprite_sheets,
                                 dt);
       m_state.editor.recent_events.advance(dt);
+    } else {
+      advance_preview_one_shots(m_state.world.objects, m_state.sprite_sheets,
+                                dt);
     }
 
     if (!m_state.world.paused || has_preview_effect(m_state.world.effects)) {
@@ -117,6 +120,7 @@ namespace prune {
     if (m_stopped) {
       m_start_pending = true;
       m_state.world.effects = {};
+      clear_preview_one_shots(m_state.world.objects);
     }
 
     m_state.world.paused = false;
@@ -132,29 +136,55 @@ namespace prune {
   bool WorldScene::runtime_stopped() const noexcept { return m_stopped; }
 
   bool WorldScene::needs_continuous_updates() const noexcept {
-    return !m_state.world.paused || has_preview_effect(m_state.world.effects);
+    return !m_state.world.paused || has_preview_effect(m_state.world.effects) ||
+           has_preview_one_shot(m_state.world.objects);
   }
 
   bool WorldScene::scene_start_pending() const noexcept {
     return m_start_pending && !m_state.world.paused;
   }
 
-  void WorldScene::preview_reaction(const Reaction& reaction) {
+  void WorldScene::preview_reaction(const Reaction& reaction,
+                                    std::string_view subject_concept) {
     if (!m_stopped) {
       return;
     }
 
-    apply_reaction({m_state.world.effects, m_state.world.sounds}, reaction,
-                   true);
+    const ReactionTargets targets{m_state.world.effects, m_state.world.sounds,
+                                  m_state.world.objects};
+
+    if (!reaction_needs_subject(reaction)) {
+      apply_reaction(targets, reaction, k_invalid_game_object_id, true);
+      return;
+    }
+
+    if (subject_concept.empty()) {
+      return;
+    }
+
+    std::vector<GameObjectId> subjects;
+
+    for (const GameObject& object : m_state.world.objects.objects()) {
+      if (object.lifecycle.active &&
+          object.semantics.concept_id == subject_concept) {
+        subjects.push_back(object.identity.id);
+      }
+    }
+
+    for (const GameObjectId subject : subjects) {
+      apply_reaction(targets, reaction, subject, true);
+    }
   }
 
   void WorldScene::run_event_reactions() {
-    const std::vector<Reaction> reactions = reactions_for_events(
+    const std::vector<DispatchedReaction> reactions = reactions_for_events(
         m_state.world.events.pending(), m_state.event_bindings);
 
-    for (const Reaction& reaction : reactions) {
-      apply_reaction({m_state.world.effects, m_state.world.sounds}, reaction,
-                     false);
+    const ReactionTargets targets{m_state.world.effects, m_state.world.sounds,
+                                  m_state.world.objects};
+
+    for (const DispatchedReaction& dispatched : reactions) {
+      apply_reaction(targets, dispatched.reaction, dispatched.subject, false);
     }
   }
 

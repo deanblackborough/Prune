@@ -36,7 +36,8 @@ namespace prune {
     [[nodiscard]] bool runtime_stopped() const noexcept final;
     [[nodiscard]] bool needs_continuous_updates() const noexcept final;
     [[nodiscard]] bool scene_start_pending() const noexcept final;
-    void preview_reaction(const Reaction& reaction) final;
+    void preview_reaction(const Reaction& reaction,
+                          std::string_view subject_concept) final;
 
     [[nodiscard]] bool save_to_file(std::string_view path,
                                     std::string& error) final;

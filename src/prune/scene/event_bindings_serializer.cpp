@@ -64,6 +64,11 @@ namespace prune {
                        node["strength"] = shake.strength;
                        node["seconds"] = shake.seconds;
                      },
+                     [&](const PlayAnimation& animation) {
+                       node["sheet"] = animation.sheet;
+                       node["sprite"] = animation.sprite;
+                       node["frames_per_second"] = animation.frames_per_second;
+                     },
                      [&](const FadeScreen& fade) {
                        node["color"] = make_color_node(fade.color);
                        node["from"] = fade.from_alpha;
@@ -193,6 +198,22 @@ namespace prune {
       return true;
     }
 
+    [[nodiscard]] bool load_animation(const YAML::Node& node,
+                                      const std::string& context, Reaction& out,
+                                      std::string& error) {
+      PlayAnimation animation;
+
+      if (!read_name(node, "sheet", context, animation.sheet, error) ||
+          !read_name(node, "sprite", context, animation.sprite, error) ||
+          !read_finite(node, "frames_per_second", context,
+                       animation.frames_per_second, error)) {
+        return false;
+      }
+
+      out = clamp_animation(animation);
+      return true;
+    }
+
     [[nodiscard]] bool load_shake(const YAML::Node& node,
                                   const std::string& context, Reaction& out,
                                   std::string& error) {
@@ -278,6 +299,10 @@ namespace prune {
 
       if (type == shake_screen_kind) {
         return load_shake(node, context, out, error);
+      }
+
+      if (type == play_animation_kind) {
+        return load_animation(node, context, out, error);
       }
 
       error = context + ".type is not a known reaction: " + type;

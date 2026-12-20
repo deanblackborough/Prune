@@ -26,11 +26,13 @@ namespace prune::tooling {
     SoundChoices& sounds;
     bool editable = true;
     bool background_missing = false;
+    const SpriteSheetLibrary* sheets = nullptr;
   };
 
   void draw_reaction_list(const ReactionListContext& context,
                           SceneEventKind kind, std::string_view id,
-                          std::string_view detail);
+                          std::string_view detail,
+                          std::string_view subject_concept);
 
   void draw_event_block(const ReactionListContext& context,
                         const EventDescriptor& descriptor,

@@ -27,6 +27,7 @@ namespace prune {
             [](const FlashScreen&) { return flash_screen_kind; },
             [](const FadeScreen&) { return fade_screen_kind; },
             [](const ShakeScreen&) { return shake_screen_kind; },
+            [](const PlayAnimation&) { return play_animation_kind; },
         },
         reaction);
   }
@@ -59,6 +60,10 @@ namespace prune {
       return Reaction{ShakeScreen{}};
     }
 
+    if (kind_id == play_animation_kind) {
+      return Reaction{PlayAnimation{}};
+    }
+
     return std::nullopt;
   }
 
@@ -83,6 +88,18 @@ namespace prune {
     clamped.seconds =
         std::clamp(fade.seconds, k_min_fade_seconds, k_max_fade_seconds);
     return clamped;
+  }
+
+  PlayAnimation clamp_animation(const PlayAnimation& animation) noexcept {
+    PlayAnimation clamped = animation;
+    clamped.frames_per_second =
+        std::clamp(animation.frames_per_second, k_min_frames_per_second,
+                   k_max_frames_per_second);
+    return clamped;
+  }
+
+  bool reaction_needs_subject(const Reaction& reaction) {
+    return std::holds_alternative<PlayAnimation>(reaction);
   }
 
   ShakeScreen clamp_shake(const ShakeScreen& shake) noexcept {

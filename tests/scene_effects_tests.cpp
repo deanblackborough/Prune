@@ -160,16 +160,19 @@ TEST_CASE("advance_fade reports the alpha for the time that has passed",
 TEST_CASE("applying a fade reaction starts the fade", "[effects][reaction]") {
   SceneEffects effects;
   SoundRequestQueue sounds;
+  GameObjectManager objects;
 
-  apply_reaction({effects, sounds}, Reaction{FadeBackground{0.0f, 1.0f, 2.0f}},
-                 false);
+  apply_reaction({effects, sounds, objects},
+                 Reaction{FadeBackground{0.0f, 1.0f, 2.0f}},
+                 k_invalid_game_object_id, false);
 
   CHECK(effects.background_alpha == 0.0f);
   REQUIRE(effects.background_fade.has_value());
   CHECK_FALSE(effects.background_fade->preview);
 
-  apply_reaction({effects, sounds}, Reaction{FadeBackground{0.0f, 1.0f, 2.0f}},
-                 true);
+  apply_reaction({effects, sounds, objects},
+                 Reaction{FadeBackground{0.0f, 1.0f, 2.0f}},
+                 k_invalid_game_object_id, true);
   CHECK(effects.background_fade->preview);
   CHECK(sounds.pending().empty());
 }
@@ -292,13 +295,14 @@ TEST_CASE("a finished preview fade leaves a running preview flash alone",
 TEST_CASE("applying a flash reaction starts the flash", "[effects][reaction]") {
   SceneEffects effects;
   SoundRequestQueue sounds;
+  GameObjectManager objects;
 
-  apply_reaction({effects, sounds},
+  apply_reaction({effects, sounds, objects},
                  Reaction{FlashScreen{.color = {1.0f, 0.0f, 0.0f},
                                       .strength = 0.5f,
                                       .seconds = 1.5f,
                                       .cover_hud = true}},
-                 false);
+                 k_invalid_game_object_id, false);
 
   REQUIRE(effects.flash.has_value());
   CHECK(effects.flash->color == std::array<float, 3>{1.0f, 0.0f, 0.0f});
@@ -309,7 +313,8 @@ TEST_CASE("applying a flash reaction starts the flash", "[effects][reaction]") {
   CHECK_FALSE(effects.background_fade.has_value());
   CHECK(sounds.pending().empty());
 
-  apply_reaction({effects, sounds}, Reaction{FlashScreen{}}, true);
+  apply_reaction({effects, sounds, objects}, Reaction{FlashScreen{}},
+                 k_invalid_game_object_id, true);
   CHECK(effects.flash->preview);
 }
 
@@ -451,14 +456,15 @@ TEST_CASE("applying a screen fade reaction starts the fade",
           "[effects][reaction]") {
   SceneEffects effects;
   SoundRequestQueue sounds;
+  GameObjectManager objects;
 
-  apply_reaction({effects, sounds},
+  apply_reaction({effects, sounds, objects},
                  Reaction{FadeScreen{.color = {0.0f, 0.0f, 1.0f},
                                      .from_alpha = 0.25f,
                                      .to_alpha = 0.75f,
                                      .seconds = 3.0f,
                                      .cover_hud = true}},
-                 false);
+                 k_invalid_game_object_id, false);
 
   REQUIRE(effects.screen_fade.has_value());
   CHECK(effects.screen_fade->color == std::array<float, 3>{0.0f, 0.0f, 1.0f});
@@ -471,7 +477,8 @@ TEST_CASE("applying a screen fade reaction starts the fade",
   CHECK_FALSE(effects.background_fade.has_value());
   CHECK(sounds.pending().empty());
 
-  apply_reaction({effects, sounds}, Reaction{FadeScreen{}}, true);
+  apply_reaction({effects, sounds, objects}, Reaction{FadeScreen{}},
+                 k_invalid_game_object_id, true);
   CHECK(effects.screen_fade->fade.preview);
 }
 
@@ -665,10 +672,11 @@ TEST_CASE("a finished preview shake leaves a held screen fade alone",
 TEST_CASE("applying a shake reaction starts the shake", "[effects][reaction]") {
   SceneEffects effects;
   SoundRequestQueue sounds;
+  GameObjectManager objects;
 
-  apply_reaction({effects, sounds},
+  apply_reaction({effects, sounds, objects},
                  Reaction{ShakeScreen{.strength = 20.0f, .seconds = 1.5f}},
-                 false);
+                 k_invalid_game_object_id, false);
 
   REQUIRE(effects.shake.has_value());
   CHECK(effects.shake->strength == 20.0f);
@@ -679,7 +687,8 @@ TEST_CASE("applying a shake reaction starts the shake", "[effects][reaction]") {
   CHECK_FALSE(effects.background_fade.has_value());
   CHECK(sounds.pending().empty());
 
-  apply_reaction({effects, sounds}, Reaction{ShakeScreen{}}, true);
+  apply_reaction({effects, sounds, objects}, Reaction{ShakeScreen{}},
+                 k_invalid_game_object_id, true);
   CHECK(effects.shake->preview);
 }
 
@@ -763,13 +772,13 @@ TEST_CASE("an event runs its reactions in order", "[events][dispatch]") {
   SceneEventQueue queue;
   queue.emit("test.a");
 
-  const std::vector<Reaction> reactions =
+  const std::vector<DispatchedReaction> reactions =
       reactions_for_events(queue.pending(), bindings);
 
   REQUIRE(reactions.size() == 3);
-  CHECK(std::get<FadeBackground>(reactions[0]).to_alpha == 0.1f);
-  CHECK(std::get<FadeBackground>(reactions[1]).to_alpha == 0.2f);
-  CHECK(std::get<FadeBackground>(reactions[2]).to_alpha == 0.3f);
+  CHECK(std::get<FadeBackground>(reactions[0].reaction).to_alpha == 0.1f);
+  CHECK(std::get<FadeBackground>(reactions[1].reaction).to_alpha == 0.2f);
+  CHECK(std::get<FadeBackground>(reactions[2].reaction).to_alpha == 0.3f);
 }
 
 TEST_CASE("an event nothing is bound to does nothing", "[events][dispatch]") {
@@ -796,11 +805,11 @@ TEST_CASE("a binding for an event nobody fires is skipped",
   SceneEventQueue queue;
   queue.emit("test.a");
 
-  const std::vector<Reaction> reactions =
+  const std::vector<DispatchedReaction> reactions =
       reactions_for_events(queue.pending(), bindings);
 
   REQUIRE(reactions.size() == 1);
-  CHECK(std::get<FadeBackground>(reactions[0]).to_alpha == 0.5f);
+  CHECK(std::get<FadeBackground>(reactions[0].reaction).to_alpha == 0.5f);
 }
 
 TEST_CASE("several events in a tick run in the order they were emitted",
@@ -816,13 +825,13 @@ TEST_CASE("several events in a tick run in the order they were emitted",
   queue.emit("test.a");
   queue.emit("test.b");
 
-  const std::vector<Reaction> reactions =
+  const std::vector<DispatchedReaction> reactions =
       reactions_for_events(queue.pending(), bindings);
 
   REQUIRE(reactions.size() == 3);
-  CHECK(std::get<FadeBackground>(reactions[0]).to_alpha == 0.9f);
-  CHECK(std::get<FadeBackground>(reactions[1]).to_alpha == 0.1f);
-  CHECK(std::get<FadeBackground>(reactions[2]).to_alpha == 0.9f);
+  CHECK(std::get<FadeBackground>(reactions[0].reaction).to_alpha == 0.9f);
+  CHECK(std::get<FadeBackground>(reactions[1].reaction).to_alpha == 0.1f);
+  CHECK(std::get<FadeBackground>(reactions[2].reaction).to_alpha == 0.9f);
 }
 
 TEST_CASE("the recent events keep the latest ones with their time",

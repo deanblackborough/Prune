@@ -112,6 +112,11 @@ namespace prune {
     std::string concept_id;
   };
 
+  struct OneShotAnimation {
+    float elapsed = 0.0f;
+    bool preview = false;
+  };
+
   struct ObjectRuntimeState {
     Velocity velocity{};
     Direction facing = Direction::Right;
@@ -120,6 +125,7 @@ namespace prune {
     float frame_elapsed = 0.0f;
     bool flip_x = false;
     std::optional<SpriteSheetVisual> sprite_sheet_override;
+    std::optional<OneShotAnimation> one_shot;
     std::string state;
   };
 

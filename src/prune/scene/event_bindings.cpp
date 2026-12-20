@@ -18,6 +18,15 @@ namespace prune {
     return visual;
   }
 
+  StateSprite animation_sprite(const PlayAnimation& animation) {
+    return StateSprite{
+        .sheet = animation.sheet,
+        .sprite = animation.sprite,
+        .frames_per_second = animation.frames_per_second,
+        .loop = false,
+    };
+  }
+
   StateSpriteStatus state_sprite_status(const SpriteSheetLibrary* library,
                                         const StateSprite& sprite) {
     if (sprite.sheet.empty()) {

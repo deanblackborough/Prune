@@ -1,11 +1,12 @@
 #include "prune/scene/reaction_executor.hpp"
 
 #include "prune/core/overloaded.hpp"
+#include "prune/scene/object_state.hpp"
 
 namespace prune {
 
   void apply_reaction(ReactionTargets targets, const Reaction& reaction,
-                      bool preview) {
+                      GameObjectId subject, bool preview) {
     std::visit(
         overloaded{
             [&](const FadeBackground& fade) {
@@ -20,6 +21,11 @@ namespace prune {
             },
             [&](const ShakeScreen& shake) {
               start_screen_shake(targets.effects, shake, preview);
+            },
+            [&](const PlayAnimation& animation) {
+              if (GameObject* object = targets.objects.get_by_id(subject)) {
+                static_cast<void>(start_one_shot(*object, animation, preview));
+              }
             },
         },
         reaction);

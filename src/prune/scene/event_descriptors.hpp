@@ -14,6 +14,7 @@ namespace prune {
     std::string_view id;
     std::string_view label;
     std::string_view owner;
+    bool has_subject = false;
   };
 
 } // namespace prune

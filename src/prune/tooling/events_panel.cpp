@@ -94,9 +94,14 @@ namespace prune {
       hint_text("Player events are in the Player tab.");
     }
 
-    const tooling::ReactionListContext list_context{
-        scene,    library,           before, m_tracker, m_sounds,
-        editable, background_missing};
+    const tooling::ReactionListContext list_context{scene,
+                                                    library,
+                                                    before,
+                                                    m_tracker,
+                                                    m_sounds,
+                                                    editable,
+                                                    background_missing,
+                                                    context.sprite_sheets};
 
     for (const EventDescriptor& descriptor : scene_event_descriptors::scene) {
       tooling::draw_event_block(list_context, descriptor,

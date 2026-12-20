@@ -50,12 +50,21 @@ namespace prune {
     [[nodiscard]] bool operator==(const ShakeScreen&) const = default;
   };
 
+  struct PlayAnimation {
+    std::string sheet;
+    std::string sprite;
+    float frames_per_second = k_default_frames_per_second;
+
+    [[nodiscard]] bool operator==(const PlayAnimation&) const = default;
+  };
+
   using Reaction = std::variant<FadeBackground, PlaySound, FlashScreen,
-                                FadeScreen, ShakeScreen>;
+                                FadeScreen, ShakeScreen, PlayAnimation>;
 
   struct ReactionKind {
     std::string_view id;
     std::string_view label;
+    bool needs_subject = false;
   };
 
   inline constexpr std::string_view fade_background_kind = "fade_background";
@@ -63,13 +72,15 @@ namespace prune {
   inline constexpr std::string_view flash_screen_kind = "flash_screen";
   inline constexpr std::string_view fade_screen_kind = "fade_screen";
   inline constexpr std::string_view shake_screen_kind = "shake_screen";
+  inline constexpr std::string_view play_animation_kind = "play_animation";
 
-  inline constexpr std::array<ReactionKind, 5> reaction_kinds{{
+  inline constexpr std::array<ReactionKind, 6> reaction_kinds{{
       {fade_background_kind, "Fade background"},
       {play_sound_kind, "Play sound"},
       {flash_screen_kind, "Flash screen"},
       {fade_screen_kind, "Fade screen"},
       {shake_screen_kind, "Shake screen"},
+      {play_animation_kind, "Play animation", true},
   }};
 
   [[nodiscard]] std::string_view reaction_kind_id(const Reaction& reaction);
@@ -86,5 +97,10 @@ namespace prune {
   [[nodiscard]] FadeScreen clamp_screen_fade(const FadeScreen& fade) noexcept;
 
   [[nodiscard]] ShakeScreen clamp_shake(const ShakeScreen& shake) noexcept;
+
+  [[nodiscard]] PlayAnimation
+  clamp_animation(const PlayAnimation& animation) noexcept;
+
+  [[nodiscard]] bool reaction_needs_subject(const Reaction& reaction);
 
 } // namespace prune

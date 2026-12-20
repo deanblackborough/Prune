@@ -416,10 +416,17 @@ renderer and the audio system](images/events-plan-flow.svg)
    then a wobble in both directions that shrinks linearly to nothing), so it looks the same at any
    frame rate and can be tested exactly. It moves the camera the world is drawn with, so the
    background and the world shake and the camera-anchored HUD stays still; it clears itself, and a new
-   shake replaces a running one. A one-shot animation writes the same
-   `sprite_sheet_override` as a state's sprite and wins until it finishes, and it needs a subject, so
-   it is not offered on the scene's events or on events about runtime objects, such as an enemy
-   destroyed. Spawning an object is not here, because it needs prefabs.
+   shake replaces a running one. Play animation is a sheet, a sprite and a speed, played once
+   through with every frame shown for its full time, and it writes the same `sprite_sheet_override`
+   as a state's sprite. It wins until it finishes, even if the object's state changes meanwhile,
+   and then the object goes back to its state's sprite or its own look. It acts on the event's
+   subject (the dispatcher now hands each reaction its event's subject), so it is offered only on
+   state hooks and on events whose descriptor says `has_subject`, not on the scene's events or on
+   events about runtime objects, such as an enemy destroyed. Decided on 2026-12-20: a one-shot that
+   is triggered while another is playing on the same object is ignored, so every animation is seen
+   through; and Test, while Stopped, plays it on every object of the owning kind (both tanks in
+   artillery), advancing only those objects and clearing itself when done, and Play, Stop and Reset
+   clear it. Spawning an object is not here, because it needs prefabs.
    * Done means: per reaction, a test of the executor and of its scene-file form, and a click-through
      of its test button.
 5. **Docs.** A decision in DECISIONS.md for events and states, with "Audio remains a code baseline

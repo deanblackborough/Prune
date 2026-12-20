@@ -3500,7 +3500,7 @@ namespace prune {
     AuthoringTestScene scene(grid_options);
     scene.on_enter();
 
-    scene.preview_reaction(FadeBackground{0.0f, 1.0f, 1.0f});
+    scene.preview_reaction(FadeBackground{0.0f, 1.0f, 1.0f}, "");
     CHECK(scene.effects().background_alpha == 0.0f);
 
     static_cast<void>(tick(scene, 0.5f));
@@ -3510,7 +3510,7 @@ namespace prune {
     static_cast<void>(tick(scene, 0.5f));
     CHECK(scene.effects() == SceneEffects{});
 
-    scene.preview_reaction(FadeBackground{0.0f, 1.0f, 1.0f});
+    scene.preview_reaction(FadeBackground{0.0f, 1.0f, 1.0f}, "");
     REQUIRE(scene.effects().background_alpha == 0.0f);
 
     scene.play_runtime();
@@ -3522,11 +3522,11 @@ namespace prune {
     AuthoringTestScene scene(grid_options);
     scene.on_enter();
 
-    scene.preview_reaction(FadeBackground{0.0f, 1.0f, 5.0f});
+    scene.preview_reaction(FadeBackground{0.0f, 1.0f, 5.0f}, "");
     scene.stop_runtime();
     CHECK(scene.effects() == SceneEffects{});
 
-    scene.preview_reaction(FadeBackground{0.0f, 1.0f, 5.0f});
+    scene.preview_reaction(FadeBackground{0.0f, 1.0f, 5.0f}, "");
     scene.reset_runtime();
     CHECK(scene.effects() == SceneEffects{});
   }
@@ -3539,11 +3539,11 @@ namespace prune {
     scene.play_runtime();
     static_cast<void>(tick(scene));
 
-    scene.preview_reaction(FadeBackground{0.0f, 1.0f, 1.0f});
+    scene.preview_reaction(FadeBackground{0.0f, 1.0f, 1.0f}, "");
     CHECK(scene.effects() == SceneEffects{});
 
     scene.pause_runtime();
-    scene.preview_reaction(FadeBackground{0.0f, 1.0f, 1.0f});
+    scene.preview_reaction(FadeBackground{0.0f, 1.0f, 1.0f}, "");
     CHECK(scene.effects() == SceneEffects{});
   }
 
@@ -3586,7 +3586,7 @@ namespace prune {
     scene.on_enter();
     REQUIRE_FALSE(scene.needs_continuous_updates());
 
-    scene.preview_reaction(FlashScreen{.seconds = 1.0f});
+    scene.preview_reaction(FlashScreen{.seconds = 1.0f}, "");
     REQUIRE(scene.effects().flash.has_value());
     CHECK(scene.effects().flash->preview);
     CHECK(scene.needs_continuous_updates());
@@ -3599,7 +3599,7 @@ namespace prune {
     CHECK(scene.effects() == SceneEffects{});
     CHECK_FALSE(scene.needs_continuous_updates());
 
-    scene.preview_reaction(FlashScreen{.seconds = 1.0f});
+    scene.preview_reaction(FlashScreen{.seconds = 1.0f}, "");
     scene.play_runtime();
     CHECK(scene.effects() == SceneEffects{});
   }
@@ -3611,19 +3611,19 @@ namespace prune {
     AuthoringTestScene scene(grid_options);
     scene.on_enter();
 
-    scene.preview_reaction(FlashScreen{.seconds = 5.0f});
+    scene.preview_reaction(FlashScreen{.seconds = 5.0f}, "");
     scene.stop_runtime();
     CHECK(scene.effects() == SceneEffects{});
 
-    scene.preview_reaction(FlashScreen{.seconds = 5.0f});
+    scene.preview_reaction(FlashScreen{.seconds = 5.0f}, "");
     scene.reset_runtime();
     CHECK(scene.effects() == SceneEffects{});
 
-    scene.preview_reaction(FlashScreen{.seconds = 5.0f});
+    scene.preview_reaction(FlashScreen{.seconds = 5.0f}, "");
     CHECK(scene.effects() == SceneEffects{});
 
     scene.pause_runtime();
-    scene.preview_reaction(FlashScreen{.seconds = 5.0f});
+    scene.preview_reaction(FlashScreen{.seconds = 5.0f}, "");
     CHECK(scene.effects() == SceneEffects{});
   }
 
@@ -3670,7 +3670,7 @@ namespace prune {
     scene.on_enter();
     REQUIRE_FALSE(scene.needs_continuous_updates());
 
-    scene.preview_reaction(FadeScreen{.seconds = 1.0f});
+    scene.preview_reaction(FadeScreen{.seconds = 1.0f}, "");
     REQUIRE(scene.effects().screen_fade.has_value());
     CHECK(scene.effects().screen_fade->fade.preview);
     CHECK(scene.needs_continuous_updates());
@@ -3683,7 +3683,7 @@ namespace prune {
     CHECK(scene.effects() == SceneEffects{});
     CHECK_FALSE(scene.needs_continuous_updates());
 
-    scene.preview_reaction(FadeScreen{.seconds = 1.0f});
+    scene.preview_reaction(FadeScreen{.seconds = 1.0f}, "");
     scene.play_runtime();
     CHECK(scene.effects() == SceneEffects{});
   }
@@ -3695,19 +3695,19 @@ namespace prune {
     AuthoringTestScene scene(grid_options);
     scene.on_enter();
 
-    scene.preview_reaction(FadeScreen{.seconds = 5.0f});
+    scene.preview_reaction(FadeScreen{.seconds = 5.0f}, "");
     scene.stop_runtime();
     CHECK(scene.effects() == SceneEffects{});
 
-    scene.preview_reaction(FadeScreen{.seconds = 5.0f});
+    scene.preview_reaction(FadeScreen{.seconds = 5.0f}, "");
     scene.reset_runtime();
     CHECK(scene.effects() == SceneEffects{});
 
-    scene.preview_reaction(FadeScreen{.seconds = 5.0f});
+    scene.preview_reaction(FadeScreen{.seconds = 5.0f}, "");
     CHECK(scene.effects() == SceneEffects{});
 
     scene.pause_runtime();
-    scene.preview_reaction(FadeScreen{.seconds = 5.0f});
+    scene.preview_reaction(FadeScreen{.seconds = 5.0f}, "");
     CHECK(scene.effects() == SceneEffects{});
   }
 
@@ -3750,7 +3750,7 @@ namespace prune {
     scene.on_enter();
     REQUIRE_FALSE(scene.needs_continuous_updates());
 
-    scene.preview_reaction(ShakeScreen{.seconds = 1.0f});
+    scene.preview_reaction(ShakeScreen{.seconds = 1.0f}, "");
     REQUIRE(scene.effects().shake.has_value());
     CHECK(scene.effects().shake->preview);
     CHECK(scene.needs_continuous_updates());
@@ -3763,7 +3763,7 @@ namespace prune {
     CHECK(scene.effects() == SceneEffects{});
     CHECK_FALSE(scene.needs_continuous_updates());
 
-    scene.preview_reaction(ShakeScreen{.seconds = 1.0f});
+    scene.preview_reaction(ShakeScreen{.seconds = 1.0f}, "");
     scene.play_runtime();
     CHECK(scene.effects() == SceneEffects{});
   }
@@ -3775,19 +3775,19 @@ namespace prune {
     AuthoringTestScene scene(grid_options);
     scene.on_enter();
 
-    scene.preview_reaction(ShakeScreen{.seconds = 5.0f});
+    scene.preview_reaction(ShakeScreen{.seconds = 5.0f}, "");
     scene.stop_runtime();
     CHECK(scene.effects() == SceneEffects{});
 
-    scene.preview_reaction(ShakeScreen{.seconds = 5.0f});
+    scene.preview_reaction(ShakeScreen{.seconds = 5.0f}, "");
     scene.reset_runtime();
     CHECK(scene.effects() == SceneEffects{});
 
-    scene.preview_reaction(ShakeScreen{.seconds = 5.0f});
+    scene.preview_reaction(ShakeScreen{.seconds = 5.0f}, "");
     CHECK(scene.effects() == SceneEffects{});
 
     scene.pause_runtime();
-    scene.preview_reaction(ShakeScreen{.seconds = 5.0f});
+    scene.preview_reaction(ShakeScreen{.seconds = 5.0f}, "");
     CHECK(scene.effects() == SceneEffects{});
   }
 
@@ -3798,7 +3798,7 @@ namespace prune {
     scene.on_enter();
     bind_fade(scene, scene_events::started, FadeBackground{0.5f, 1.0f, 2.0f});
 
-    scene.preview_reaction(FadeBackground{0.0f, 1.0f, 5.0f});
+    scene.preview_reaction(FadeBackground{0.0f, 1.0f, 5.0f}, "");
     scene.play_runtime();
 
     CHECK(tick(scene) == Ids{"scene.started"});
@@ -4088,7 +4088,7 @@ namespace prune {
     AuthoringTestScene scene(grid_options);
     scene.on_enter();
 
-    scene.preview_reaction(PlaySound{"jump.wav"});
+    scene.preview_reaction(PlaySound{"jump.wav"}, "");
     REQUIRE(scene.pending_sound_requests().size() == 1);
     CHECK(scene.pending_sound_requests()[0] == "jump.wav");
     CHECK(scene.effects() == SceneEffects{});
@@ -4097,11 +4097,11 @@ namespace prune {
     scene.play_runtime();
     static_cast<void>(tick_sounds(scene));
 
-    scene.preview_reaction(PlaySound{"jump.wav"});
+    scene.preview_reaction(PlaySound{"jump.wav"}, "");
     CHECK(scene.pending_sound_requests().empty());
 
     scene.pause_runtime();
-    scene.preview_reaction(PlaySound{"jump.wav"});
+    scene.preview_reaction(PlaySound{"jump.wav"}, "");
     CHECK(scene.pending_sound_requests().empty());
   }
 
@@ -4111,7 +4111,7 @@ namespace prune {
     AuthoringTestScene scene(grid_options);
     scene.on_enter();
 
-    scene.preview_reaction(PlaySound{"jump.wav"});
+    scene.preview_reaction(PlaySound{"jump.wav"}, "");
     scene.stop_runtime();
 
     CHECK(scene.pending_sound_requests().empty());
@@ -4368,6 +4368,188 @@ namespace prune {
     CHECK(hit->subject == target_name);
   }
 
+  TEST_CASE("an animation bound to a tank hit plays on the tank that was hit "
+            "and no other",
+            "[authoring][artillery][events][oneshot]") {
+    GridOptions grid_options{};
+    ArtilleryScene scene(800, 600, grid_options);
+    scene.new_scene();
+    scene.on_enter();
+    scene.set_viewport(keyboard_viewport());
+
+    const WorldSceneContext context = scene.world_scene_context();
+    SpriteSheet sheet;
+    sheet.name = "test-sheet";
+    sheet.image = "test.png";
+    sheet.width = 64;
+    sheet.height = 64;
+    sheet.cells_x = 4;
+    sheet.cells_y = 4;
+    sheet.sprites.push_back(SheetSprite{"boom", 1, 1, 1, 4});
+    context.sprite_sheets->sheets.push_back(sheet);
+
+    context.event_bindings->find_or_add_event(artillery_events::tank_hit)
+        ->reactions.push_back(PlayAnimation{"test-sheet", "boom", 4.0f});
+
+    scene.play_runtime();
+
+    PlayedScene played;
+    played.tick(scene, 10);
+    played.press(SDL_SCANCODE_SPACE);
+    played.tick(scene, 3);
+
+    const ArtilleryRuntime& runtime = scene.artillery_state().runtime;
+    REQUIRE(runtime.projectile_active);
+
+    const GameObjectId shooter_id = runtime.projectile_owner_id;
+    const GameObjectId target_id =
+        shooter_id == scene.artillery_state().player_one_id
+            ? scene.artillery_state().player_two_id
+            : scene.artillery_state().player_one_id;
+
+    GameObject* projectile =
+        scene.get_object_manager().get_by_id(runtime.projectile_id);
+    GameObject* target = scene.get_object_manager().get_by_id(target_id);
+    REQUIRE(projectile != nullptr);
+    REQUIRE(target != nullptr);
+    projectile->transform.x = target->transform.x + 4.0f;
+    projectile->transform.y = target->transform.y + 4.0f;
+
+    played.tick(scene);
+
+    const GameObject* hit = scene.get_object_manager().get_by_id(target_id);
+    const GameObject* shooter =
+        scene.get_object_manager().get_by_id(shooter_id);
+    REQUIRE(hit != nullptr);
+    REQUIRE(shooter != nullptr);
+
+    REQUIRE(hit->runtime.one_shot.has_value());
+    CHECK_FALSE(hit->runtime.one_shot->preview);
+    REQUIRE(hit->runtime.sprite_sheet_override.has_value());
+    CHECK(hit->runtime.sprite_sheet_override->sprite == "boom");
+    CHECK_FALSE(shooter->runtime.one_shot.has_value());
+
+    played.tick(scene, 120);
+    CHECK_FALSE(scene.get_object_manager()
+                    .get_by_id(target_id)
+                    ->runtime.one_shot.has_value());
+  }
+
+  TEST_CASE("an animation previews on every object of a kind while Stopped "
+            "and puts them back",
+            "[authoring][events][oneshot][preview]") {
+    GridOptions grid_options{};
+    AuthoringTestScene scene(grid_options);
+
+    const auto make = [](std::string concept_id) {
+      GameObject object;
+      object.semantics.concept_id = std::move(concept_id);
+      return object;
+    };
+
+    const GameObjectId first =
+        scene.get_object_manager().create_object(make("test.player"));
+    const GameObjectId second =
+        scene.get_object_manager().create_object(make("test.player"));
+    const GameObjectId other =
+        scene.get_object_manager().create_object(make("test.other"));
+
+    GameObject animated = make("test.other");
+    animated.render.type = RenderType::SpriteSheet;
+    animated.render.sprite_sheet.sheet = "test-sheet";
+    animated.render.sprite_sheet.sprite = "boom";
+    animated.render.sprite_sheet.frames_per_second = 4.0f;
+    const GameObjectId authored_animation =
+        scene.get_object_manager().create_object(animated);
+
+    scene.on_enter();
+
+    SpriteSheet sheet;
+    sheet.name = "test-sheet";
+    sheet.image = "test.png";
+    sheet.width = 64;
+    sheet.height = 64;
+    sheet.cells_x = 4;
+    sheet.cells_y = 4;
+    sheet.sprites.push_back(SheetSprite{"boom", 1, 1, 1, 4});
+    scene.sprite_sheets().sheets.push_back(sheet);
+
+    REQUIRE_FALSE(scene.needs_continuous_updates());
+
+    scene.preview_reaction(PlayAnimation{"test-sheet", "boom", 4.0f},
+                           "test.player");
+
+    GameObjectManager& objects = scene.get_object_manager();
+    REQUIRE(objects.get_by_id(first)->runtime.one_shot.has_value());
+    REQUIRE(objects.get_by_id(second)->runtime.one_shot.has_value());
+    CHECK(objects.get_by_id(first)->runtime.one_shot->preview);
+    CHECK_FALSE(objects.get_by_id(other)->runtime.one_shot.has_value());
+    CHECK(scene.needs_continuous_updates());
+    CHECK(scene.runtime_stopped());
+
+    static_cast<void>(tick(scene, 0.5f));
+    CHECK(objects.get_by_id(first)->runtime.frame == 2);
+    CHECK(objects.get_by_id(second)->runtime.frame == 2);
+    CHECK(objects.get_by_id(other)->runtime.frame == 0);
+    CHECK(objects.get_by_id(authored_animation)->runtime.frame == 0);
+
+    static_cast<void>(tick(scene, 0.5f));
+    CHECK_FALSE(objects.get_by_id(first)->runtime.one_shot.has_value());
+    CHECK_FALSE(
+        objects.get_by_id(first)->runtime.sprite_sheet_override.has_value());
+    CHECK(objects.get_by_id(first)->runtime.frame == 0);
+    CHECK_FALSE(scene.needs_continuous_updates());
+  }
+
+  TEST_CASE("an animation preview does nothing without a kind to play on, "
+            "and Play, Stop and Reset clear it",
+            "[authoring][events][oneshot][preview]") {
+    GridOptions grid_options{};
+    AuthoringTestScene scene(grid_options);
+
+    GameObject object;
+    object.semantics.concept_id = "test.player";
+    const GameObjectId id = scene.get_object_manager().create_object(object);
+
+    scene.on_enter();
+
+    SpriteSheet sheet;
+    sheet.name = "test-sheet";
+    sheet.image = "test.png";
+    sheet.width = 64;
+    sheet.height = 64;
+    sheet.cells_x = 4;
+    sheet.cells_y = 4;
+    sheet.sprites.push_back(SheetSprite{"boom", 1, 1, 1, 4});
+    scene.sprite_sheets().sheets.push_back(sheet);
+
+    const PlayAnimation boom{"test-sheet", "boom", 4.0f};
+
+    scene.preview_reaction(boom, "");
+    scene.preview_reaction(boom, "test.nobody");
+    CHECK_FALSE(
+        scene.get_object_manager().get_by_id(id)->runtime.one_shot.has_value());
+
+    scene.preview_reaction(boom, "test.player");
+    REQUIRE(
+        scene.get_object_manager().get_by_id(id)->runtime.one_shot.has_value());
+
+    scene.play_runtime();
+    CHECK_FALSE(
+        scene.get_object_manager().get_by_id(id)->runtime.one_shot.has_value());
+
+    scene.preview_reaction(boom, "test.player");
+    CHECK_FALSE(
+        scene.get_object_manager().get_by_id(id)->runtime.one_shot.has_value());
+
+    scene.stop_runtime();
+    scene.preview_reaction(boom, "test.player");
+    scene.reset_runtime();
+    scene.stop_runtime();
+    CHECK_FALSE(
+        scene.get_object_manager().get_by_id(id)->runtime.one_shot.has_value());
+  }
+
   TEST_CASE("a state change is listed in the latest events with its object",
             "[authoring][platformer][events][recent]") {
     GridOptions grid_options{};
@@ -4461,7 +4643,7 @@ namespace prune {
     scene.on_enter();
     REQUIRE_FALSE(scene.needs_continuous_updates());
 
-    scene.preview_reaction(FadeBackground{0.0f, 1.0f, 1.0f});
+    scene.preview_reaction(FadeBackground{0.0f, 1.0f, 1.0f}, "");
     CHECK(scene.needs_continuous_updates());
 
     static_cast<void>(tick(scene, 0.5f));
@@ -4477,7 +4659,7 @@ namespace prune {
     AuthoringTestScene scene(grid_options);
     scene.on_enter();
 
-    scene.preview_reaction(PlaySound{"jump.wav"});
+    scene.preview_reaction(PlaySound{"jump.wav"}, "");
 
     CHECK_FALSE(scene.needs_continuous_updates());
   }

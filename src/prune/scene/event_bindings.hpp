@@ -195,6 +195,8 @@ namespace prune {
   [[nodiscard]] std::optional<SpriteSheetVisual>
   state_sprite_visual(const StateSprite& sprite);
 
+  [[nodiscard]] StateSprite animation_sprite(const PlayAnimation& animation);
+
   enum class StateSpriteStatus {
     Unset,
     NeedsSprite,

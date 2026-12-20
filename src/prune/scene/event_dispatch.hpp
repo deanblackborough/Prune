@@ -9,7 +9,12 @@
 
 namespace prune {
 
-  [[nodiscard]] std::vector<Reaction>
+  struct DispatchedReaction {
+    Reaction reaction;
+    GameObjectId subject = k_invalid_game_object_id;
+  };
+
+  [[nodiscard]] std::vector<DispatchedReaction>
   reactions_for_events(std::span<const SceneEvent> events,
                        const EventBindingLibrary& bindings);
 

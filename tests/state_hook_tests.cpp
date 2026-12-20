@@ -42,6 +42,17 @@ namespace {
     return names;
   }
 
+  [[nodiscard]] std::vector<std::string>
+  sound_names_of(const std::vector<DispatchedReaction>& dispatched) {
+    std::vector<Reaction> reactions;
+
+    for (const DispatchedReaction& entry : dispatched) {
+      reactions.push_back(entry.reaction);
+    }
+
+    return sound_names_of(reactions);
+  }
+
   [[nodiscard]] YAML::Node saved(const EventBindingLibrary& bindings) {
     YAML::Node root;
     EventBindingsSerializer::save_to_node(bindings, root);
@@ -148,7 +159,7 @@ TEST_CASE("a state change runs the old state's stop before the new state's "
   static_cast<void>(report_state(object, "test.a", events));
   static_cast<void>(report_state(object, "test.b", events));
 
-  const std::vector<Reaction> reactions =
+  const std::vector<DispatchedReaction> reactions =
       reactions_for_events(events.pending(), bindings);
 
   const std::vector<std::string> expected{"a-stop.wav", "b-start.wav"};

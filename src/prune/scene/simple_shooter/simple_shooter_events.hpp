@@ -14,7 +14,7 @@ namespace prune::simple_shooter_events {
       "simple_shooter.enemy.destroyed";
 
   inline constexpr std::array<EventDescriptor, 2> descriptors{{
-      {player_fired, "Player:Fired", simple_shooter_ids::player_concept},
+      {player_fired, "Player:Fired", simple_shooter_ids::player_concept, true},
       {enemy_destroyed, "Enemy:Destroyed", simple_shooter_ids::enemy_concept},
   }};
 

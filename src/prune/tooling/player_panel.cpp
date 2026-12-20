@@ -158,8 +158,9 @@ namespace prune {
     const bool background_missing =
         context.background == nullptr || !context.background->has_image();
 
-    draw_state_hooks(scene, library, *selected, editable, background_missing);
-    draw_player_events(scene, library, editable, background_missing,
+    draw_state_hooks(scene, library, sheets, *selected, editable,
+                     background_missing);
+    draw_player_events(scene, library, sheets, editable, background_missing,
                        context.recent_events);
     draw_unused_bindings(scene, library, defined, editable);
     commit_abandoned_edit(scene, library);
@@ -413,6 +414,7 @@ namespace prune {
   }
 
   void PlayerPanel::draw_state_hooks(Scene& scene, EventBindingLibrary& library,
+                                     const SpriteSheetLibrary* sheets,
                                      const StateDescriptor& state,
                                      bool editable, bool background_missing) {
     const EventBindingLibrary before = library;
@@ -423,9 +425,10 @@ namespace prune {
       const std::string title =
           tooling::state_hook_title(owner, state_label, kind);
       ImGui::SeparatorText(title.c_str());
-      tooling::draw_reaction_list({scene, library, before, m_hook_tracker,
-                                   m_sounds, editable, background_missing},
-                                  kind, state.id, title);
+      tooling::draw_reaction_list(
+          {scene, library, before, m_hook_tracker, m_sounds, editable,
+           background_missing, sheets},
+          kind, state.id, title, scene.player_concept_id());
     };
 
     draw_hook(SceneEventKind::StateStart);
@@ -434,6 +437,7 @@ namespace prune {
 
   void PlayerPanel::draw_player_events(Scene& scene,
                                        EventBindingLibrary& library,
+                                       const SpriteSheetLibrary* sheets,
                                        bool editable, bool background_missing,
                                        const RecentEvents* recent) {
     const std::string_view player = scene.player_concept_id();
@@ -450,9 +454,14 @@ namespace prune {
     }
 
     const EventBindingLibrary before = library;
-    const tooling::ReactionListContext list_context{
-        scene,    library,           before, m_hook_tracker, m_sounds,
-        editable, background_missing};
+    const tooling::ReactionListContext list_context{scene,
+                                                    library,
+                                                    before,
+                                                    m_hook_tracker,
+                                                    m_sounds,
+                                                    editable,
+                                                    background_missing,
+                                                    sheets};
 
     ImGui::SeparatorText("Events");
 

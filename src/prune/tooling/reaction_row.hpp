@@ -34,6 +34,7 @@ namespace prune::tooling {
     SoundChoices& sounds;
     bool editable = true;
     bool background_missing = false;
+    const SpriteSheetLibrary* sheets = nullptr;
   };
 
   struct ReactionRowResult {

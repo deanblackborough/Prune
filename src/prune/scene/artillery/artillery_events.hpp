@@ -16,7 +16,7 @@ namespace prune::artillery_events {
 
   inline constexpr std::array<EventDescriptor, 2> descriptors{{
       {round_reset, "Artillery:Round reset", owner},
-      {tank_hit, "Tank:Hit", artillery_ids::tank_concept},
+      {tank_hit, "Tank:Hit", artillery_ids::tank_concept, true},
   }};
 
 } // namespace prune::artillery_events

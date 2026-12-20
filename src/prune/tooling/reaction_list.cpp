@@ -36,7 +36,7 @@ namespace prune::tooling {
 
     void draw_add_popup(const ReactionListContext& context, SceneEventKind kind,
                         std::string_view id, std::string_view detail,
-                        bool full) {
+                        std::string_view subject_concept, bool full) {
       ImGui::BeginDisabled(!context.editable || full);
 
       if (ImGui::SmallButton("+ Add")) {
@@ -55,6 +55,10 @@ namespace prune::tooling {
       }
 
       for (const ReactionKind& reaction_kind : reaction_kinds) {
+        if (reaction_kind.needs_subject && subject_concept.empty()) {
+          continue;
+        }
+
         const std::string label(reaction_kind.label);
 
         if (!ImGui::Selectable(label.c_str())) {
@@ -81,7 +85,8 @@ namespace prune::tooling {
 
   void draw_reaction_list(const ReactionListContext& context,
                           SceneEventKind kind, std::string_view id,
-                          std::string_view detail) {
+                          std::string_view detail,
+                          std::string_view subject_concept) {
     ImGui::PushID(static_cast<int>(kind));
     ImGui::PushID(id.data(), id.data() + id.size());
 
@@ -92,9 +97,12 @@ namespace prune::tooling {
       for (std::size_t i = 0; i < reactions->size(); ++i) {
         ImGui::PushID(static_cast<int>(i));
 
-        const ReactionRowContext row_context{context.tracker, context.before,
-                                             context.sounds, context.editable,
-                                             context.background_missing};
+        const ReactionRowContext row_context{context.tracker,
+                                             context.before,
+                                             context.sounds,
+                                             context.editable,
+                                             context.background_missing,
+                                             context.sheets};
         const ReactionRowResult result =
             draw_reaction_row((*reactions)[i], row_context);
 
@@ -104,7 +112,7 @@ namespace prune::tooling {
         }
 
         if (result.test) {
-          context.scene.preview_reaction((*reactions)[i]);
+          context.scene.preview_reaction((*reactions)[i], subject_concept);
         }
 
         if (result.remove) {
@@ -127,7 +135,7 @@ namespace prune::tooling {
     const bool empty = reactions == nullptr || reactions->empty();
     const bool full = !empty && reactions->size() >= k_max_reactions_per_list;
 
-    draw_add_popup(context, kind, id, detail, full);
+    draw_add_popup(context, kind, id, detail, subject_concept, full);
 
     if (empty) {
       ImGui::SameLine();
@@ -151,8 +159,9 @@ namespace prune::tooling {
     const std::string title(descriptor.label);
     ImGui::SeparatorText(title.c_str());
 
-    draw_reaction_list(context, SceneEventKind::Event, descriptor.id,
-                       descriptor.id);
+    draw_reaction_list(
+        context, SceneEventKind::Event, descriptor.id, descriptor.id,
+        descriptor.has_subject ? descriptor.owner : std::string_view{});
 
     if (fired) {
       const ImVec2 outline_end(outline_start.x +

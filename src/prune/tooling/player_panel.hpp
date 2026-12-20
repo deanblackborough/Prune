@@ -43,10 +43,12 @@ namespace prune {
     void draw_loop_row(Scene& scene, EventBindingLibrary& library,
                        std::string_view state_id, const StateSprite& shown);
     void draw_state_hooks(Scene& scene, EventBindingLibrary& library,
+                          const SpriteSheetLibrary* sheets,
                           const StateDescriptor& state, bool editable,
                           bool background_missing);
     void draw_player_events(Scene& scene, EventBindingLibrary& library,
-                            bool editable, bool background_missing,
+                            const SpriteSheetLibrary* sheets, bool editable,
+                            bool background_missing,
                             const RecentEvents* recent);
     void draw_unused_bindings(Scene& scene, EventBindingLibrary& library,
                               std::span<const StateDescriptor> defined,
