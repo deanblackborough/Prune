@@ -15,7 +15,7 @@ Prune currently has:
 - Handle-based scaling for single authored objects, with minimum-size constraints
 - Handle-based rotation for single authored objects, plus a Rotation field in the inspector; rotated objects collide as oriented rectangles (the platformer lets the player walk up gentle rotated slopes), while picking and outlines still use the axis-aligned bounding box
 - Runtime object protection by default
-- Fixed-region editor layout: a tool rail, the scene viewport, a sidebar with the Outliner above a tabbed Object/Scene Inspector, a status bar, and Reset/Play/Stop centred in the menu bar
+- Fixed-region editor layout: a tool rail, the scene viewport, a sidebar with the Outliner above a tabbed Object, Scene, Player, Events and Sprites inspector, a status bar, and Reset/Play/Stop centred in the menu bar
 - Scene-specific inspector sections
 - Scene-aware object concepts (scene roles) for selection, editability, movement, runtime-only objects, and collision meaning
 - YAML scene save/load
@@ -30,7 +30,8 @@ Prune currently has:
 - Text objects in every scene type: add one from the Add menu, then set its string, font (Game or Debug), font size and colour from the Text section of the Render panel. The object's size is its box, so text is a single line cropped at the box edge, and it is drawn at screen resolution at any zoom. It moves, scales, rotates, clones and undoes like any other object
 - A camera anchor for generic objects such as text: set Anchor to Camera in the Render section and the object is positioned in pixels from the top-left of the view (typed as Screen X and Screen Y) and stays put as the camera moves or zooms, so it works as a HUD label. It draws on top of the world, and it is not picked or dragged on the canvas
 - Sprite sheets and animated sprites in every scene type: define a sheet in a Sprites tab (image, size, cells and gap), name sprites as ranges of cells by dragging across the image, then set an object's Render type to Sprite Sheet and pick a sheet and sprite. Each object sets its own speed, loop and flip. The sheets are saved with the scene, and deleting one that is in use is refused. A Player tab, in every scene type, picks the sprite the player plays in each of its states: idle, run, jump and fall for the platformer, standing and walking for the shooter, and waiting, aiming and shot in flight for artillery's tanks. The platformer is seeded with the Kenney sprites and its player is mirrored when it runs left
-- Basic code-driven audio playback and scene event hooks; authored audio UI is deferred until the broader effects/reaction workflow is designed
+- Events and player states in every scene type. Each scene type defines in code the events it emits and the states of its player, and the editor binds them to reactions: the Player tab for the player's states and events, and the Events tab for the scene's own events, with a list of the latest events as they fire while the scene plays. A state has a sprite and a hook for when it starts and when it stops. The reactions are Play sound (a WAV file from `assets/sound-effects/`), Fade background, Flash screen, Fade screen, Shake screen and Play animation (a sprite played once on the object the event is about). Each has a Test button while the scene is Stopped, bindings are saved with the scene and undoable, and a reference to something that is missing warns and does nothing. New scenes are seeded with the sounds they have always made
+- Sound playback by name through an audio system that knows nothing about events
 - Shared scene renderer, interaction, camera, state, collision, serialization, and audio foundations
 - Shared `WorldScene` foundation for scene types
 - An authored store that is the single source of truth for saved scene data; the live world and all editor-session state (selection, undo/redo history, dirty flag, active tool, viewport, debug overlays) are built from it and never leak into the save file
@@ -63,6 +64,7 @@ The Platformer slice currently proves:
 - Hazards
 - Player reset
 - Animated player: idle, run, jump and fall sprites, and mirroring when facing left
+- Player states (idle, running, jumping, falling) and a player-hit event that reactions can be bound to
 - Scene-specific tuning panel
 - Scene-specific save/load data
 
@@ -72,6 +74,7 @@ The Artillery slice currently proves:
 
 - Two player
 - Individual player state
+- Tank states (waiting, aiming, shot in flight) and a tank-hit event, shared by both tanks' bindings
 - Randomised levels (3 defined, random on reset)
 - Game reset on tank collision
 - Scene-specific tuning panel
@@ -88,5 +91,6 @@ The Simple Shooter slice currently proves:
 - Enemy movement
 - Bullet/enemy collision
 - Runtime cleanup
+- Player states (standing, walking), a player-fired event and an enemy-destroyed event that carries no subject, because the enemy is a runtime object
 - Scene-specific tuning panel
 - Scene-specific save/load data

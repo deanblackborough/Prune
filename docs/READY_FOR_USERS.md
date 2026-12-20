@@ -19,7 +19,7 @@ I will consider Prune ready for early external users when someone unfamiliar wit
 - [x] Pause and play scene runtime from the shared editor toolbar.
 - [x] Preserve scene behaviour after loading.
 - [x] Protect runtime-only objects from accidental editing and persistence.
-- [x] Provide basic code-driven audio playback and scene audio hooks.
+- [x] Play sound effects from events, with the sound picked from a folder and bound in the editor.
 
 ## Editor workflow
 
@@ -40,13 +40,13 @@ I will consider Prune ready for early external users when someone unfamiliar wit
 - [ ] Provide a usable asset workflow that does not require editing source code.
 - [ ] Allow sprites and audio resources to be selected and configured through the editor.
 - [ ] Expose useful authored-object behaviour through editor controls.
-- [ ] Provide editor-facing event and reaction configuration, including audio playback.
+- [x] Provide editor-facing event and reaction configuration, including audio playback.
 - [x] Support a scene-wide background image.
 - [ ] Support other scene-wide configuration such as background colour and music.
 - [x] Support text objects placed in the world.
 - [x] Support HUD text anchored to the screen.
 - [x] Support sprite sheets, with named sprites picked visually and animated objects.
-- [x] Animate the platformer player by state (idle, run, jump and fall).
+- [x] Animate each scene type's player by state, with a sprite picked per state in the Player tab.
 - [ ] Support text driven by runtime state, such as a coin counter.
 - [ ] Introduce scene file versioning before external users create files that need long-term compatibility.
 

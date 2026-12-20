@@ -1,8 +1,10 @@
 # Events and player states: first-pass plan
 
-Status: draft for review. Nothing is built. The first seven decisions below were agreed in discussion,
-and the answers to the open points on 2026-12-20 are folded into the rest of the plan. The ids,
-descriptor shapes and limits are my detail. No open points remain.
+Status: built, slices 0 to 5. This is the plan the work followed, kept for its reasoning and the
+mock-ups. The decision it led to is "Events, states and reactions are defined in code and bound in one
+scene-level table" in DECISIONS.md, and what was left for later is in NOTES.md. Where this text and the
+code differ, the code wins. The first seven decisions below were agreed in discussion, and the answers
+to the open points on 2026-12-20 are folded into the rest of the plan.
 
 ## Goal
 
