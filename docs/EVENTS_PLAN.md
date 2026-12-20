@@ -1,33 +1,45 @@
 # Events and player states: first-pass plan
 
-Status: draft for review. Nothing is built. The first five decisions below were agreed in discussion,
-though the ids and descriptor shapes inside them are my detail. The rest are my proposals. Each open
-point needs an answer before the slice it affects starts.
+Status: draft for review. Nothing is built. The first seven decisions below were agreed in discussion,
+and the answers to the open points on 2026-12-20 are folded into the rest of the plan. The ids,
+descriptor shapes and limits are my detail. No open points remain.
 
 ## Goal
 
 Let an author say what happens when something occurs in a scene, without writing code: "when the
-player is hit, play this sound", or "while the player runs, show this sprite and play a footstep every
-third of a second". Later, "shake the screen" or "flash it red".
+scene starts, fade the background in", "when the player is hit, play this sound", or "while the player
+runs, show this sprite". Later, "shake the screen", "flash it red" or "play a footstep every third of
+a second while the player runs".
 
 The code decides what can happen: each scene type defines its events and the states of its player. The
-editor decides what happens in response. Prune stays a sandbox for quick scaffolding that children can
-use, so the model is deliberately small. An event runs a list of reactions and forgets them. There are
-no conditions, variables, counters, chaining or flow control.
+editor decides what happens in response, from two tabs: Player for everything about the player, and
+Events for the scene and everything else. Prune stays a sandbox for quick scaffolding that children
+can use, so the model is deliberately small. An event runs a list of reactions and forgets them. There
+are no conditions, variables, counters, chaining or flow control.
+
+This is the finished result, drawn as a mock-up in the editor's colours and not as a screenshot:
+
+![The finished Player and Events tabs](images/events-plan-overview.svg)
+
+*The platformer's Player tab while editing, and the shooter's Events tab while playing, with the row
+that fires outlined. A dashed frame names the slice that builds each part. The small pictures beside
+the states are first-frame thumbnails, which slice 0 adds if the Sprite Sheets panel's drawing can be
+reused. All the pictures in this plan show what it describes and do not fix the layout.*
 
 ## Decisions
 
 * **Events and states are defined in code, per scene type.** They are static descriptors, the same
   shape as `ObjectConcept` and `SceneDescriptor`, with no dynamic registration. A descriptor has an id,
   a label and an owner: the concept it is about (`platformer.player`, `artillery.tank`) or, for
-  something about the whole scene such as a round resetting, the scene type. A scene type lists its own
-  the way it lists `scene_creation_actions()` today. An event id is `<owner>.<name>` and a state id is
-  `<owner>.<set>.<name>`, and those ids are what the scene file stores.
+  something about the whole scene, the scene (`scene`) or its scene type (`artillery`). A scene type
+  lists its own the way it lists `scene_creation_actions()` today, and names its player concept if it
+  has one. An event id is `<owner>.<name>` and a state id is `<owner>.<set>.<name>`, and those ids are
+  what the scene file stores.
 * **Only what a scene type really emits exists.** There are no generic events such as "any object was
   touched", so every row the editor shows can fire. The panel never lists something that cannot do
   anything.
-* **Bindings are one scene-level table**, grouped by owner in the panel, not per object. Bullets and
-  spawned enemies are runtime objects with nothing authored to hang a binding on.
+* **Bindings are one scene-level table**, grouped by owner, not per object. Bullets and spawned enemies
+  are runtime objects with nothing authored to hang a binding on.
 * **Reactions are fire and forget.** An event runs its reactions in order and forgets them. There are
   no conditions, variables, counters, chaining, delays or flow control such as next level or restart.
 * **Everything on the player is a first-class state.** A state is a named condition of an object within
@@ -35,36 +47,75 @@ no conditions, variables, counters, chaining or flow control.
   and Falling. A concept can later have more than one set, such as movement and facing. If something
   lasts and the author might want to attach something to it, it is a state. A moment with no duration
   (hit, fired, destroyed) is an event.
+* **The editor shows the table through two tabs.** They are filters on the owner, not two stores, and a
+  binding appears in exactly one of them. The **Player** tab shows the scene type's player concept: its
+  states, with a sprite for each and what each starts and stops, and the events about it, such as
+  being hit. It exists only for a scene type that names a player concept, and is always labelled
+  Player. The **Events** tab shows every other owner, the scene first, and the live list of recent
+  events. A state's sprite is edited in the Player tab from slice 0 and never moves.
+* **The scene is an owner from the first events slice.** Every world scene emits `scene.started`,
+  labelled `Scene:Start`, when play begins from the initial state. That is Play from Stopped, and
+  Reset, which is the same thing again. Resuming from Pause does not fire it. A scene type adds events
+  of its own, such as artillery's `Artillery:Round reset`, which is emitted today with nothing bound to
+  it. Neither has a subject. This makes the Events tab real in every scene type from the start, so the
+  tab bar does not change from one scene type to the next. It also lets the first events slice prove
+  the whole pipeline on the smallest case, before any existing emit site is moved. The scene has no
+  states in this plan.
+* **Selecting the player selects the Player tab.** The player is the one object with a tab of its own,
+  so when the selection changes to an object of the scene type's player concept, in the Outliner or by
+  a click in the viewport, `Ui` selects the Player tab on the next frame. It acts on the change and not
+  on the selection, so the Object tab stays usable while the player stays selected. This is a first
+  answer to an awkward case, and it is looked at again when other objects get states.
+* **Labels are terse: the entity, then the event.** A state's hooks read `Player Running:Start` and
+  `Player Running:Stop`, and any other event reads `Scene:Start`, `Player:Hit` or `Enemy:Destroyed`.
+  The entity is the owner's label, and a state hook adds the state's label. The wording is plain on
+  purpose for this version, and friendlier wording for children is a later pass. The labels live in the
+  descriptors and the scene file stores ids, so rewording them touches no saved file.
 * **Behaviours report state, and the framework derives the events.** Each tick a scene's behaviour
   works out which state its player is in, with a pure function (the platformer's
   `platformer_animation_state` is the model), and reports it. The framework compares that with what it
-  recorded last tick. On a change it emits "exited" for the old state and then "entered" for the new
-  one, into the same queue as ordinary events. Nobody emits those by hand, so a scene cannot forget one
-  or fire it twice. The first report after Stop or Reset is recorded silently, so nothing fires when a
-  scene starts.
+  recorded last tick. On a change it emits the old state's Stop and then the new state's Start, into
+  the same queue as ordinary events. Nobody emits those by hand, so a scene cannot forget one or fire
+  it twice. The first report after Stop or Reset is recorded silently, so no state starts just because
+  play began.
 * **The current state is runtime state.** It lives in `ObjectRuntimeState` beside the animation fields,
   is never saved, and Stop and Reset start it again from nothing (see "Runtime state has one home on
   `GameObject`" in DECISIONS.md).
-* **A state has three hooks**: what happens when it starts, when it stops and while it lasts. "While"
-  is two things. One is a sprite, a sustained binding, which is what the platformer's animation slots
-  are today. The other is a repeat, a list of reactions that runs every N seconds while the state
-  lasts, for footsteps. The first run comes N seconds after the state starts, and a sound on starting
-  to run goes in "starts". A looping sound that has to stop when a state ends is not fire and forget,
-  so it is out.
+* **A state has a sprite and two hooks.** The sprite is a sustained binding, held for as long as the
+  state lasts, which is what the platformer's animation slots are today. The hooks are what happens
+  when the state starts and when it stops. A reaction that repeats while a state lasts, such as a
+  footstep every third of a second, is out for now, and so is a looping sound that has to stop when a
+  state ends, because that is not fire and forget.
 * **A reaction is one of a closed set, held in a `std::variant`**, the idiom `EditorCommandPayload`
-  already uses. It acts on the event's subject (the object the event is about) or on the screen, never
-  on an object picked by hand. The first reaction is Play sound. Screen shake, a screen flash or fade
-  and a one-shot animation come later (slice 3).
+  already uses. It acts on the event's subject (the object the event is about), on the scene or on the
+  screen, never on an object picked by hand. The first reaction is Fade background and the second is
+  Play sound (slice 2). Screen shake, a screen flash and a one-shot animation come later (slice 4). A
+  reaction that needs a subject is offered only on events that have one, so the panel never offers
+  something that cannot run.
+* **The first reaction is Fade background.** It moves the background's alpha from one value to another
+  over a number of seconds, so a scene can fade its background in when it starts. It needs no asset,
+  it shows in every scene type, and it proves that a reaction can change what is drawn and not only
+  what is heard. It changes a runtime alpha and nothing authored: the background gains no opacity
+  field. From and to are both explicit, so a fade in at the start is one reaction that does not
+  depend on what the alpha is now. A fade to a value alone would need an authored starting opacity,
+  which is a new field in the Background section, in `BackgroundChange`, in the scene file and in the
+  renderer, so it waits. Another change to the background, such as a colour tint, slots in the same
+  way.
 * **Bindings are scene data.** They are held on `SceneState` as a library beside `background` and
-  `sprite_sheets`, saved under an `events:` key, and kept out of the authored store and `WorldState`
-  for the reasons given for the sheets. One command, `EventBindingsChange`, carries whole-library
-  before and after snapshots, so dirty state, undo, redo and the Stopped gate need no new machinery.
-  Editing a binding enters the undo history. The events a running scene emits never do (see
-  "Undo/redo through editor commands").
+  `sprite_sheets`, saved under an `events:` key (states from slice 0, events from slice 1), and kept
+  out of the authored store and `WorldState` for the reasons given for the sheets. One command,
+  `EventBindingsChange`, carries whole-library before and after snapshots, so dirty state, undo, redo
+  and the Stopped gate need no new machinery. Editing a binding enters the undo history. The events a
+  running scene emits never do (see "Undo/redo through editor commands").
+* **Effect state is runtime state, and lives in `WorldState`.** A fade changes what is drawn for the
+  whole scene, not for an object, so it goes beside the event queue and not in `ObjectRuntimeState`.
+  The rules are the same as for the current state: never saved, never undoable, never in the authored
+  store, and Stop and Reset clear it where they clear the queue. The renderer reads it through the
+  `SceneState` it already receives.
 * **The scene dispatches, not `App`.** After its own update the scene turns the tick's events into
-  reactions. A reaction that changes the world runs inside the tick, so it obeys Pause, Stop and
-  Reset. A Play sound reaction becomes a request that the scene holds until `App` collects it, as it
-  collects `pending_scene_events()` today, so scene code still never touches audio.
+  reactions. A reaction that changes the world, or the effect state, runs inside the tick, so it obeys
+  Pause, Stop and Reset. A Play sound reaction becomes a request that the scene holds until `App`
+  collects it, as it collects `pending_scene_events()` today, so scene code still never touches audio.
 * **`AudioSystem` plays sounds and knows nothing about events.** `map_event_to_sound`, `handle_events`,
   `play_event` and the `scene_event.hpp` include go, and `App::init_audio` stops hard-coding sounds and
   mappings. This supersedes "Audio remains a code baseline until effects UI is designed".
@@ -73,155 +124,295 @@ no conditions, variables, counters, chaining or flow control.
   the first piece of the asset browser, brought forward, and the browser takes the list over later.
 * **A missing reference warns and never crashes.** A binding that names a sound that is not there, or
   an event or state the scene type no longer defines, still loads. The panel flags it and the
-  dispatcher skips it.
+  dispatcher skips it. A fade in a scene with no background image is flagged too, and runs without
+  effect.
 * **New scenes are seeded to sound as they do today.** The four hard-coded mappings become seeded
-  bindings in each scene type that emitted them, so all three scenes sound as they do now. A scene
-  file with no `events:` section loads with no bindings, so older scenes are silent until bound.
-* **Editing stays Stopped only.** What stands in for adjusting a sound while the scene plays is a test
-  button on every reaction and a live view of events as they fire.
+  bindings in each scene type that emitted them, so all three scenes sound as they do now. No scene is
+  seeded with a fade: a new scene has no background, so there would be nothing to fade, and the fade
+  is there to be bound.
+* **Old scene files are not supported.** The save compatibility decision in DECISIONS.md already lets
+  scene files break during this phase, and this plan adds no migration. The `platformer: animations:`
+  key goes, and a file with no `events:` section loads with no bindings. Each release provides a valid
+  scene file for each scene type, and compatibility waits for the first release that is not a
+  pre-release.
+* **Editing stays Stopped only.** What stands in for adjusting a reaction while the scene plays is a
+  Test button on every reaction, which a fade offers while Stopped, and a live view of events as they
+  fire.
+* **The tab bar stays narrow, and a state is a list with its fields under it.** The sidebar is 24% of
+  the window, 320 to 380 px (`editor_layout.cpp`), and by the README screenshots a character is about
+  7 px wide. Five tabs with today's labels would need about 380 px for the Simple Shooter, against
+  300 to 330 available. With the scene-type tab renamed Scene and Sprite Sheets renamed Sprites they
+  need about 270. A row for one state with every field on it would be about 80 characters wide and the
+  sidebar holds 42 to 45, so the Player tab shows the states as a short list and the selected state's
+  fields under it, the way the Sprite Sheets tab shows a selector and then its fields.
+
+![Today's tab labels overflow a 304 px sidebar and the renamed ones fit](images/events-plan-tab-bar.svg)
+
+*The tab bar at its narrowest, a 320 px sidebar with 304 px inside. A 1440 px window gives 330 px, which
+today's labels would still overflow.*
 
 ## What each scene type defines (first pass)
 
-* **Platformer**, owner `platformer.player`. States: Idle, Running, Jumping and Falling, the four the
-  animation function returns today. Event: the player is hit, which is a hazard or falling out of the
-  world.
-* **Simple shooter**, owners `simple_shooter.player` and `simple_shooter.enemy`. States: Standing and
-  Walking, from the `is_moving` test in `update_player`. Events: the player fires, an enemy is
-  destroyed.
-* **Artillery**, owner `artillery.tank`, kept per tank. States: Waiting, Aiming and Shot in flight,
-  from `current_turn` and `projectile_active`. Events: a tank is hit, and the round resets (owned by
-  `artillery`, the scene type).
+Every scene type also lists `scene.started`, `Scene:Start`, and every state also has a Start and a Stop
+hook, such as `Player Running:Start`.
 
-`player_jumped` becomes "Jumping starts" and artillery's `player_fired` becomes "Shot in flight
-starts", so neither stays as an event. The shooter's shot has no duration worth attaching to, so it
-stays an event. `player_hit` means two different things in two scene types today, and the owner in its
-new id keeps them apart. `round_reset` is emitted today with nothing bound to it.
+| Scene type | Player concept | Player tab: states | Player tab: events | Events tab |
+| --- | --- | --- | --- | --- |
+| Platformer | `platformer.player` | Idle, Running, Jumping, Falling | `Player:Hit` | `Scene:Start` |
+| Simple shooter | `simple_shooter.player` | Standing, Walking | `Player:Fired` | `Scene:Start`, `Enemy:Destroyed` (`simple_shooter.enemy`) |
+| Artillery | `artillery.tank`, kept per tank | Waiting, Aiming, Shot in flight | `Tank:Hit` | `Scene:Start`, `Artillery:Round reset` (`artillery`) |
+
+The platformer's states are the four the animation function returns today, and its hit is a hazard or
+falling out of the world. The shooter's come from the `is_moving` test in `update_player`. Artillery's
+come from `current_turn` and `projectile_active`. Artillery's two tanks share their bindings, so
+`Tank Aiming:Start` fires for either one and the Player tab says so. A different sound for each tank
+would need per-player bindings, which this plan does not have.
+
+`player_jumped` becomes `Player Jumping:Start` and artillery's `player_fired` becomes
+`Tank Shot in flight:Start`, so neither stays as an event. The shooter's shot has no duration worth
+attaching to, so it stays an event. `player_hit` means two different things in two scene types today,
+and the owner in its new id keeps them apart. `round_reset` becomes `artillery.round_reset`, the scene
+type's first event.
 
 ## Plan
 
-Slice 0 is the only one that reworks built code, so it goes first. It also stands alone: the shooter
-and artillery players can animate once it is in. Slices 1 to 3 are the events themselves, and slice 2
-is interface over a data model that is settled by then.
+Slice 0 reworks built code and stands alone: the shooter and artillery players can animate once it is
+in. Slice 1 is the smallest whole case of an event, the scene's own, so it proves the pipeline before
+any existing emit site is touched. Slices 2 and 3 move today's sounds onto it, states first and then
+events. Slice 4 adds reactions.
 
-0. **Player states and state-driven sprites.** Descriptors for each scene type's state sets, and one
-   pure state function per scene type. The platformer's exists, the shooter's reads the player's
-   velocity, and artillery's reads whose turn it is and whether a projectile is in flight. A report
-   function records the state in `ObjectRuntimeState` and says whether it changed. It emits nothing
-   yet. The animation slots lift out of `PlatformerSettings::animations` into the new bindings
-   library: per state a sheet, a sprite, a speed and a loop flag, as today. The library, its `events:`
-   section (a `states:` list for now), `EventBindingsChange` and its apply and undo in `WorldScene`
-   arrive here, and each scene type's `reset_runtime_state()` clears or reseeds it as it does for the
-   sheets. The framework, not the behaviour, writes `sprite_sheet_override`, after the scene's update
-   and before `advance_sprite_animations`, with the animation ADR's rules unchanged: a state change
-   restarts the frames, two states sharing a sprite keep playing, an empty entry leaves the object's
-   own look, and the mirror stays the scene's job (the platformer sets it from `facing`).
+The pipeline that slices 1 to 3 build is drawn below. A tag on a box says which slice builds it, and a
+box with no tag exists today.
+
+![How an event travels, from the scene's behaviour through the queue and the dispatcher to the
+renderer and the audio system](images/events-plan-flow.svg)
+
+0. **Player states and the Player tab.** Descriptors for each scene type's state sets, and one pure
+   state function per scene type. The platformer's exists, the shooter's reads the player's velocity,
+   and artillery's reads whose turn it is and whether a projectile is in flight. A report function
+   records the state in `ObjectRuntimeState` and says whether it changed. It emits nothing yet. `Scene`
+   gains a virtual that names the player concept, beside the ones it has today. The animation slots lift
+   out of `PlatformerSettings::animations` into the new bindings library: per state a sheet, a sprite,
+   a speed and a loop flag, as today. The library, its `events:` section (a `states:` list for now),
+   `EventBindingsChange` and its apply and undo in `WorldScene` arrive here, and each scene type's
+   `reset_runtime_state()` clears or reseeds it as it does for the sheets. The framework, not the
+   behaviour, writes `sprite_sheet_override`, after the scene's update and before
+   `advance_sprite_animations`, with the animation ADR's rules unchanged: a state change restarts the
+   frames, two states sharing a sprite keep playing, an empty entry leaves the object's own look, and
+   the mirror stays the scene's job (the platformer sets it from `facing`).
    `WorldScene::sprite_sheet_users` counts the bindings, so the platformer's own override of it goes.
-   The platformer's Animation section becomes a shared Player states section in the Scene tab that
-   works for every scene type, and the `platformer: animations:` key goes. A new platformer scene is
-   seeded as it is today: the `kenney` sheet, its four creature sprites, and the four states bound to
-   them. The other two scene types are not seeded, so their players keep their own look until an
-   author picks sprites.
+   The Player tab arrives with it, in `prune_editor`, drawn from the descriptors so one panel serves
+   every scene type that names a player. The tab bar becomes Object, Scene, Player and Sprites, and
+   `scene_tools_label()`, which only the tab reads, goes. The platformer's Animation section and its
+   `draw_animation` code leave `tooling/platformer`, and the `platformer: animations:` key goes. The
+   tab lists the states, one row each with the sprite's name, and shows the selected state's sheet,
+   sprite, speed and loop under the list. A row starts with a thumbnail of the sprite's first frame if
+   the Sprite Sheets panel's drawing of sheet images can be reused for it, and if not the thumbnails
+   wait and nothing else changes. While playing the tab marks every state a player is in, read from
+   the runtime state, so artillery's two tanks can light two rows, and artillery's tab says that its
+   bindings apply to both tanks. Edits are disabled unless Stopped. `Ui` gains a one-shot request to
+   select a tab, which it honours on the next frame, and asks for the Player tab when the selection
+   changes to an object of the scene type's player concept, in the Outliner or by a click in the
+   viewport. A new platformer scene is seeded as it is today: the `kenney` sheet, its four creature
+   sprites, and the four states bound to them. The other two scene types are not seeded, so their
+   players keep their own look until an author picks sprites. It reads like this, as information
+   rather than layout:
+
+       Platformer > Player tab
+         States
+           Idle ........ creature-idle
+           Running ..... creature-run      now
+           Jumping ..... creature-jump
+           Falling ..... creature-fall
+         Running: sheet kenney, sprite creature-run, 12 fps, loop on
+
+   ![Slice 0: the Player tab in the platformer while Stopped, and in artillery while
+   playing](images/events-plan-slice-0.svg)
+
+   *One panel serves both scene types, drawn from their descriptors. Artillery's two tanks are in two
+   states, so two rows are marked, a note says the bindings apply to both tanks, and edits are disabled
+   while it plays. The small pictures are the thumbnails, if they can be reused.*
+
    * Done means: a table of inputs and the state each should give, for each scene type; tests of the
      report function (the first report is silent, a change is seen, the same state is not, and Stop
      starts again); the platformer's sprite-choice behaviour tests moved over to read from the
      bindings; round-trip, validation and clamp tests for the new section; a contract test of change,
-     undo, redo, save and load; a refused delete for a sheet that a state uses; and a click-through by
-     hand of the section in all three scene types.
-1. **Events and bindings, sound only.** Event descriptors per scene type. `SceneEvent` gains a subject
-   (a `GameObjectId`), the five global ids and the `scene_events` constants go, and the emit sites
-   (seven today) use descriptors. The report function now emits "exited" and "entered". The bindings
-   library gains event entries, and the state entries gain starts, stops and a repeat. The reaction
-   type starts with Play sound. A pure dispatcher turns the tick's events and the bindings into the
-   reactions to run, and the scene runs them. Time in a state, for the repeat, is runtime state and
-   advances only while playing. A sound list (`list_sounds`, beside `list_sheet_images`),
-   `AudioSystem::play(name)`, `init_audio` loading every WAV it finds and `App` draining sound
-   requests replace the hard-coded mappings. Proposed limits in `defaults.hpp`: eight reactions per
-   hook, a repeat of 0.1 to 10 seconds, and names as for sheets. Until slice 2 the bindings are
-   written by hand in the scene file, as the sheets were.
-   * Done means: dispatcher tests (an event runs its reactions in order; an unbound event does
-     nothing; an unknown sound or id is skipped; a state change runs "exited" before "entered"; a
-     repeat fires every N seconds and starts again on a state change; a paused scene fires nothing);
-     round-trip and validation tests; a scene test that a new platformer scene asks for its jump sound
-     on entering Jumping and its hit sound on a hazard, and that Stop and Reset clear pending
-     requests; and, by ear, all three scene types sound as they do today.
-2. **The Events panel.** A tab beside Sprite Sheets. It lists the scene type's owners, and under each
-   the events ("When it...") and the states ("While it is..."). An event shows its reactions. A state
-   shows its sprite and its starts, stops and repeat. Reactions are added, removed and reordered, a
-   sound is chosen from the folder list, and every reaction has a test button. A row that names
-   something missing is flagged, and an entry for something the scene type no longer defines can be
-   deleted. While playing, the row that fires flashes and a short list shows the latest events with
-   their subject. That list is editor session state, not `WorldState`, because the simulation never
-   reads it, and it is cleared on Stop. The panel is in `prune_editor`, and `Ui::build` reports a sound
-   to test the way it reports `new_scene_requested`, for `App` to play. It reads like this, as
-   information rather than layout:
+     undo, redo, save and load; a refused delete for a sheet that a state uses; a test of the check
+     that turns a selection change into a request for the Player tab (a change to a player-concept
+     object asks, the same selection again does not, and neither does any other object); and, by hand,
+     the tab bar fitting at 320 px in all three scene types, the current state marked while playing,
+     selecting the player in the Outliner and in the viewport opening the Player tab without trapping
+     the Object tab, and a click-through of the tab in all three scene types.
+1. **Scene events and the Events tab.** The whole pipeline on its smallest case: events that belong to
+   the scene, with no subject, no state and no existing emit site to move.
+   * Event descriptors (id, label, owner), with the scene as an owner. The shared scene layer defines
+     `scene.started` once and each scene type lists its events, adding its own. Artillery's
+     `round_reset` becomes `artillery.round_reset`, labelled `Artillery:Round reset`, with its constant
+     gone and its emit site changed only in the id. The other four global ids and `AudioSystem`'s
+     mappings stay until slice 3.
+   * `scene.started`, labelled `Scene:Start`, is emitted when play begins from the initial state, which
+     is Play from Stopped and Reset, since Reset is the same thing again, and not when a Paused scene
+     resumes. `WorldScene::play_runtime()` is `noexcept` and a queue push can allocate, so it sets a
+     flag and the scene emits the event at the start of its next `update()`. Stop clears the flag with
+     the queue.
+   * The bindings library gains an event list: an event id and its reactions. The reaction type is a
+     `std::variant` with one alternative for now, `FadeBackground {from_alpha, to_alpha, seconds}`,
+     with a scene-file form, validation and limits. Proposed limits in `defaults.hpp`: alpha 0 to 1,
+     0.1 to 30 seconds, and eight reactions per event.
+   * A pure dispatcher turns the tick's events and the bindings into the reactions to run, and the
+     scene runs them after its own update. A paused or Stopped scene fires nothing.
+   * `WorldState` gains an effects member beside the event queue: the background's alpha and the fade
+     running on it. `enter_stopped_state()` clears it where it clears the queue. Running a fade sets
+     the alpha to `from` at once, moves it in a straight line to `to` and leaves it there until Stop or
+     Reset. A fade started while another runs replaces it. A pure `advance_fade(fade, dt)` does the
+     stepping, in the manner of `advance_animation`, and the scene calls it only while playing.
+   * `SceneRenderer::draw_background` applies the alpha to the cached texture on every frame, back to
+     opaque when no fade runs because the texture outlives the frame, and skips the draw at zero.
+   * The Events tab arrives beside the Player tab, so the tab bar becomes Object, Scene, Player, Events
+     and Sprites. It lists the scene's events, each with a list of reactions. A reaction is a row with
+     its type, its fields, a Test button and a remove button, and the row widget is shared with the
+     Player tab later. A scene with no background image flags the fade. While playing, the row that
+     fires flashes and a short list shows the latest events. That list is editor session state, not
+     `WorldState`, because the simulation never reads it, and it is cleared on Stop. It reads like
+     this, as information rather than layout:
 
-       Platformer > Player
-         When it...
-           is hit .............. explosion.wav     [test]
-         While it is...
-           Idle ................ kenney / creature-idle
-           Running ............. kenney / creature-run     every 0.3 s: step.wav   [test]
-           Jumping ............. kenney / creature-jump    starts: jump.wav        [test]
-           Falling ............. kenney / creature-fall
+         Events tab
+           Scene:Start ........ Fade background 0 to 1 over 2 s    [test]
+           Latest events (while playing)
+             0:00.0  Scene:Start
 
-   `step.wav` is only an example, as the folder holds jump, shoot and explosion today.
+     ![Slice 1: the Events tab in the platformer while Stopped and while playing, and the background
+     fading in](images/events-plan-slice-1.svg)
 
-   * Done means: tests for the command (apply, undo, redo, dirty, refused while running) and for the
-     latest-events list (it keeps the last few, and Stop clears it), and a click-through by hand for
-     the panel itself.
-3. **More reactions, one at a time.** Each is a struct, a scene-file form with validation and limits,
-   an executor, a widget, a test button and a test. Candidates, in no order: screen shake, a screen
-   flash or fade, and playing an animation once on the subject. The screen effects need runtime effect
-   state that the scene holds (timers, cleared on Stop) and a renderer hook: a shake offsets the drawn
-   world, and a flash or fade draws a rectangle over the viewport. Whether a fade covers the HUD is
-   decided when it starts. A one-shot animation writes the same `sprite_sheet_override` as a state's
-   sprite and wins until it finishes. Spawning an object is not here, because it needs prefabs.
+     *While playing, the row that fires is outlined and its fields are locked. A fade's Test button is
+     offered while Stopped.*
+
+   * Test on a fade runs it in the viewport while Stopped. `Ui::build` reports the reaction to test the
+     way it reports `new_scene_requested`, and `App` hands it to the scene. The scene starts the fade
+     with a preview flag that lets it advance while Stopped, the fade clears itself when it finishes,
+     and Play, Reset and Stop clear it.
+   * Done means: tests that `scene.started` is emitted once when play begins from Stopped and again on
+     Reset, and not on resume from Pause or on Stop, and that artillery emits `artillery.round_reset`
+     when a round resets; dispatcher tests (an event runs its reactions in order; an unbound event
+     does nothing; an unknown id is skipped; a paused or Stopped scene fires nothing); `advance_fade`
+     tests (it starts at `from`, reaches `to` and stays there, a long frame still lands on `to`, and a
+     new fade replaces a running one); a test of the alpha to texture mapping, a pure function;
+     round-trip, validation and clamp tests for the event list; a contract test of change, undo, redo,
+     save, load and refusal while running; tests that Stop and Reset clear the effect state and that a
+     preview advances while Stopped, clears itself and is cleared by Play; and, by hand in all three
+     scene types, pick a background, bind the fade to `Scene:Start` and press Play to see it fade,
+     then Pause to hold it, Reset to run it again, Stop to restore the background and Test to see it
+     while Stopped, with the Events tab fitting at 320 px.
+2. **State hooks and Play sound.** `SceneEvent` gains a subject (a `GameObjectId`). The report function
+   now emits the old state's Stop and then the new state's Start, with the player as the subject.
+   State entries in the bindings library gain a Start list and a Stop list of reactions. The reaction
+   type gains `PlaySound {name}`, so scene events can play a sound too. The sound plumbing arrives
+   with it: a sound list (`list_sounds`, beside `list_sheet_images`), `AudioSystem::play(name)`,
+   `init_audio` loading every WAV it finds, and `App` draining the sound requests the scene holds.
+   `player_jumped` and artillery's `player_fired` stop being events: their emit sites go, along with
+   the `player_jumped` mapping, and a new platformer scene is seeded with a jump sound on
+   `Player Jumping:Start` and a new artillery scene with a shot sound on `Tank Shot in flight:Start`.
+   The other three global ids keep their mappings until slice 3. Proposed limits in `defaults.hpp`:
+   eight reactions per hook, and names as for sheets. The Player tab gains, under the selected state,
+   its Start and Stop hooks, each with its reactions and a Test button, and a state's row says how
+   many it has bound. It reads like this:
+
+       Platformer > Player tab
+         Jumping: sheet kenney, sprite creature-jump, 8 fps, loop on
+           Player Jumping:Start ...... jump.wav    [test]
+           Player Jumping:Stop ....... nothing yet
+
+   ![Slice 2: the Player tab with a state's hooks, and one run of the platformer as the framework
+   sees it](images/events-plan-slice-2.svg)
+
+   *On the right the platformer runs Idle, Running, Jumping, Falling and Idle. At each change the
+   framework emits the old state's Stop and then the new state's Start, and the reactions bound to a
+   hook run.*
+
+   * Done means: dispatcher tests (a state change runs the old state's Stop before the new state's
+     Start; a hook with nothing bound does nothing; a paused scene fires nothing); round-trip and
+     validation tests; a scene test that a new platformer scene asks for its jump sound on entering
+     Jumping, and that Stop and Reset clear pending sound requests; tests for the sound list; and, by
+     ear, the jump and artillery shot sounds are as they are today.
+3. **Player, enemy and tank events.** The four emit sites that remain use descriptors:
+   `platformer.player.hit`, `simple_shooter.player.fired`, `simple_shooter.enemy.destroyed` and
+   `artillery.tank.hit`, each carrying its subject. The last three global ids and the `scene_events`
+   constants go, and so do `map_event_to_sound`, `handle_events`, `play_event` and `AudioSystem`'s use
+   of `scene_event.hpp`. `App::init_audio` stops hard-coding mappings. New scenes are seeded to sound as
+   they do today: hit and enemy destroyed play the explosion, and the shooter's shot plays the shoot
+   sound. The Player tab gains an Events section with the player's events, such as `Player:Hit`, and
+   the Events tab gains the other owners, so the shooter's enemy appears. The latest events list now
+   shows the subject. It reads like this:
+
+       Platformer > Player tab
+         Player:Hit ............. explosion.wav    [test]
+       Simple shooter > Events tab
+         Enemy:Destroyed ........ explosion.wav    [test]
+
+   ![Slice 3: the shooter's Player tab with its fire event, and its Events tab with the enemy's
+   destroyed event and the latest events naming their subjects](images/events-plan-slice-3.svg)
+
+   *The shooter's two tabs when the slice is in, with the new parts framed. The latest events list now
+   names the subject of each event.*
+
+   * Done means: scene tests that a new platformer scene asks for its hit sound on a hazard, a new
+     shooter scene for its shot and enemy sounds, and a new artillery scene for its tank hit sound;
+     tests for the latest events list (it keeps the last few and shows the subject, and Stop clears
+     it); the old mapping code gone; and, by ear, all three scene types sound as they do today.
+4. **More reactions, one at a time.** Each is a struct, a scene-file form with validation and limits,
+   an executor, a widget, a test button and a test. Candidates, in no order: screen shake, a flash or a
+   fade of the whole view (the background fade is already done), and playing an animation once on the
+   subject. The screen effects reuse the effects member and the renderer hook from slice 1: a shake
+   offsets the drawn world, and a flash or fade draws a rectangle over the viewport. Whether a fade
+   covers the HUD is decided when it starts. A one-shot animation writes the same
+   `sprite_sheet_override` as a state's sprite and wins until it finishes, and it needs a subject, so
+   it is not offered on the scene's events. Spawning an object is not here, because it needs prefabs.
    * Done means: per reaction, a test of the executor and of its scene-file form, and a click-through
      of its test button.
-4. **Docs.** A decision in DECISIONS.md for events and states, with "Audio remains a code baseline
-   until effects UI is designed" and the platformer-owned slots in "Animation plays from runtime
-   state" marked as superseded. NOTES.md. The README's event and audio lines and checklist items.
-   `docs/SCENE_TYPE_CHECKLIST.md`, so a scene type is asked to define its events and its player's
-   states.
+5. **Docs.** A decision in DECISIONS.md for events and states, with "Audio remains a code baseline
+   until effects UI is designed" and the platformer-owned slots in "Animation plays from runtime state"
+   marked as superseded. The save compatibility decision there gets a line saying that compatibility
+   starts with the first release that is not a pre-release, and that each release provides a valid
+   scene file for each scene type. NOTES.md. The README's event and audio lines and checklist items.
+   `docs/SCENE_TYPE_CHECKLIST.md`, so a scene type is asked to name its player, define its events and
+   its player's states. The README, FEATURES.md and the sprite sheets decision name the Animation
+   section and the Sprite Sheets tab, which slice 0 changes, so those lines are fixed with slice 0 and
+   not left for here.
 
 ## Out of scope
 
 Conditions, variables and counters (a coin counter needs them, along with runtime-driven text, and is
 a separate decision). Chaining a reaction into another event. Delays and sequences. Flow control: next
 level, restart, win and lose. A level-end event, which needs a goal object and a way to move between
-scenes, and neither exists. Looping sounds that stop when a state ends. Animation frame markers (a
-footstep uses the repeat, and markers would be authored in the Sprite Sheets panel). States for
-objects other than the player. Generic events for any object. Per-object bindings, and per-player
-bindings in artillery. Volume, pitch and panning. Spawning an object as a reaction. Events defined by
-the author. Editing bindings while the scene runs.
+scenes, and neither exists. Looping sounds that stop when a state ends. A repeat while a state lasts,
+such as a footstep every third of a second, which would be one number per state and a time in the
+state held as runtime state. Animation frame markers, which would be authored in the Sprite Sheets
+panel and are the other way to time a footstep. States for the scene itself, and for objects other
+than the player: when enemies get states they have no tab of their own, so either the Player tab
+becomes an owner picker or the Events tab takes states too, and the bindings are already per owner,
+so either works. Generic events for any object. Per-object bindings, and per-player bindings in
+artillery, so a different sound for each tank has to wait. An authored background opacity, which the
+fade does not need. Volume, pitch and panning. Spawning an object as a reaction. Events defined by the
+author. Editing bindings while the scene runs. Friendlier labels for children, which is a later pass
+over the descriptors. Compatibility with old scene files.
+
+Deferred until they matter. Sounds added while the app runs are not picked up: a file dropped into
+`assets/sound-effects/` appears after the next build, as sheet images do, and the asset library covers
+it later. A flickering state is not handled: states come from physics, so a one-tick change of
+`grounded` at a ledge or on a rotated slope would run a Stop and a Start hook each time, which an
+animation hides and a sound would not. If it turns out to be a problem, the latest events list shows it
+at once, and the fix belongs in the scene's state function, which could read the coyote timer the
+platformer already keeps, not in the framework.
+
+Levels. Nothing is built for them and the tabs reserve no room for them. Bindings are scene data, so
+if a level turns out to be a scene file, each level has its own states and events with no change here.
+Reusing one player across levels is the prefab problem (NOTES.md), and per-level sections in the tabs
+would not fix it.
 
 ## Open points
 
-* **Where a state's sprite is edited.** Slice 0 needs somewhere, and the cheapest is a shared Player
-  states section in the Scene tab: the platformer's Animation section made generic. Slice 2 can leave
-  it there or move it into the Events tab, so Running's sprite, sounds and footsteps sit in one row. I
-  would move it. One state should be one place, and "only show what can do something" argues for a
-  single list. If you would rather keep it in the Scene tab, slice 2 shows the starts, stops and repeat
-  without the sprite.
-* **The repeat.** It is in the plan as every N seconds, with the first run after N seconds. Footsteps
-  are the headline use and it is one number per state. If you would rather leave it out of the first
-  pass, slice 1 gets smaller and nothing else changes.
-* **How a state's hooks read.** With `player_jumped` gone, the jump sound lives under Jumping, as
-  "starts". A child looking for "when it jumps" will look under "When it...". I would word the hooks
-  as "starts jumping" and "stops jumping" on the state's row. The labels are yours to word, and so are
-  the events' (the platformer's hit is a hazard or a fall followed by a respawn, so "is hit" may be the
-  wrong word).
-* **Sounds added while the app runs.** A file dropped into `assets/sound-effects/` appears after the
-  next build, as sheet images do. A Refresh button on the sound list is cheap if that is annoying for
-  the children.
-* **Artillery's two tanks share bindings.** "Aiming starts" fires for either tank. A different sound
-  per player needs per-player bindings, which this plan does not have.
-* **Flicker.** States come from physics. A one-tick flicker of `grounded` (ledge edges, rotated
-  slopes) is invisible in an animation but would repeat a sound on every exit and entry. I have not
-  checked whether it happens. The latest-events list in slice 2 would show it at once, and the fix
-  belongs in the scene's state function, which could read the coyote timer the platformer already
-  keeps, not in the framework.
-* **Existing saves.** Scene files saved before slice 0 lose their platformer animation slots, because
-  the `animations:` key goes, and files saved before slice 1 are silent. The save compatibility
-  decision allows both, and New scene reseeds. It is also why slice 0 is best done before scene file
-  versioning.
+None. The open points of the first draft were answered on 2026-12-20 and are folded in above: the
+scene's start line, Fade background as the first reaction, no repeat, terse `Entity State:Start`
+labels, selecting the player to select the Player tab, thumbnails if the sheet drawing can be reused,
+one set of bindings for artillery's two tanks, and no support for old scene files. Sounds added while
+the app runs and a flickering state are left until they matter, and are listed under out of scope.
