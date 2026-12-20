@@ -427,7 +427,11 @@ so either works. Generic events for any object. Per-object bindings, and per-pla
 artillery, so a different sound for each tank has to wait. An authored background opacity, which the
 fade does not need. Volume, pitch and panning. Spawning an object as a reaction. Events defined by the
 author. Editing bindings while the scene runs. Friendlier labels for children, which is a later pass
-over the descriptors. Compatibility with old scene files.
+over the descriptors. Compatibility with old scene files. Tiling ("Tile in X" and "Tile in Y") of
+sprite and sprite sheet objects, which is rendering work listed in NOTES.md. It does not touch the
+bindings, but it decides where the flags live: on the object's render data, because a state's sprite
+and a one-shot animation both replace the whole `SpriteSheetVisual` through `sprite_sheet_override`
+and would reset flags stored there.
 
 Deferred until they matter. Sounds added while the app runs are not picked up: a file dropped into
 `assets/sound-effects/` appears after the next build, as sheet images do, and the asset library covers

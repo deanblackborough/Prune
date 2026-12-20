@@ -155,7 +155,13 @@ namespace prune::tooling {
     ImGui::BeginDisabled(!context.editable);
     ImGui::SameLine();
     result.test = ImGui::SmallButton("Test");
-    ImGui::SameLine();
+
+    const float remove_width =
+        ImGui::CalcTextSize("x").x + ImGui::GetStyle().FramePadding.x * 2.0f;
+    const float right_edge =
+        ImGui::GetCursorPosX() + ImGui::GetContentRegionAvail().x;
+
+    ImGui::SameLine(right_edge - remove_width);
     result.remove = ImGui::SmallButton("x");
 
     std::visit(overloaded{

@@ -60,9 +60,11 @@ namespace prune {
 
   void App::run() {
     m_running = true;
+    m_idle_throttle.note_activity(Time::now_seconds());
 
     while (m_running) {
-      process_events();
+      process_events(
+          m_idle_throttle.wait_ms(Time::now_seconds(), m_full_frame_rate));
 
       const ImGuiIO& io = ImGui::GetIO();
       if (m_input->was_key_pressed(SDL_SCANCODE_ESCAPE) &&
@@ -142,6 +144,8 @@ namespace prune {
       }
 
       render();
+
+      m_full_frame_rate = needs_full_frame_rate();
     }
   }
 
@@ -204,16 +208,31 @@ namespace prune {
     }
   }
 
-  void App::process_events() {
+  void App::process_events(int wait_ms) {
     m_input->begin_frame();
 
     SDL_Event event;
-    while (SDL_PollEvent(&event)) {
+    bool have_event = wait_ms > 0 ? SDL_WaitEventTimeout(&event, wait_ms) != 0
+                                  : SDL_PollEvent(&event) != 0;
+
+    while (have_event) {
+      m_idle_throttle.note_activity(Time::now_seconds());
+
       ImGui_ImplSDL2_ProcessEvent(&event);
       handle_event(event);
 
       m_input->process_event(event);
+
+      have_event = SDL_PollEvent(&event) != 0;
     }
+  }
+
+  bool App::needs_full_frame_rate() const {
+    const ImGuiIO& io = ImGui::GetIO();
+
+    return (m_scene && m_scene->needs_continuous_updates()) ||
+           m_input->any_input_held() || io.WantTextInput ||
+           ImGui::IsAnyItemActive();
   }
 
   void App::update(float dt) {

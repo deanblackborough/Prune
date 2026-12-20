@@ -37,6 +37,9 @@ namespace prune {
   constexpr std::size_t k_max_event_bindings = 64;
   constexpr std::size_t k_max_reactions_per_list = 8;
   constexpr std::size_t k_recent_event_limit = 8;
+
+  constexpr int k_idle_frame_interval_ms = 100;
+  constexpr double k_idle_grace_seconds = 1.0;
   constexpr std::size_t k_max_sound_name_length = 64;
   constexpr std::string_view k_sound_folder = "assets/sound-effects/";
 

@@ -3950,4 +3950,81 @@ namespace prune {
     CHECK(artillery.player_concept_label() == "Tank");
   }
 
+  TEST_CASE("a scene needs continuous updates only while it plays",
+            "[authoring][idle]") {
+    GridOptions grid_options{};
+    AuthoringTestScene scene(grid_options);
+    scene.on_enter();
+
+    CHECK_FALSE(scene.needs_continuous_updates());
+
+    scene.play_runtime();
+    CHECK(scene.needs_continuous_updates());
+
+    scene.pause_runtime();
+    CHECK_FALSE(scene.needs_continuous_updates());
+
+    scene.play_runtime();
+    CHECK(scene.needs_continuous_updates());
+
+    scene.stop_runtime();
+    CHECK_FALSE(scene.needs_continuous_updates());
+
+    scene.reset_runtime();
+    CHECK(scene.needs_continuous_updates());
+  }
+
+  TEST_CASE("a tested fade needs updates until it has finished",
+            "[authoring][idle][preview]") {
+    GridOptions grid_options{};
+    AuthoringTestScene scene(grid_options);
+    scene.on_enter();
+    REQUIRE_FALSE(scene.needs_continuous_updates());
+
+    scene.preview_reaction(FadeBackground{0.0f, 1.0f, 1.0f});
+    CHECK(scene.needs_continuous_updates());
+
+    static_cast<void>(tick(scene, 0.5f));
+    CHECK(scene.needs_continuous_updates());
+
+    static_cast<void>(tick(scene, 0.5f));
+    CHECK_FALSE(scene.needs_continuous_updates());
+  }
+
+  TEST_CASE("a tested sound does not keep the scene updating",
+            "[authoring][idle][preview]") {
+    GridOptions grid_options{};
+    AuthoringTestScene scene(grid_options);
+    scene.on_enter();
+
+    scene.preview_reaction(PlaySound{"jump.wav"});
+
+    CHECK_FALSE(scene.needs_continuous_updates());
+  }
+
+  TEST_CASE("every real scene type rests while Stopped", "[authoring][idle]") {
+    GridOptions grid_options{};
+
+    PlatformerScene platformer(800, 600, grid_options);
+    platformer.new_scene();
+    platformer.on_enter();
+    CHECK_FALSE(platformer.needs_continuous_updates());
+    platformer.play_runtime();
+    CHECK(platformer.needs_continuous_updates());
+
+    SimpleShooterScene shooter(800, 600, grid_options);
+    shooter.new_scene();
+    shooter.on_enter();
+    CHECK_FALSE(shooter.needs_continuous_updates());
+    shooter.play_runtime();
+    CHECK(shooter.needs_continuous_updates());
+
+    ArtilleryScene artillery(800, 600, grid_options);
+    artillery.new_scene();
+    artillery.on_enter();
+    CHECK_FALSE(artillery.needs_continuous_updates());
+    artillery.play_runtime();
+    CHECK(artillery.needs_continuous_updates());
+  }
+
 } // namespace prune

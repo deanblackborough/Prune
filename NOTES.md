@@ -9,7 +9,7 @@ Roughly in this order, since each later item leans on something earlier:
 1. Player states and state-driven sprites, the first slice of the [events plan](docs/EVENTS_PLAN.md). Each scene type's player reports named states and a sprite is set per state, so the shooter and artillery players can animate too. It reworks built code, including a saved key, so do it before scene file versioning.
 2. Behaviour toggles for authored objects.
 3. Authored events and event-driven reactions, the rest of the events plan. Each scene type defines its events in code and an Events tab binds them to reactions: a sound first, then screen shake, flash or fade, and a one-shot animation. Spawning an object as a reaction waits for prefabs.
-4. Scene layering, rendering and collision.
+4. Scene layering, rendering and collision. Rendering includes tiling for sprite and sprite sheet objects, controls named "Tile in X" and "Tile in Y", so a platform or wall repeats one sprite across its size instead of stretching it. The background already tiles, so rename its "Repeat X" and "Repeat Y" to match (label, field, saved key, undo label and the background decision in DECISIONS.md), and use the same two names everywhere. The flags belong on the object's render data, not on `SpriteSheetVisual`, because a state's sprite replaces that whole visual at runtime and would reset them.
 5. Grouping.
 6. Prefabs/templates.
 7. Asset browser. Sprite sheets and sound files are the first things that want it.

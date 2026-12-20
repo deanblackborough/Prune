@@ -34,6 +34,7 @@ namespace prune {
     [[nodiscard]] bool runtime_paused() const noexcept final;
     void stop_runtime() final;
     [[nodiscard]] bool runtime_stopped() const noexcept final;
+    [[nodiscard]] bool needs_continuous_updates() const noexcept final;
     [[nodiscard]] bool scene_start_pending() const noexcept final;
     void preview_reaction(const Reaction& reaction) final;
 

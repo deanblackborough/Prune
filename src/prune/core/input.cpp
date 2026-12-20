@@ -1,5 +1,8 @@
 #include "prune/core/input.hpp"
 
+#include <algorithm>
+#include <functional>
+
 namespace prune {
 
   void Input::begin_frame() {
@@ -114,5 +117,10 @@ namespace prune {
   int Input::mouse_delta_y() const { return m_mouse_delta_y; }
 
   float Input::mouse_wheel_delta() const { return m_mouse_wheel_delta; }
+
+  bool Input::any_input_held() const {
+    return std::ranges::any_of(m_keys_down, std::identity{}) ||
+           std::ranges::any_of(m_mouse_down, std::identity{});
+  }
 
 } // namespace prune

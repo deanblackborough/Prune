@@ -43,6 +43,8 @@ namespace prune {
     [[nodiscard]] int mouse_delta_y() const;
     [[nodiscard]] float mouse_wheel_delta() const;
 
+    [[nodiscard]] bool any_input_held() const;
+
   private:
     static constexpr std::size_t kMouseButtonCount = 8;
 

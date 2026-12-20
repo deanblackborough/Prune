@@ -1,5 +1,6 @@
 #pragma once
 
+#include "prune/core/idle_throttle.hpp"
 #include "prune/core/input.hpp"
 #include "prune/core/window.hpp"
 #include "prune/editor/grid_options.hpp"
@@ -38,7 +39,9 @@ namespace prune {
 
     static void shutdown_sdl();
 
-    void process_events();
+    void process_events(int wait_ms);
+
+    [[nodiscard]] bool needs_full_frame_rate() const;
 
     void handle_event(const SDL_Event& event);
 
@@ -67,6 +70,8 @@ namespace prune {
 
     float m_fixed_timestep = 1.0f / 60.0f;
     float m_accumulator = 0.0f;
+    IdleThrottle m_idle_throttle;
+    bool m_full_frame_rate = true;
     bool m_running = false;
   };
 

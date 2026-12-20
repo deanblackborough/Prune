@@ -175,6 +175,10 @@ namespace prune {
       return "Player";
     }
 
+    [[nodiscard]] virtual bool needs_continuous_updates() const noexcept {
+      return true;
+    }
+
     [[nodiscard]] virtual bool scene_start_pending() const noexcept {
       return false;
     }

@@ -17,6 +17,7 @@ add_executable(PruneTests
     event_bindings_tests.cpp
     scene_effects_tests.cpp
     sound_tests.cpp
+    idle_throttle_tests.cpp
     state_hook_tests.cpp
     text_layout_tests.cpp
     screen_space_tests.cpp

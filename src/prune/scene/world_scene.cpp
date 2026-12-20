@@ -129,6 +129,10 @@ namespace prune {
 
   bool WorldScene::runtime_stopped() const noexcept { return m_stopped; }
 
+  bool WorldScene::needs_continuous_updates() const noexcept {
+    return !m_state.world.paused || has_preview_fade(m_state.world.effects);
+  }
+
   bool WorldScene::scene_start_pending() const noexcept {
     return m_start_pending && !m_state.world.paused;
   }
