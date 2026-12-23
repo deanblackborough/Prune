@@ -216,7 +216,8 @@ namespace prune {
             *player, shooter_state.settings.projectile_speed,
             shooter_state.settings.projectile_lifetime));
 
-    state.events.emit(simple_shooter_events::player_fired, player->identity.id);
+    state.events.emit(simple_shooter_events::player_fired,
+                      shooter_state.player_id);
     shooter_state.runtime.fire_cooldown_remaining =
         shooter_state.settings.fire_cooldown;
   }

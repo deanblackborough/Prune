@@ -4283,6 +4283,37 @@ namespace prune {
     CHECK(fired->subject == player_name);
   }
 
+  TEST_CASE("firing when the object list is full keeps the player as the "
+            "event's subject",
+            "[authoring][shooter][events]") {
+    GridOptions grid_options{};
+    SimpleShooterScene scene(800, 600, grid_options);
+    scene.new_scene();
+    scene.on_enter();
+    scene.set_viewport(keyboard_viewport());
+    scene.play_runtime();
+
+    const GameObject* player =
+        find_with_concept(scene, simple_shooter_ids::player_concept);
+    REQUIRE(player != nullptr);
+    const std::string player_name = player->identity.name;
+
+    PlayedScene played;
+    played.tick(scene, 10);
+
+    std::vector<GameObject>& objects = scene.get_object_manager().objects();
+    objects.shrink_to_fit();
+    REQUIRE(objects.size() == objects.capacity());
+
+    played.press(SDL_SCANCODE_SPACE);
+    played.tick(scene);
+
+    const RecentEvent* fired =
+        find_recent(scene, simple_shooter_events::player_fired);
+    REQUIRE(fired != nullptr);
+    CHECK(fired->subject == player_name);
+  }
+
   TEST_CASE("a new shooter scene asks for its explosion when an enemy is "
             "destroyed, and the event has no subject",
             "[authoring][shooter][events][sound]") {
