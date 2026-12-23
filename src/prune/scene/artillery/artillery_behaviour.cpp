@@ -133,6 +133,7 @@ namespace prune {
     }
 
     update_controls(state, artillery_state, dt, input, keyboard_input_enabled);
+    report_tank_states(state, artillery_state);
     update_projectile(state, artillery_state, dt);
     report_tank_states(state, artillery_state);
   }

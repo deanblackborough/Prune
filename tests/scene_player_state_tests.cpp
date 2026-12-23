@@ -1,6 +1,8 @@
 #include <algorithm>
 #include <string>
 #include <string_view>
+#include <utility>
+#include <vector>
 
 #include <SDL2/SDL.h>
 #include <catch2/catch_test_macros.hpp>
@@ -237,6 +239,52 @@ TEST_CASE("a fired shot puts the firing tank in flight and the other waiting",
   REQUIRE(fixture.artillery_state.runtime.projectile_active);
   CHECK(fixture.one() == artillery_states::shot_in_flight);
   CHECK(fixture.two() == artillery_states::waiting);
+
+  fixture.tick();
+
+  CHECK(std::ranges::count(fixture.state.events.pending(),
+                           artillery_states::shot_in_flight,
+                           &SceneEvent::id) == 1);
+}
+
+TEST_CASE("an artillery shot that hits terrain on its first tick still starts "
+          "and stops its state",
+          "[artillery][states]") {
+  using Change = std::pair<std::string, SceneEventKind>;
+
+  ArtilleryFixture fixture;
+  fixture.tick();
+
+  const GameObjectId one_id = fixture.artillery_state.player_one_id;
+  const float muzzle_x = fixture.tank(one_id).transform.x +
+                         static_cast<float>(fixture.tank(one_id).size.width);
+  const float muzzle_y = fixture.tank(one_id).transform.y;
+  fixture.state.objects.create_object(artillery_factory::create_terrain_line(
+      muzzle_x + 1.0f, muzzle_y - 16.0f, 32, 48, "Wall"));
+  fixture.state.events.clear();
+
+  fixture.fire();
+
+  REQUIRE_FALSE(fixture.artillery_state.runtime.projectile_active);
+
+  std::vector<Change> changes;
+  for (const SceneEvent& event : fixture.state.events.pending()) {
+    if (event.subject == one_id) {
+      changes.emplace_back(event.id, event.kind);
+    }
+  }
+
+  const std::vector<Change> expected{
+      {std::string(artillery_states::aiming), SceneEventKind::StateStop},
+      {std::string(artillery_states::shot_in_flight),
+       SceneEventKind::StateStart},
+      {std::string(artillery_states::shot_in_flight),
+       SceneEventKind::StateStop},
+      {std::string(artillery_states::waiting), SceneEventKind::StateStart}};
+
+  CHECK(changes == expected);
+  CHECK(fixture.one() == artillery_states::waiting);
+  CHECK(fixture.two() == artillery_states::aiming);
 }
 
 TEST_CASE("the artillery turn passes when a shot ends without a hit",

@@ -137,11 +137,12 @@ reused. All the pictures in this plan show what it describes and do not fix the 
   effect.
 * **New scenes are seeded to sound as they do today.** The four hard-coded mappings become seeded
   bindings in each scene type that emitted them, so all three scenes sound as they do now, with one
-  limit. A state is sampled once at the end of a tick, so a transition that begins and ends inside one
-  tick never fires: a jump into a ceiling ends the tick falling, and an artillery shot that hits
-  terrain on its first update has no projectile in flight by the end of it, so neither plays its sound
-  where today's event would. No scene is seeded with a fade: a new scene has no background, so there would be nothing to fade, and the fade
-  is there to be bound.
+  limit. A state is sampled at the end of a tick, so a transition that begins and ends inside one tick
+  never fires: a jump into a ceiling ends the tick falling, so it plays no sound where today's event
+  would. Artillery also reports its tank states between the controls and the projectile, so a shot that
+  hits terrain on its first update still starts and stops Shot in flight. No scene is seeded with a
+  fade: a new scene has no background, so there would be nothing to fade, and the fade is there to be
+  bound.
 * **Old scene files are not supported.** The save compatibility decision in DECISIONS.md already lets
   scene files break during this phase, and this plan adds no migration. The `platformer: animations:`
   key goes, and a file with no `events:` section loads with no bindings. Each release provides a valid
