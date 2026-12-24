@@ -254,11 +254,16 @@ namespace prune {
     }
 
     for (const std::string& name : list_sounds().names) {
-      static_cast<void>(m_audio->load_sound(
-          name, std::filesystem::path(sound_path(name)), error));
+      load_sound(name);
     }
 
     m_audio->start();
+  }
+
+  void App::load_sound(const std::string& name) {
+    std::string error;
+    static_cast<void>(m_audio->load_sound(
+        name, std::filesystem::path(sound_path(name)), error));
   }
 
   void App::dispatch_scene_events() {
@@ -268,6 +273,7 @@ namespace prune {
 
     if (m_audio) {
       for (const std::string& name : m_scene->pending_sound_requests()) {
+        load_sound(name);
         m_audio->play(name);
       }
     }

@@ -6,6 +6,7 @@
 #include "prune/editor/grid_options.hpp"
 
 #include <memory>
+#include <string>
 
 namespace prune {
 
@@ -50,6 +51,8 @@ namespace prune {
     void render();
 
     void init_audio();
+
+    void load_sound(const std::string& name);
 
     void dispatch_scene_events();
 

@@ -463,9 +463,10 @@ bindings, but it decides where the flags live: on the object's render data, beca
 and a one-shot animation both replace the whole `SpriteSheetVisual` through `sprite_sheet_override`
 and would reset flags stored there.
 
-Deferred until they matter. Sounds added while the app runs are not picked up: a file dropped into
-`assets/sound-effects/` appears after the next build, as sheet images do, and the asset library covers
-it later. A flickering state is not handled: states come from physics, so a one-tick change of
+Deferred until they matter. A file added to the source `assets/sound-effects/` folder appears after the
+next build, as sheet images do, and the asset library covers it later. One dropped into the running
+app's own copy of that folder shows in the sound list and is loaded when it is first played. A
+flickering state is not handled: states come from physics, so a one-tick change of
 `grounded` at a ledge or on a rotated slope would run a Stop and a Start hook each time, which an
 animation hides and a sound would not. If it turns out to be a problem, the latest events list shows it
 at once, and the fix belongs in the scene's state function, which could read the coyote timer the
