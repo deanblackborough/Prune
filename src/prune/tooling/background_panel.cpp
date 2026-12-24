@@ -45,7 +45,7 @@ namespace prune {
     const WorldSceneContext context = scene.world_scene_context();
 
     if (context.background == nullptr) {
-      reset();
+      discard_pending_edits();
       return;
     }
 

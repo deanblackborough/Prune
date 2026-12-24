@@ -17,6 +17,7 @@ namespace prune {
   public:
     void draw(Scene& scene);
     void reset();
+    void discard_pending_edits() noexcept { m_tracker.reset(); }
 
   private:
     void draw_unused_events(Scene& scene, EventBindingLibrary& library,

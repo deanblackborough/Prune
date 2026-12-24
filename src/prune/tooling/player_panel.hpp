@@ -21,6 +21,10 @@ namespace prune {
   public:
     void draw(Scene& scene);
     void reset();
+    void discard_pending_edits() noexcept {
+      m_tracker.reset();
+      m_hook_tracker.reset();
+    }
 
   private:
     void validate_selection(const std::vector<StateDescriptor>& states);

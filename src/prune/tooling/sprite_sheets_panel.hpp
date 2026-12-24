@@ -27,6 +27,7 @@ namespace prune {
 
     void draw(Scene& scene, SDL_Renderer* renderer);
     void reset();
+    void discard_pending_edits() noexcept { m_tracker.reset(); }
 
   private:
     using NameBuffer = std::array<char, k_max_sheet_name_length + 1>;

@@ -41,6 +41,10 @@ namespace prune {
     m_simple_shooter_tools.draw(scene, shooter_scene.simple_shooter_state());
   }
 
+  void SimpleShooterEditor::discard_pending_edits() {
+    m_simple_shooter_tools.discard_pending_edits();
+  }
+
   void SimpleShooterEditor::draw_scene_inspector(Scene& scene,
                                                  GameObject& selected) {
     const SimpleShooterState& state =

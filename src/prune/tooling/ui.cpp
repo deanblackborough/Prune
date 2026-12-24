@@ -111,7 +111,7 @@ namespace prune {
       m_scene_editor_scene = &scene;
       m_previous_selected_id = scene.selection().selected_id();
       m_requested_tab.reset();
-      m_background_panel.reset();
+      m_background_panel.discard_pending_edits();
       m_player_panel.reset();
       m_events_panel.reset();
       m_sprite_sheets_panel.reset();
@@ -446,6 +446,20 @@ namespace prune {
         }
 
         ImGui::EndTabBar();
+      }
+
+      if (!show_scene_tab) {
+        m_background_panel.discard_pending_edits();
+        scene_editor.discard_pending_edits();
+      }
+      if (!show_player_tab) {
+        m_player_panel.discard_pending_edits();
+      }
+      if (!show_events_tab) {
+        m_events_panel.discard_pending_edits();
+      }
+      if (!show_sheets_tab) {
+        m_sprite_sheets_panel.discard_pending_edits();
       }
 
       if (ImGui::BeginChild("##inspector_body", ImVec2(0.0f, 0.0f))) {

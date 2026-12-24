@@ -64,7 +64,7 @@ namespace prune {
   } // namespace
 
   void EventsPanel::reset() {
-    m_tracker.reset();
+    discard_pending_edits();
     m_sounds.reset();
   }
 

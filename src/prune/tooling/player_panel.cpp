@@ -103,8 +103,7 @@ namespace prune {
 
   void PlayerPanel::reset() {
     m_selected_state.clear();
-    m_tracker.reset();
-    m_hook_tracker.reset();
+    discard_pending_edits();
     m_sounds.reset();
   }
 
@@ -174,8 +173,7 @@ namespace prune {
     }
 
     m_selected_state = std::string(states.front().id);
-    m_tracker.reset();
-    m_hook_tracker.reset();
+    discard_pending_edits();
   }
 
   void PlayerPanel::draw_state_list(const std::vector<StateDescriptor>& states,
