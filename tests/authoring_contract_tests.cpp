@@ -22,6 +22,7 @@
 #include "prune/scene/artillery/artillery_ids.hpp"
 #include "prune/scene/artillery/artillery_scene.hpp"
 #include "prune/scene/object_concept.hpp"
+#include "prune/scene/object_state.hpp"
 #include "prune/scene/platformer/platformer_events.hpp"
 #include "prune/scene/platformer/platformer_factory.hpp"
 #include "prune/scene/platformer/platformer_scene.hpp"
@@ -3091,6 +3092,73 @@ namespace prune {
     using Names = std::vector<std::string>;
     CHECK(scene.sprite_sheet_users("kenney", "creature-fall") ==
           Names{"the Player Falling state", "the Player elsewhere.x state"});
+  }
+
+  TEST_CASE("play animation reactions count as users of a sheet",
+            "[authoring][platformer][state][oneshot]") {
+    GridOptions grid_options{};
+    PlatformerScene scene(800, 600, grid_options);
+    scene.new_scene();
+    scene.on_enter();
+
+    EventBindingLibrary& bindings = *scene.world_scene_context().event_bindings;
+    const PlayAnimation animation{"extra", "boom", 8.0f};
+
+    bindings.find_state(platformer_states::running)->stop.push_back(animation);
+
+    StateBinding* jumping = bindings.find_state(platformer_states::jumping);
+    jumping->start.push_back(animation);
+    jumping->start.push_back(animation);
+
+    EventBinding* hit =
+        bindings.find_or_add_event(platformer_events::player_hit);
+    REQUIRE(hit != nullptr);
+    hit->reactions.push_back(animation);
+
+    EventBinding* gone = bindings.find_or_add_event("elsewhere.gone");
+    REQUIRE(gone != nullptr);
+    gone->reactions.push_back(animation);
+
+    using Names = std::vector<std::string>;
+    const Names expected{"Player Running:Stop", "Player Jumping:Start",
+                         "Player:Hit", "elsewhere.gone"};
+
+    CHECK(scene.sprite_sheet_users("extra", {}) == expected);
+    CHECK(scene.sprite_sheet_users("extra", "boom") == expected);
+    CHECK(scene.sprite_sheet_users("extra", "other").empty());
+    CHECK(scene.sprite_sheet_users("elsewhere", {}).empty());
+  }
+
+  TEST_CASE("the state sprite is back on the tick a one-shot ends",
+            "[authoring][platformer][state][oneshot]") {
+    GridOptions grid_options{};
+    PlatformerScene scene(800, 600, grid_options);
+    scene.new_scene();
+    scene.on_enter();
+    scene.play_runtime();
+
+    Input input;
+    const auto tick = [&] { scene.update(1.0f / 60.0f, input); };
+
+    for (int i = 0; i < 120; ++i) {
+      tick();
+    }
+
+    REQUIRE(platformer_player(scene).runtime.sprite_sheet_override.has_value());
+    GameObject* player = scene.get_object_manager().get_by_id(
+        scene.platformer_state().player_id);
+    REQUIRE(player != nullptr);
+    REQUIRE(start_one_shot(
+        *player, PlayAnimation{"kenney", "creature-run", 12.0f}, false));
+
+    for (int i = 0; i < 600 && platformer_player(scene).runtime.one_shot; ++i) {
+      tick();
+    }
+
+    REQUIRE_FALSE(platformer_player(scene).runtime.one_shot.has_value());
+    REQUIRE(platformer_player(scene).runtime.sprite_sheet_override.has_value());
+    CHECK(platformer_player(scene).runtime.sprite_sheet_override->sprite ==
+          "creature-idle");
   }
 
   TEMPLATE_TEST_CASE("an event bindings change marks dirty and undoes, redoes, "

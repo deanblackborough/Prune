@@ -292,6 +292,8 @@ TEST_CASE("the artillery turn passes when a shot ends without a hit",
   ArtilleryFixture fixture;
 
   fixture.tick();
+  fixture.tank(fixture.artillery_state.player_two_id).transform.x = -1000.0f;
+  const ArtilleryTurn fired_by = fixture.artillery_state.runtime.current_turn;
   fixture.fire();
   REQUIRE(fixture.artillery_state.runtime.projectile_active);
 
@@ -301,6 +303,7 @@ TEST_CASE("the artillery turn passes when a shot ends without a hit",
   }
 
   REQUIRE_FALSE(fixture.artillery_state.runtime.projectile_active);
+  CHECK(fixture.artillery_state.runtime.current_turn != fired_by);
 
   const bool one_aims =
       fixture.artillery_state.runtime.current_turn == ArtilleryTurn::PlayerOne;

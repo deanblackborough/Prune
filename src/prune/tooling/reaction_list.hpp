@@ -38,8 +38,4 @@ namespace prune::tooling {
                         const EventDescriptor& descriptor,
                         const RecentEvents* recent);
 
-  [[nodiscard]] std::string state_hook_title(std::string_view owner,
-                                             std::string_view state_label,
-                                             SceneEventKind kind);
-
 } // namespace prune::tooling

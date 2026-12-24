@@ -210,8 +210,8 @@ renderer and the audio system](images/events-plan-flow.svg)
    a speed and a loop flag, as today. The library, its `events:` section (a `states:` list for now),
    `EventBindingsChange` and its apply and undo in `WorldScene` arrive here, and each scene type's
    `reset_runtime_state()` clears or reseeds it as it does for the sheets. The framework, not the
-   behaviour, writes `sprite_sheet_override`, after the scene's update and before
-   `advance_sprite_animations`, with the animation ADR's rules unchanged: a state change restarts the
+   behaviour, writes `sprite_sheet_override`, after the scene's update and `advance_sprite_animations`,
+   so a finished one-shot gets its sprite back that tick, with the animation ADR's rules unchanged: a state change restarts the
    frames, two states sharing a sprite keep playing, an empty entry leaves the object's own look, and
    the mirror stays the scene's job (the platformer sets it from `facing`) and combines with the
    object's own authored flip, so a state sprite keeps a mirror set on the object, as artillery's

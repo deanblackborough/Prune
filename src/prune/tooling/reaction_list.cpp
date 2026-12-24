@@ -1,7 +1,6 @@
 #include "prune/tooling/reaction_list.hpp"
 
 #include <cstddef>
-#include <format>
 #include <optional>
 #include <string>
 #include <vector>
@@ -173,13 +172,6 @@ namespace prune::tooling {
     }
 
     ImGui::PopID();
-  }
-
-  std::string state_hook_title(std::string_view owner,
-                               std::string_view state_label,
-                               SceneEventKind kind) {
-    return std::format("{} {}:{}", owner, state_label,
-                       kind == SceneEventKind::StateStop ? "Stop" : "Start");
   }
 
 } // namespace prune::tooling

@@ -41,9 +41,9 @@ namespace prune {
     update_runtime(m_state.world, dt, input, scene_keyboard_input_enabled());
 
     if (!m_state.world.paused) {
-      apply_state_sprites(m_state.world.objects, m_state.event_bindings);
       advance_sprite_animations(m_state.world.objects, m_state.sprite_sheets,
                                 dt);
+      apply_state_sprites(m_state.world.objects, m_state.event_bindings);
       m_state.editor.recent_events.advance(dt);
     } else {
       advance_preview_one_shots(m_state.world.objects, m_state.sprite_sheets,
@@ -426,22 +426,51 @@ namespace prune {
             : objects_using_sprite(m_state.world.objects, sheet_name,
                                    sprite_name);
 
+    const auto uses = [&](std::string_view sheet, std::string_view sprite) {
+      return sheet == sheet_name &&
+             (sprite_name.empty() || sprite == sprite_name);
+    };
+    const auto plays = [&](const std::vector<Reaction>& reactions) {
+      return std::ranges::any_of(reactions, [&](const Reaction& reaction) {
+        const auto* animation = std::get_if<PlayAnimation>(&reaction);
+        return animation != nullptr &&
+               uses(animation->sheet, animation->sprite);
+      });
+    };
+
+    const std::span<const StateDescriptor> descriptors = state_descriptors();
+
     for (const StateBinding& binding : m_state.event_bindings.states) {
-      const StateSprite& sprite = binding.sprite;
-
-      if (sprite.sheet != sheet_name ||
-          (!sprite_name.empty() && sprite.sprite != sprite_name)) {
-        continue;
-      }
-
-      const std::span<const StateDescriptor> descriptors = state_descriptors();
       const auto described =
           std::ranges::find(descriptors, binding.id, &StateDescriptor::id);
       const std::string_view label = described != descriptors.end()
                                          ? described->label
                                          : std::string_view(binding.id);
 
-      users.push_back(std::format("the Player {} state", label));
+      if (uses(binding.sprite.sheet, binding.sprite.sprite)) {
+        users.push_back(std::format("the Player {} state", label));
+      }
+
+      if (plays(binding.start)) {
+        users.push_back(state_hook_title(player_concept_label(), label,
+                                         SceneEventKind::StateStart));
+      }
+
+      if (plays(binding.stop)) {
+        users.push_back(state_hook_title(player_concept_label(), label,
+                                         SceneEventKind::StateStop));
+      }
+    }
+
+    for (const EventBinding& binding : m_state.event_bindings.events) {
+      if (!plays(binding.reactions)) {
+        continue;
+      }
+
+      const EventDescriptor* described =
+          scene_event_descriptors::find(event_descriptors(), binding.id);
+      users.emplace_back(described != nullptr ? described->label
+                                              : std::string_view(binding.id));
     }
 
     return users;

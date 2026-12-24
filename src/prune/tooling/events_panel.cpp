@@ -51,8 +51,7 @@ namespace prune {
                                          ? described->label
                                          : std::string_view(entry.id);
 
-      return tooling::state_hook_title(scene.player_concept_label(), label,
-                                       entry.kind);
+      return state_hook_title(scene.player_concept_label(), label, entry.kind);
     }
 
     void hint_text(const char* text) {

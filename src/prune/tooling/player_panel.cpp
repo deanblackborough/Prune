@@ -422,8 +422,7 @@ namespace prune {
     const std::string state_label(state.label);
 
     const auto draw_hook = [&](SceneEventKind kind) {
-      const std::string title =
-          tooling::state_hook_title(owner, state_label, kind);
+      const std::string title = state_hook_title(owner, state_label, kind);
       ImGui::SeparatorText(title.c_str());
       tooling::draw_reaction_list(
           {scene, library, before, m_hook_tracker, m_sounds, editable,
