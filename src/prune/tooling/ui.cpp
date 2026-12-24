@@ -9,6 +9,7 @@
 #include "imgui.h"
 
 #include "prune/editor/editor_tool.hpp"
+#include "prune/scene/editor_selection.hpp"
 #include "prune/scene/scene.hpp"
 #include "prune/scene/scene_editor_factory.hpp"
 #include "prune/tooling/editor_layout.hpp"
@@ -108,7 +109,11 @@ namespace prune {
       m_scene_editor_type = desired_type;
       m_has_scene_editor = true;
       m_scene_editor_scene = &scene;
-      m_background_panel.reset();
+      m_previous_selected_id = scene.selection().selected_id();
+      m_requested_tab.reset();
+      m_background_panel.discard_pending_edits();
+      m_player_panel.reset();
+      m_events_panel.reset();
       m_sprite_sheets_panel.reset();
     }
 
@@ -389,22 +394,52 @@ namespace prune {
                          ImGuiWindowFlags_NoScrollWithMouse)) {
       bool show_object_tab = false;
       bool show_scene_tab = false;
+      bool show_player_tab = false;
+      bool show_events_tab = false;
       bool show_sheets_tab = false;
 
+      request_player_tab_on_selection_change(scene);
+
+      const std::optional<InspectorTab> requested_tab =
+          std::exchange(m_requested_tab, std::nullopt);
+      const auto tab_flags = [&](InspectorTab tab) {
+        return requested_tab == tab ? ImGuiTabItemFlags_SetSelected
+                                    : ImGuiTabItemFlags_None;
+      };
+
       if (ImGui::BeginTabBar("##inspector_tabs")) {
-        show_object_tab = ImGui::BeginTabItem("Object");
+        show_object_tab = ImGui::BeginTabItem("Object", nullptr,
+                                              tab_flags(InspectorTab::Object));
         if (show_object_tab) {
           ImGui::EndTabItem();
         }
 
-        const std::string scene_tab_label(scene.scene_tools_label());
-        show_scene_tab = ImGui::BeginTabItem(scene_tab_label.c_str());
+        show_scene_tab = ImGui::BeginTabItem("Scene", nullptr,
+                                             tab_flags(InspectorTab::Scene));
         if (show_scene_tab) {
           ImGui::EndTabItem();
         }
 
+        if (!scene.player_concept_id().empty() &&
+            scene.world_scene_context().event_bindings != nullptr) {
+          show_player_tab = ImGui::BeginTabItem(
+              "Player", nullptr, tab_flags(InspectorTab::Player));
+          if (show_player_tab) {
+            ImGui::EndTabItem();
+          }
+        }
+
+        if (scene.world_scene_context().event_bindings != nullptr) {
+          show_events_tab = ImGui::BeginTabItem(
+              "Events", nullptr, tab_flags(InspectorTab::Events));
+          if (show_events_tab) {
+            ImGui::EndTabItem();
+          }
+        }
+
         if (scene.world_scene_context().sprite_sheets != nullptr) {
-          show_sheets_tab = ImGui::BeginTabItem("Sprite Sheets");
+          show_sheets_tab = ImGui::BeginTabItem(
+              "Sprites", nullptr, tab_flags(InspectorTab::Sprites));
           if (show_sheets_tab) {
             ImGui::EndTabItem();
           }
@@ -413,12 +448,30 @@ namespace prune {
         ImGui::EndTabBar();
       }
 
+      if (!show_scene_tab) {
+        m_background_panel.discard_pending_edits();
+        scene_editor.discard_pending_edits();
+      }
+      if (!show_player_tab) {
+        m_player_panel.discard_pending_edits();
+      }
+      if (!show_events_tab) {
+        m_events_panel.discard_pending_edits();
+      }
+      if (!show_sheets_tab) {
+        m_sprite_sheets_panel.discard_pending_edits();
+      }
+
       if (ImGui::BeginChild("##inspector_body", ImVec2(0.0f, 0.0f))) {
         if (show_object_tab) {
           draw_object_tab(scene, scene_editor);
         } else if (show_scene_tab) {
           m_background_panel.draw(scene);
           scene_editor.draw_scene_tools(scene);
+        } else if (show_player_tab) {
+          m_player_panel.draw(scene);
+        } else if (show_events_tab) {
+          m_events_panel.draw(scene);
         } else if (show_sheets_tab) {
           m_sprite_sheets_panel.draw(scene, renderer);
         }
@@ -427,6 +480,19 @@ namespace prune {
     }
 
     ImGui::End();
+  }
+
+  void Ui::request_player_tab_on_selection_change(Scene& scene) {
+    const GameObject* selected =
+        scene.selection().selected_object(scene.get_object_manager());
+
+    if (selection_changed_to_concept(m_previous_selected_id, selected,
+                                     scene.player_concept_id())) {
+      m_requested_tab = InspectorTab::Player;
+    }
+
+    m_previous_selected_id =
+        selected != nullptr ? selected->identity.id : k_invalid_game_object_id;
   }
 
   void Ui::draw_object_tab(Scene& scene, SceneEditor& scene_editor) {

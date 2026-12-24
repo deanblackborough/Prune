@@ -112,6 +112,11 @@ namespace prune {
     std::string concept_id;
   };
 
+  struct OneShotAnimation {
+    float elapsed = 0.0f;
+    bool preview = false;
+  };
+
   struct ObjectRuntimeState {
     Velocity velocity{};
     Direction facing = Direction::Right;
@@ -120,6 +125,8 @@ namespace prune {
     float frame_elapsed = 0.0f;
     bool flip_x = false;
     std::optional<SpriteSheetVisual> sprite_sheet_override;
+    std::optional<OneShotAnimation> one_shot;
+    std::string state;
   };
 
   struct ObjectLifecycle {
@@ -145,6 +152,8 @@ namespace prune {
     [[nodiscard]] RectF bounds() const noexcept;
     [[nodiscard]] bool anchored_to_camera() const noexcept;
     [[nodiscard]] const SpriteSheetVisual* active_sprite_sheet() const noexcept;
+    [[nodiscard]] bool authored_flip_x() const noexcept;
+    [[nodiscard]] bool mirrored() const noexcept;
   };
 
   [[nodiscard]] int max_object_size(const GameObject& object) noexcept;

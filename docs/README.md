@@ -6,7 +6,7 @@
 - [Ready for users](READY_FOR_USERS.md): the checklists that decide when Prune is ready for other people, and the phases already completed
 - [Scene type checklist](SCENE_TYPE_CHECKLIST.md): what to define when adding or reviewing a scene type
 - [Review checklist](REVIEW_CHECKLIST.md): the mistakes to look for at the end of each slice, before the PR
-- [Events and player states plan](EVENTS_PLAN.md): the draft plan for authored events and state-driven sprites
+- [Events and player states plan](EVENTS_PLAN.md): the plan that authored events, player states and reactions were built from
 
 Two files sit at the top of the repository because they are read more often:
 

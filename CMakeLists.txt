@@ -77,6 +77,15 @@ add_library(prune_runtime STATIC
         src/prune/scene/sprite_sheet_layout.cpp
         src/prune/scene/sprite_sheet_edit.cpp
         src/prune/scene/sprite_animation.cpp
+        src/prune/scene/event_bindings.cpp
+        src/prune/scene/event_dispatch.cpp
+        src/prune/scene/reactions.cpp
+        src/prune/scene/reaction_executor.cpp
+        src/prune/scene/recent_events.cpp
+        src/prune/scene/scene_effects.cpp
+        src/prune/scene/scene_event_descriptors.cpp
+        src/prune/scene/event_bindings_serializer.cpp
+        src/prune/scene/object_state.cpp
         src/prune/scene/text_factory.cpp
         src/prune/scene/text_layout.cpp
         src/prune/scene/text_cache.cpp
@@ -85,13 +94,14 @@ add_library(prune_runtime STATIC
         src/prune/scene/simple_shooter/simple_shooter_factory.cpp
         src/prune/scene/simple_shooter/simple_shooter_behaviour.cpp
         src/prune/scene/simple_shooter/simple_shooter_player_controller.cpp
+        src/prune/scene/simple_shooter/simple_shooter_states.cpp
         src/prune/scene/simple_shooter/simple_shooter_concepts.cpp
         src/prune/scene/simple_shooter/simple_shooter_serializer.cpp
 
         src/prune/scene/platformer/platformer_scene.cpp
         src/prune/scene/platformer/platformer_factory.cpp
         src/prune/scene/platformer/platformer_behaviour.cpp
-        src/prune/scene/platformer/platformer_animation.cpp
+        src/prune/scene/platformer/platformer_states.cpp
         src/prune/scene/platformer/platformer_concepts.cpp
         src/prune/scene/platformer/platformer_serializer.cpp
 
@@ -100,10 +110,13 @@ add_library(prune_runtime STATIC
         src/prune/scene/artillery/artillery_behaviour.cpp
         src/prune/scene/artillery/artillery_concepts.cpp
         src/prune/scene/artillery/artillery_serializer.cpp
+        src/prune/scene/artillery/artillery_states.cpp
 
         src/prune/resources/sprites.cpp
         src/prune/resources/backgrounds.cpp
+        src/prune/resources/file_listing.cpp
         src/prune/resources/sprite_sheet_images.cpp
+        src/prune/resources/sounds.cpp
         src/prune/resources/fonts.cpp
 )
 
@@ -138,6 +151,10 @@ add_library(prune_editor STATIC
         src/prune/tooling/sprite_picker.cpp
         src/prune/tooling/background_panel.cpp
         src/prune/tooling/sprite_sheets_panel.cpp
+        src/prune/tooling/player_panel.cpp
+        src/prune/tooling/events_panel.cpp
+        src/prune/tooling/reaction_list.cpp
+        src/prune/tooling/reaction_row.cpp
         src/prune/tooling/editor/tracked_property_table.cpp
         src/prune/tooling/editor/tracked_settings_table.cpp
         src/prune/tooling/controls.cpp

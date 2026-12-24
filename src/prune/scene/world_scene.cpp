@@ -2,12 +2,19 @@
 
 #include <algorithm>
 #include <cmath>
+#include <format>
 #include <fstream>
+#include <span>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
 #include "prune/scene/collision.hpp"
+#include "prune/scene/event_dispatch.hpp"
+#include "prune/scene/object_state.hpp"
+#include "prune/scene/reaction_executor.hpp"
+#include "prune/scene/scene_event_descriptors.hpp"
 #include "prune/scene/scene_serializer.hpp"
 #include "prune/scene/sprite_animation.hpp"
 #include "prune/scene/sprite_sheet_edit.hpp"
@@ -26,11 +33,30 @@ namespace prune {
       : m_grid_options(&grid_options) {}
 
   void WorldScene::update(float dt, const Input& input) {
+    if (m_start_pending && !m_state.world.paused) {
+      m_start_pending = false;
+      m_state.world.events.emit(scene_events::started);
+    }
+
     update_runtime(m_state.world, dt, input, scene_keyboard_input_enabled());
 
     if (!m_state.world.paused) {
       advance_sprite_animations(m_state.world.objects, m_state.sprite_sheets,
                                 dt);
+      apply_state_sprites(m_state.world.objects, m_state.event_bindings);
+      m_state.editor.recent_events.advance(dt);
+    } else {
+      advance_preview_one_shots(m_state.world.objects, m_state.sprite_sheets,
+                                dt);
+    }
+
+    if (!m_state.world.paused || has_preview_effect(m_state.world.effects)) {
+      advance_effects(m_state.world.effects, dt);
+    }
+
+    if (!m_state.world.paused) {
+      log_recent_events();
+      run_event_reactions();
     }
 
     const std::size_t removal_generation =
@@ -71,11 +97,15 @@ namespace prune {
     m_state.world.objects = m_authored_store.objects();
     m_state.editor.selection.select_many(m_state.world.objects, selected_ids);
     m_state.world.events.clear();
+    m_state.world.effects = {};
+    m_state.world.sounds.clear();
+    m_state.editor.recent_events.clear();
     m_state.editor.drag_state = {};
 
     restart_runtime();
     m_state.world.paused = true;
     m_stopped = true;
+    m_start_pending = false;
     m_camera.update_game_camera(m_state.editor.viewport, game_camera_target());
   }
 
@@ -87,6 +117,12 @@ namespace prune {
   void WorldScene::pause_runtime() noexcept { m_state.world.paused = true; }
 
   void WorldScene::play_runtime() noexcept {
+    if (m_stopped) {
+      m_start_pending = true;
+      m_state.world.effects = {};
+      clear_preview_one_shots(m_state.world.objects);
+    }
+
     m_state.world.paused = false;
     m_stopped = false;
   }
@@ -98,6 +134,84 @@ namespace prune {
   void WorldScene::stop_runtime() { enter_stopped_state(); }
 
   bool WorldScene::runtime_stopped() const noexcept { return m_stopped; }
+
+  bool WorldScene::needs_continuous_updates() const noexcept {
+    return !m_state.world.paused || has_preview_effect(m_state.world.effects) ||
+           has_preview_one_shot(m_state.world.objects);
+  }
+
+  bool WorldScene::scene_start_pending() const noexcept {
+    return m_start_pending && !m_state.world.paused;
+  }
+
+  void WorldScene::preview_reaction(const Reaction& reaction,
+                                    std::string_view subject_concept) {
+    if (!m_stopped) {
+      return;
+    }
+
+    const ReactionTargets targets{m_state.world.effects, m_state.world.sounds,
+                                  m_state.world.objects};
+
+    if (!reaction_needs_subject(reaction)) {
+      apply_reaction(targets, reaction, k_invalid_game_object_id, true);
+      return;
+    }
+
+    if (subject_concept.empty()) {
+      return;
+    }
+
+    std::vector<GameObjectId> subjects;
+
+    for (const GameObject& object : m_state.world.objects.objects()) {
+      if (object.lifecycle.active &&
+          object.semantics.concept_id == subject_concept) {
+        subjects.push_back(object.identity.id);
+      }
+    }
+
+    for (const GameObjectId subject : subjects) {
+      apply_reaction(targets, reaction, subject, true);
+    }
+  }
+
+  void WorldScene::run_event_reactions() {
+    const std::vector<DispatchedReaction> reactions = reactions_for_events(
+        m_state.world.events.pending(), m_state.event_bindings);
+
+    const ReactionTargets targets{m_state.world.effects, m_state.world.sounds,
+                                  m_state.world.objects};
+
+    for (const DispatchedReaction& dispatched : reactions) {
+      apply_reaction(targets, dispatched.reaction, dispatched.subject, false);
+    }
+  }
+
+  void WorldScene::log_recent_events() {
+    const std::span<const StateDescriptor> states = state_descriptors();
+
+    for (const SceneEvent& event : m_state.world.events.pending()) {
+      const bool known =
+          event.kind == SceneEventKind::Event
+              ? scene_event_descriptors::find(event_descriptors(), event.id) !=
+                    nullptr
+              : std::ranges::find(states, event.id, &StateDescriptor::id) !=
+                    states.end();
+
+      if (!known) {
+        continue;
+      }
+
+      const GameObject* subject =
+          m_state.world.objects.get_by_id(event.subject);
+
+      m_state.editor.recent_events.record(
+          event.id, event.kind,
+          subject != nullptr ? std::string_view(subject->identity.name)
+                             : std::string_view{});
+    }
+  }
 
   bool WorldScene::execute_scene_creation_action(std::string_view action_id) {
     if (!runtime_stopped()) {
@@ -306,11 +420,60 @@ namespace prune {
   std::vector<std::string>
   WorldScene::sprite_sheet_users(std::string_view sheet_name,
                                  std::string_view sprite_name) const {
-    if (sprite_name.empty()) {
-      return objects_using_sheet(m_state.world.objects, sheet_name);
+    std::vector<std::string> users =
+        sprite_name.empty()
+            ? objects_using_sheet(m_state.world.objects, sheet_name)
+            : objects_using_sprite(m_state.world.objects, sheet_name,
+                                   sprite_name);
+
+    const auto uses = [&](std::string_view sheet, std::string_view sprite) {
+      return sheet == sheet_name &&
+             (sprite_name.empty() || sprite == sprite_name);
+    };
+    const auto plays = [&](const std::vector<Reaction>& reactions) {
+      return std::ranges::any_of(reactions, [&](const Reaction& reaction) {
+        const auto* animation = std::get_if<PlayAnimation>(&reaction);
+        return animation != nullptr &&
+               uses(animation->sheet, animation->sprite);
+      });
+    };
+
+    const std::span<const StateDescriptor> descriptors = state_descriptors();
+
+    for (const StateBinding& binding : m_state.event_bindings.states) {
+      const auto described =
+          std::ranges::find(descriptors, binding.id, &StateDescriptor::id);
+      const std::string_view label = described != descriptors.end()
+                                         ? described->label
+                                         : std::string_view(binding.id);
+
+      if (uses(binding.sprite.sheet, binding.sprite.sprite)) {
+        users.push_back(std::format("the Player {} state", label));
+      }
+
+      if (plays(binding.start)) {
+        users.push_back(state_hook_title(player_concept_label(), label,
+                                         SceneEventKind::StateStart));
+      }
+
+      if (plays(binding.stop)) {
+        users.push_back(state_hook_title(player_concept_label(), label,
+                                         SceneEventKind::StateStop));
+      }
     }
 
-    return objects_using_sprite(m_state.world.objects, sheet_name, sprite_name);
+    for (const EventBinding& binding : m_state.event_bindings.events) {
+      if (!plays(binding.reactions)) {
+        continue;
+      }
+
+      const EventDescriptor* described =
+          scene_event_descriptors::find(event_descriptors(), binding.id);
+      users.emplace_back(described != nullptr ? described->label
+                                              : std::string_view(binding.id));
+    }
+
+    return users;
   }
 
   void WorldScene::record_editor_command(EditorCommand command) {
@@ -375,6 +538,15 @@ namespace prune {
     return m_state.world.events.pending();
   }
 
+  std::span<const std::string>
+  WorldScene::pending_sound_requests() const noexcept {
+    return m_state.world.sounds.pending();
+  }
+
+  void WorldScene::clear_sound_requests() noexcept {
+    m_state.world.sounds.clear();
+  }
+
   void WorldScene::clear_scene_events() noexcept {
     m_state.world.events.clear();
   }
@@ -388,13 +560,17 @@ namespace prune {
   }
 
   WorldSceneContext WorldScene::world_scene_context() noexcept {
-    return WorldSceneContext{m_grid_options, &m_camera, &m_state.background,
-                             &m_state.sprite_sheets};
+    return WorldSceneContext{
+        m_grid_options,          &m_camera,
+        &m_state.background,     &m_state.sprite_sheets,
+        &m_state.event_bindings, &m_state.editor.recent_events};
   }
 
   ConstWorldSceneContext WorldScene::world_scene_context() const noexcept {
-    return ConstWorldSceneContext{m_grid_options, &m_camera,
-                                  &m_state.background, &m_state.sprite_sheets};
+    return ConstWorldSceneContext{
+        m_grid_options,          &m_camera,
+        &m_state.background,     &m_state.sprite_sheets,
+        &m_state.event_bindings, &m_state.editor.recent_events};
   }
 
   namespace {
@@ -452,6 +628,13 @@ namespace prune {
     if (const auto* sheets =
             std::get_if<SpriteSheetsChange>(&command.payload)) {
       m_state.sprite_sheets = use_after_state ? sheets->after : sheets->before;
+      return;
+    }
+
+    if (const auto* bindings =
+            std::get_if<EventBindingsChange>(&command.payload)) {
+      m_state.event_bindings =
+          use_after_state ? bindings->after : bindings->before;
       return;
     }
 

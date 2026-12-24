@@ -10,9 +10,12 @@
 
 #include "prune/scene/artillery/artillery_behaviour.hpp"
 #include "prune/scene/artillery/artillery_concepts.hpp"
+#include "prune/scene/artillery/artillery_events.hpp"
 #include "prune/scene/artillery/artillery_factory.hpp"
 #include "prune/scene/artillery/artillery_ids.hpp"
+#include "prune/scene/artillery/artillery_states.hpp"
 #include "prune/scene/collision.hpp"
+#include "prune/scene/object_state.hpp"
 
 namespace prune {
 
@@ -130,7 +133,28 @@ namespace prune {
     }
 
     update_controls(state, artillery_state, dt, input, keyboard_input_enabled);
+    report_tank_states(state, artillery_state);
     update_projectile(state, artillery_state, dt);
+    report_tank_states(state, artillery_state);
+  }
+
+  void ArtilleryBehaviour::report_tank_states(
+      WorldState& state, const ArtilleryState& artillery_state) const {
+    const auto report = [&](GameObjectId id, ArtilleryTurn tank) {
+      GameObject* object = state.objects.get_by_id(id);
+      if (!object) {
+        return;
+      }
+
+      report_state(*object,
+                   artillery_states::tank_state(
+                       tank, artillery_state.runtime.current_turn,
+                       artillery_state.runtime.projectile_active),
+                   state.events);
+    };
+
+    report(artillery_state.player_one_id, ArtilleryTurn::PlayerOne);
+    report(artillery_state.player_two_id, ArtilleryTurn::PlayerTwo);
   }
 
   void ArtilleryBehaviour::update_controls(WorldState& state,
@@ -216,7 +240,6 @@ namespace prune {
         state.objects.create_object(projectile);
     artillery_state.runtime.projectile_owner_id = tank_id;
     artillery_state.runtime.projectile_active = true;
-    state.events.emit(scene_events::player_fired);
   }
 
   void ArtilleryBehaviour::update_projectile(WorldState& state,
@@ -248,7 +271,7 @@ namespace prune {
                              hit_id)) {
       if (GameObject* hit = state.objects.get_by_id(hit_id);
           hit && artillery_concepts::is_tank(*hit)) {
-        state.events.emit(scene_events::player_hit);
+        state.events.emit(artillery_events::tank_hit, hit_id);
         reset_round(state, artillery_state);
         return;
       }
@@ -306,7 +329,7 @@ namespace prune {
     artillery_state.runtime.projectile_owner_id = k_invalid_game_object_id;
     artillery_state.runtime.projectile_active = false;
     artillery_state.runtime.current_turn = ArtilleryTurn::PlayerOne;
-    state.events.emit(scene_events::round_reset);
+    state.events.emit(artillery_events::round_reset);
   }
 
   GameObject* ArtilleryBehaviour::current_tank(

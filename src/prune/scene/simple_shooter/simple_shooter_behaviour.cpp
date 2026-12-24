@@ -3,10 +3,13 @@
 #include <SDL2/SDL.h>
 
 #include "prune/scene/collision.hpp"
+#include "prune/scene/object_state.hpp"
 #include "prune/scene/simple_shooter/simple_shooter_behaviour.hpp"
 #include "prune/scene/simple_shooter/simple_shooter_concepts.hpp"
+#include "prune/scene/simple_shooter/simple_shooter_events.hpp"
 #include "prune/scene/simple_shooter/simple_shooter_factory.hpp"
 #include "prune/scene/simple_shooter/simple_shooter_ids.hpp"
+#include "prune/scene/simple_shooter/simple_shooter_states.hpp"
 
 namespace prune {
 
@@ -138,12 +141,19 @@ namespace prune {
 
     if (!keyboard_input_enabled) {
       player->runtime.velocity = {};
+      report_state(
+          *player,
+          simple_shooter_states::player_state(player->runtime.velocity),
+          state.events);
       return;
     }
 
     player->runtime.velocity =
         shooter_state.player_controller.movement_velocity(
             input, shooter_state.settings.player_speed);
+    report_state(*player,
+                 simple_shooter_states::player_state(player->runtime.velocity),
+                 state.events);
 
     const bool is_moving = player->runtime.velocity.x != 0.0f ||
                            player->runtime.velocity.y != 0.0f;
@@ -206,7 +216,8 @@ namespace prune {
             *player, shooter_state.settings.projectile_speed,
             shooter_state.settings.projectile_lifetime));
 
-    state.events.emit(scene_events::player_fired);
+    state.events.emit(simple_shooter_events::player_fired,
+                      shooter_state.player_id);
     shooter_state.runtime.fire_cooldown_remaining =
         shooter_state.settings.fire_cooldown;
   }
@@ -318,7 +329,7 @@ namespace prune {
         enemy.lifecycle.active = false;
         enemy.render.visible = false;
         enemy.runtime.velocity = {};
-        state.events.emit(scene_events::enemy_destroyed);
+        state.events.emit(simple_shooter_events::enemy_destroyed);
         break;
       }
     }

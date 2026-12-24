@@ -4,6 +4,7 @@
 #include <cmath>
 #include <optional>
 
+#include "prune/scene/object_state.hpp"
 #include "prune/scene/sprite_sheet_layout.hpp"
 
 namespace prune {
@@ -56,13 +57,23 @@ namespace prune {
     state.frame_elapsed = static_cast<float>(remainder);
   }
 
-  void advance_sprite_animations(GameObjectManager& objects,
-                                 const SpriteSheetLibrary& library, float dt) {
-    for (GameObject& object : objects.objects()) {
+  float one_shot_duration(int frame_count, float frames_per_second) noexcept {
+    if (frame_count <= 0 || !std::isfinite(frames_per_second) ||
+        frames_per_second <= 0.0f) {
+      return 0.0f;
+    }
+
+    return static_cast<float>(frame_count) / frames_per_second;
+  }
+
+  namespace {
+
+    void advance_object_animation(GameObject& object,
+                                  const SpriteSheetLibrary& library, float dt) {
       const SpriteSheetVisual* active = object.active_sprite_sheet();
 
       if (active == nullptr || !object.lifecycle.active) {
-        continue;
+        return;
       }
 
       const SpriteSheetVisual& visual = *active;
@@ -76,6 +87,38 @@ namespace prune {
 
       advance_animation(object.runtime, frame_count.value_or(0),
                         visual.frames_per_second, visual.loop, dt);
+
+      if (!object.runtime.one_shot) {
+        return;
+      }
+
+      OneShotAnimation& one_shot = *object.runtime.one_shot;
+
+      if (std::isfinite(dt) && dt > 0.0f) {
+        one_shot.elapsed += dt;
+      }
+
+      if (one_shot.elapsed >= one_shot_duration(frame_count.value_or(0),
+                                                visual.frames_per_second)) {
+        finish_one_shot(object.runtime);
+      }
+    }
+
+  } // namespace
+
+  void advance_sprite_animations(GameObjectManager& objects,
+                                 const SpriteSheetLibrary& library, float dt) {
+    for (GameObject& object : objects.objects()) {
+      advance_object_animation(object, library, dt);
+    }
+  }
+
+  void advance_preview_one_shots(GameObjectManager& objects,
+                                 const SpriteSheetLibrary& library, float dt) {
+    for (GameObject& object : objects.objects()) {
+      if (object.runtime.one_shot && object.runtime.one_shot->preview) {
+        advance_object_animation(object, library, dt);
+      }
     }
   }
 

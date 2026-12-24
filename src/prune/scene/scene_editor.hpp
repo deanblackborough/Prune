@@ -33,6 +33,7 @@ namespace prune {
     virtual void draw_scene_tools(Scene& scene) = 0;
     virtual void draw_scene_inspector(Scene& scene, GameObject& selected) = 0;
     virtual void draw_viewport_overlays(Scene& scene) = 0;
+    virtual void discard_pending_edits() = 0;
 
   protected:
     SceneEditor() = default;

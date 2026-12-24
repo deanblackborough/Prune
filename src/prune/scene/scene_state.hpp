@@ -6,10 +6,14 @@
 #include "prune/editor/grid_options.hpp"
 #include "prune/editor/tools/transform_gizmo.hpp"
 #include "prune/scene/editor_selection.hpp"
+#include "prune/scene/event_bindings.hpp"
 #include "prune/scene/game_object.hpp"
 #include "prune/scene/game_object_manager.hpp"
+#include "prune/scene/recent_events.hpp"
 #include "prune/scene/scene_background.hpp"
+#include "prune/scene/scene_effects.hpp"
 #include "prune/scene/scene_event.hpp"
+#include "prune/scene/sound_requests.hpp"
 #include "prune/scene/sprite_sheet.hpp"
 
 #include <vector>
@@ -70,6 +74,8 @@ namespace prune {
   // viewport, active tool) belongs here.
   struct WorldState {
     SceneEventQueue events;
+    SceneEffects effects;
+    SoundRequestQueue sounds;
     GameObjectManager objects;
     bool paused = false;
   };
@@ -85,6 +91,7 @@ namespace prune {
     EditorTool editor_tool = EditorTool::Select;
     EditorCommandHistory editor_commands;
     EditorSelection selection;
+    RecentEvents recent_events;
   };
 
   struct SceneState {
@@ -92,6 +99,7 @@ namespace prune {
     EditorSceneState editor;
     SceneBackground background;
     SpriteSheetLibrary sprite_sheets;
+    EventBindingLibrary event_bindings;
   };
 
 } // namespace prune

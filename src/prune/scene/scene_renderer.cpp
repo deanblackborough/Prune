@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdint>
 #include <optional>
 #include <vector>
 
@@ -13,6 +14,7 @@
 #include "prune/scene/background_layout.hpp"
 #include "prune/scene/collision.hpp"
 #include "prune/scene/scene.hpp"
+#include "prune/scene/scene_effects.hpp"
 #include "prune/scene/scene_renderer.hpp"
 #include "prune/scene/sprite_sheet_layout.hpp"
 #include "prune/scene/text_layout.hpp"
@@ -115,6 +117,14 @@ namespace prune {
       return;
     }
 
+    const std::uint8_t alpha_mod =
+        unit_to_byte(state.world.effects.background_alpha);
+    if (alpha_mod == 0) {
+      return;
+    }
+
+    SDL_SetTextureAlphaMod(texture, alpha_mod);
+
     int image_width = 0;
     int image_height = 0;
     if (SDL_QueryTexture(texture, nullptr, nullptr, &image_width,
@@ -131,6 +141,46 @@ namespace prune {
          layout_background_tiles(image_width, image_height, camera.active(),
                                  viewport.width, viewport.height, background)) {
       SDL_RenderCopy(renderer, texture, nullptr, &tile);
+    }
+  }
+
+  namespace {
+
+    void fill_overlay(SDL_Renderer* renderer, const SceneViewport& viewport,
+                      const std::array<float, 3>& color, float alpha) {
+      const std::uint8_t alpha_byte = unit_to_byte(alpha);
+      if (alpha_byte == 0) {
+        return;
+      }
+
+      const SDL_Rect area{0, 0, viewport.width, viewport.height};
+
+      SDL_BlendMode previous_mode = SDL_BLENDMODE_NONE;
+      SDL_GetRenderDrawBlendMode(renderer, &previous_mode);
+      SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
+      SDL_SetRenderDrawColor(renderer, unit_to_byte(color[0]),
+                             unit_to_byte(color[1]), unit_to_byte(color[2]),
+                             alpha_byte);
+      SDL_RenderFillRect(renderer, &area);
+      SDL_SetRenderDrawBlendMode(renderer, previous_mode);
+    }
+
+  } // namespace
+
+  void SceneRenderer::draw_screen_overlays(SDL_Renderer* renderer,
+                                           const SceneState& state,
+                                           bool cover_hud) const {
+    const SceneEffects& effects = state.world.effects;
+    const SceneViewport& viewport = state.editor.viewport;
+
+    if (effects.screen_fade && effects.screen_fade->cover_hud == cover_hud) {
+      fill_overlay(renderer, viewport, effects.screen_fade->color,
+                   fade_alpha(effects.screen_fade->fade));
+    }
+
+    if (effects.flash && effects.flash->cover_hud == cover_hud) {
+      fill_overlay(renderer, viewport, effects.flash->color,
+                   flash_alpha(*effects.flash));
     }
   }
 
@@ -299,9 +349,7 @@ namespace prune {
 
     if (texture) {
       const SDL_RendererFlip flip =
-          (object.render.sprite.flip_x != object.runtime.flip_x)
-              ? SDL_FLIP_HORIZONTAL
-              : SDL_FLIP_NONE;
+          object.mirrored() ? SDL_FLIP_HORIZONTAL : SDL_FLIP_NONE;
       SDL_RenderCopyEx(renderer, texture, nullptr, &rect,
                        object.transform.rotation_degrees, nullptr, flip);
     } else {
@@ -341,9 +389,8 @@ namespace prune {
     }
 
     const SDL_Rect source{cell.x, cell.y, cell.width, cell.height};
-    const SDL_RendererFlip flip = (visual.flip_x != object.runtime.flip_x)
-                                      ? SDL_FLIP_HORIZONTAL
-                                      : SDL_FLIP_NONE;
+    const SDL_RendererFlip flip =
+        object.mirrored() ? SDL_FLIP_HORIZONTAL : SDL_FLIP_NONE;
 
     SDL_RenderCopyEx(renderer, image.texture, &source, &rect,
                      object.transform.rotation_degrees, nullptr, flip);
@@ -385,12 +432,38 @@ namespace prune {
                      &layout->rotation_center, SDL_FLIP_NONE);
   }
 
+  namespace {
+
+    [[nodiscard]] SceneCamera shaken_camera(const SceneCamera& camera,
+                                            const SceneEffects& effects) {
+      SceneCamera shaken = camera;
+
+      if (!effects.shake) {
+        return shaken;
+      }
+
+      const ShakeOffset offset = shake_offset(*effects.shake);
+      Camera& active = shaken.active();
+      const float zoom = std::max(active.zoom, 0.01f);
+
+      active.x -= offset.x / zoom;
+      active.y -= offset.y / zoom;
+
+      return shaken;
+    }
+
+  } // namespace
+
   void SceneRenderer::render(SDL_Renderer* renderer, const Scene& scene,
-                             const SceneState& state, const SceneCamera& camera,
+                             const SceneState& state,
+                             const SceneCamera& unshaken_camera,
                              const GridOptions& grid_options) {
     if (!state.editor.viewport.has_area()) {
       return;
     }
+
+    const SceneCamera camera =
+        shaken_camera(unshaken_camera, state.world.effects);
 
     draw_background(renderer, scene, state, camera);
     draw_grid(renderer, state.editor.viewport, camera, grid_options);
@@ -435,10 +508,23 @@ namespace prune {
                        return lhs->render.z_index < rhs->render.z_index;
                      });
 
+    bool overlays_below_hud_drawn = false;
+
     for (const GameObject* object : draw_order) {
+      if (!overlays_below_hud_drawn && object->anchored_to_camera()) {
+        draw_screen_overlays(renderer, state, false);
+        overlays_below_hud_drawn = true;
+      }
+
       draw_object(renderer, state, camera, *object);
       draw_debug_overlays(renderer, state, camera, *object);
     }
+
+    if (!overlays_below_hud_drawn) {
+      draw_screen_overlays(renderer, state, false);
+    }
+
+    draw_screen_overlays(renderer, state, true);
 
     if (state.editor.scene_options.highlight_selected) {
       for (const auto& object : state.world.objects.objects()) {
@@ -747,6 +833,10 @@ namespace prune {
     }
 
     m_background_texture = IMG_LoadTexture(renderer, resource->path.data());
+
+    if (m_background_texture) {
+      SDL_SetTextureBlendMode(m_background_texture, SDL_BLENDMODE_BLEND);
+    }
 
     return m_background_texture;
   }

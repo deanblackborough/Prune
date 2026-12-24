@@ -99,7 +99,8 @@ Prune is a pre-release prototype. It has a shared editor and runtime foundation 
 - Save and load scenes as YAML, and start a new scene of any of the three types.
 - Set a scene-wide background image that scrolls and zooms with the camera.
 - Place text objects, and pin them to the screen as HUD labels.
-- Define sprite sheets in the editor by dragging across the image to name a run of cells, then give any object an animated sprite with its own speed, loop and flip. The platformer player switches between idle, run, jump and fall sprites and mirrors when it runs left.
+- Define sprite sheets in the editor by dragging across the image to name a run of cells, then give any object an animated sprite with its own speed, loop and flip. A Player tab picks the sprite the player plays in each of its states (idle, run, jump and fall for the platformer, standing and walking for the shooter, waiting, aiming and shot in flight for artillery), and the platformer player mirrors when it runs left.
+- Say what happens when something occurs, without code. The Player tab binds reactions to the player's states and events (starting to run, being hit, firing), and the Events tab binds the scene's own events, such as the scene starting. A reaction is one of: play a sound, fade the background, flash, fade or shake the screen, or play an animation once on the object. Each has a Test button, and the Events tab lists what fires as you play. New scenes come with the sounds they have always made.
 - Tune each scene type from its own panel of settings, such as the platformer's gravity and jump speed.
 
 The full feature list is in [What Prune does today](docs/FEATURES.md), the reasoning behind the structure is in [Architecture direction](docs/ARCHITECTURE.md), and what has to be true before other people should invest time in it is in [Ready for users](docs/READY_FOR_USERS.md).

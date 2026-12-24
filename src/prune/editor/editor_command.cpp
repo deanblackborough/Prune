@@ -28,7 +28,8 @@ namespace prune {
               }
             } else if constexpr (std::is_same_v<Payload, SceneSettingsChange> ||
                                  std::is_same_v<Payload, BackgroundChange> ||
-                                 std::is_same_v<Payload, SpriteSheetsChange>) {
+                                 std::is_same_v<Payload, SpriteSheetsChange> ||
+                                 std::is_same_v<Payload, EventBindingsChange>) {
             } else {
               static_assert(std::is_same_v<Payload, ViewportChange>);
             }
@@ -222,6 +223,18 @@ namespace prune {
     command.label = std::string(label);
     command.detail = std::string(detail);
     command.payload = SpriteSheetsChange{before, after};
+
+    return command;
+  }
+
+  EditorCommand make_event_bindings_change(std::string_view label,
+                                           const EventBindingLibrary& before,
+                                           const EventBindingLibrary& after,
+                                           std::string_view detail) {
+    EditorCommand command{};
+    command.label = std::string(label);
+    command.detail = std::string(detail);
+    command.payload = EventBindingsChange{before, after};
 
     return command;
   }

@@ -320,7 +320,7 @@ namespace prune {
     m_anchor.reset();
     m_drag_anchor.reset();
     m_drag_current.reset();
-    m_tracker.reset();
+    discard_pending_edits();
     m_scroll_to_sprite = false;
     m_images.clear();
     m_images_error.clear();

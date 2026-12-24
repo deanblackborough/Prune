@@ -15,4 +15,9 @@ namespace prune {
     m_last_counter = current;
   }
 
+  double Time::now_seconds() {
+    return static_cast<double>(SDL_GetPerformanceCounter()) /
+           static_cast<double>(SDL_GetPerformanceFrequency());
+  }
+
 } // namespace prune

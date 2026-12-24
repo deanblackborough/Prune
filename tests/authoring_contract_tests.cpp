@@ -1,11 +1,14 @@
+#include <algorithm>
 #include <cstdio>
 #include <fstream>
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 #include <yaml-cpp/yaml.h>
 
+#include <catch2/catch_approx.hpp>
 #include <catch2/catch_template_test_macros.hpp>
 #include <catch2/catch_test_macros.hpp>
 
@@ -15,18 +18,30 @@
 #include "prune/editor/grid_options.hpp"
 #include "prune/editor/tools/transform_gizmo.hpp"
 #include "prune/resources/fonts.hpp"
+#include "prune/scene/artillery/artillery_events.hpp"
+#include "prune/scene/artillery/artillery_ids.hpp"
 #include "prune/scene/artillery/artillery_scene.hpp"
 #include "prune/scene/object_concept.hpp"
-#include "prune/scene/platformer/platformer_animation.hpp"
+#include "prune/scene/object_state.hpp"
+#include "prune/scene/platformer/platformer_events.hpp"
 #include "prune/scene/platformer/platformer_factory.hpp"
 #include "prune/scene/platformer/platformer_scene.hpp"
 #include "prune/scene/platformer/platformer_serializer.hpp"
+#include "prune/scene/platformer/platformer_states.hpp"
+#include "prune/scene/scene_effects.hpp"
+#include "prune/scene/scene_event.hpp"
+#include "prune/scene/scene_event_descriptors.hpp"
+#include "prune/scene/simple_shooter/simple_shooter_concepts.hpp"
+#include "prune/scene/simple_shooter/simple_shooter_events.hpp"
+#include "prune/scene/simple_shooter/simple_shooter_ids.hpp"
 #include "prune/scene/simple_shooter/simple_shooter_scene.hpp"
 #include "prune/scene/sprite_sheet_layout.hpp"
 #include "prune/scene/text_factory.hpp"
 #include "prune/scene/world_scene.hpp"
 
 namespace prune {
+
+  using Catch::Approx;
 
   namespace {
 
@@ -53,10 +68,6 @@ namespace prune {
       [[nodiscard]] std::string_view scene_name() const noexcept override {
         return "Authoring Test";
       }
-      [[nodiscard]] std::string_view
-      scene_tools_label() const noexcept override {
-        return "Authoring Test";
-      }
       [[nodiscard]] float setting_value() const noexcept {
         return m_setting_value;
       }
@@ -73,6 +84,17 @@ namespace prune {
       [[nodiscard]] SpriteSheetLibrary& sprite_sheets() noexcept {
         return m_state.sprite_sheets;
       }
+      [[nodiscard]] EventBindingLibrary& event_bindings() noexcept {
+        return m_state.event_bindings;
+      }
+      [[nodiscard]] const SceneEffects& effects() const noexcept {
+        return m_state.world.effects;
+      }
+      void emit_on_update(std::string id,
+                          SceneEventKind kind = SceneEventKind::Event) {
+        m_emit_on_update = std::move(id);
+        m_emit_kind = kind;
+      }
 
       [[nodiscard]] static YAML::Node settings_snapshot(float value) {
         YAML::Node node;
@@ -81,7 +103,13 @@ namespace prune {
       }
 
     protected:
-      void update_runtime(WorldState&, float, const Input&, bool) override {}
+      void update_runtime(WorldState& world, float, const Input&,
+                          bool) override {
+        if (!m_emit_on_update.empty()) {
+          world.events.emit(m_emit_on_update, k_invalid_game_object_id,
+                            m_emit_kind);
+        }
+      }
       void restart_runtime() override {}
       void establish_game_camera() override { frame_editor_camera(); }
 
@@ -112,6 +140,8 @@ namespace prune {
 
     private:
       float m_setting_value = 0.0f;
+      std::string m_emit_on_update;
+      SceneEventKind m_emit_kind = SceneEventKind::Event;
       std::string m_file_path = "authoring_test_scene.yaml";
     };
 
@@ -2745,15 +2775,6 @@ namespace prune {
 
   namespace {
 
-    [[nodiscard]] YAML::Node
-    platformer_settings_node(const PlatformerScene& scene) {
-      YAML::Node node;
-      PlatformerSerializer::save_settings_to_node(
-          const_cast<PlatformerScene&>(scene).platformer_state().settings,
-          node);
-      return node;
-    }
-
     [[nodiscard]] const GameObject& platformer_player(PlatformerScene& scene) {
       const GameObject* player = scene.get_object_manager().get_by_id(
           scene.platformer_state().player_id);
@@ -2763,8 +2784,9 @@ namespace prune {
 
   } // namespace
 
-  TEST_CASE("a new platformer scene comes with its sprite sheet and animations",
-            "[authoring][platformer][animation]") {
+  TEST_CASE("a new platformer scene comes with its sprite sheet and state "
+            "sprites",
+            "[authoring][platformer][state]") {
     GridOptions grid_options{};
     PlatformerScene scene(800, 600, grid_options);
     scene.new_scene();
@@ -2772,8 +2794,8 @@ namespace prune {
 
     CHECK(*scene.world_scene_context().sprite_sheets ==
           platformer_factory::create_default_sprite_sheets());
-    CHECK(scene.platformer_state().settings.animations ==
-          platformer_factory::create_default_animations());
+    CHECK(*scene.world_scene_context().event_bindings ==
+          platformer_factory::create_default_event_bindings());
 
     const GameObject& player = platformer_player(scene);
     REQUIRE(player.render.type == RenderType::SpriteSheet);
@@ -2782,52 +2804,98 @@ namespace prune {
               .has_value());
   }
 
-  TEST_CASE("platformer animation slots save and load with the scene",
-            "[authoring][platformer][animation]") {
+  TEST_CASE("each scene type names its player and defines its states",
+            "[authoring][state]") {
+    GridOptions grid_options{};
+
+    PlatformerScene platformer(800, 600, grid_options);
+    CHECK(platformer.player_concept_id() == platformer_ids::player_concept);
+    CHECK(platformer.state_descriptors().size() == 4);
+
+    SimpleShooterScene shooter(800, 600, grid_options);
+    CHECK(shooter.player_concept_id() == simple_shooter_ids::player_concept);
+    CHECK(shooter.state_descriptors().size() == 2);
+
+    ArtilleryScene artillery(800, 600, grid_options);
+    CHECK(artillery.player_concept_id() == artillery_ids::tank_concept);
+    CHECK(artillery.state_descriptors().size() == 3);
+
+    for (const Scene* scene : {static_cast<const Scene*>(&platformer),
+                               static_cast<const Scene*>(&shooter),
+                               static_cast<const Scene*>(&artillery)}) {
+      for (const StateDescriptor& descriptor : scene->state_descriptors()) {
+        CHECK(descriptor.owner == scene->player_concept_id());
+      }
+    }
+  }
+
+  TEST_CASE("every scene type seeds its bindings", "[authoring][state]") {
+    GridOptions grid_options{};
+
+    PlatformerScene platformer(800, 600, grid_options);
+    platformer.new_scene();
+    CHECK_FALSE(platformer.world_scene_context().event_bindings->empty());
+
+    SimpleShooterScene shooter(800, 600, grid_options);
+    shooter.new_scene();
+    CHECK_FALSE(shooter.world_scene_context().event_bindings->empty());
+
+    ArtilleryScene artillery(800, 600, grid_options);
+    artillery.new_scene();
+    CHECK_FALSE(artillery.world_scene_context().event_bindings->empty());
+  }
+
+  TEST_CASE("platformer state bindings save and load with the scene",
+            "[authoring][platformer][state]") {
     GridOptions grid_options{};
     PlatformerScene scene(800, 600, grid_options);
     scene.new_scene();
     scene.on_enter();
 
-    PlatformerAnimations& animations =
-        scene.platformer_state().settings.animations;
-    animations.run.sprite = "creature-idle";
-    animations.run.frames_per_second = 20.0f;
-    animations.run.loop = false;
-    animations.jump = {};
+    EventBindingLibrary& bindings = *scene.world_scene_context().event_bindings;
+    bindings.find_state(platformer_states::running)->sprite.sprite =
+        "creature-idle";
+    bindings.find_state(platformer_states::running)->sprite.frames_per_second =
+        20.0f;
+    bindings.find_state(platformer_states::running)->sprite.loop = false;
+    bindings.find_state(platformer_states::jumping)->sprite = {};
 
-    TempFile save_file("platformer_animation_round_trip");
+    TempFile save_file("platformer_state_round_trip");
     std::string error;
     REQUIRE(scene.save_to_file(save_file.path, error));
+
+    const YAML::Node saved = YAML::LoadFile(save_file.path);
+    REQUIRE(saved["events"]["states"].IsSequence());
+    CHECK(saved["events"]["states"].size() == 4);
+    CHECK_FALSE(saved["platformer"]["animations"]);
 
     PlatformerScene loaded(800, 600, grid_options);
     REQUIRE(loaded.load_from_file(save_file.path, error));
 
-    CHECK(loaded.platformer_state().settings.animations == animations);
+    CHECK(*loaded.world_scene_context().event_bindings == bindings);
     CHECK(*loaded.world_scene_context().sprite_sheets ==
           *scene.world_scene_context().sprite_sheets);
   }
 
-  TEST_CASE("an older platformer file without animations loads and plays as "
-            "before",
-            "[authoring][platformer][animation]") {
+  TEST_CASE("a platformer file without an events section loads with no "
+            "bindings and plays the player's own look",
+            "[authoring][platformer][state]") {
     GridOptions grid_options{};
     PlatformerScene scene(800, 600, grid_options);
     scene.new_scene();
     scene.on_enter();
 
-    TempFile save_file("platformer_animation_legacy");
+    TempFile save_file("platformer_state_legacy");
     std::string error;
     REQUIRE(scene.save_to_file(save_file.path, error));
     edit_saved_scene(save_file.path, [](YAML::Node& root) {
-      root["platformer"].remove("animations");
+      root.remove("events");
       root.remove("sprite_sheets");
     });
 
     PlatformerScene loaded(800, 600, grid_options);
     REQUIRE(loaded.load_from_file(save_file.path, error));
-    CHECK(loaded.platformer_state().settings.animations ==
-          PlatformerAnimations{});
+    CHECK(loaded.world_scene_context().event_bindings->empty());
     CHECK(loaded.world_scene_context().sprite_sheets->empty());
 
     Input input;
@@ -2838,33 +2906,44 @@ namespace prune {
 
     CHECK_FALSE(
         platformer_player(loaded).runtime.sprite_sheet_override.has_value());
+    CHECK_FALSE(platformer_player(loaded).runtime.state.empty());
   }
 
-  TEST_CASE("platformer animation changes undo and redo",
-            "[authoring][platformer][animation][undo]") {
+  TEST_CASE("a platformer file keeps loading when the events section names "
+            "states it does not define",
+            "[authoring][platformer][state]") {
     GridOptions grid_options{};
     PlatformerScene scene(800, 600, grid_options);
     scene.new_scene();
     scene.on_enter();
 
-    const YAML::Node before = platformer_settings_node(scene);
-    scene.platformer_state().settings.animations.run.sprite = "creature-idle";
-    scene.record_editor_command(
-        make_scene_settings_change("Change platformer animation", before,
-                                   platformer_settings_node(scene)));
+    TempFile save_file("platformer_state_unknown");
+    std::string error;
+    REQUIRE(scene.save_to_file(save_file.path, error));
+    edit_saved_scene(save_file.path, [](YAML::Node& root) {
+      YAML::Node extra;
+      extra["id"] = "platformer.player.movement.swimming";
+      extra["sheet"] = "kenney";
+      extra["sprite"] = "creature-run";
+      root["events"]["states"].push_back(extra);
+    });
 
-    REQUIRE(scene.undo_editor_command());
-    CHECK(scene.platformer_state().settings.animations ==
-          platformer_factory::create_default_animations());
+    PlatformerScene loaded(800, 600, grid_options);
+    REQUIRE(loaded.load_from_file(save_file.path, error));
+    CHECK(loaded.world_scene_context().event_bindings->states.size() == 5);
 
-    REQUIRE(scene.redo_editor_command());
-    CHECK(scene.platformer_state().settings.animations.run.sprite ==
-          "creature-idle");
+    Input input;
+    loaded.play_runtime();
+    for (int i = 0; i < 90; ++i) {
+      loaded.update(1.0f / 60.0f, input);
+    }
+
+    CHECK(platformer_player(loaded).runtime.state == platformer_states::idle);
   }
 
-  TEST_CASE("a platformer scene plays its animations and restores the authored "
-            "look on stop",
-            "[authoring][platformer][animation]") {
+  TEST_CASE("a platformer scene plays its state sprites and restores the "
+            "authored look and state on stop",
+            "[authoring][platformer][state]") {
     GridOptions grid_options{};
     PlatformerScene scene(800, 600, grid_options);
     scene.new_scene();
@@ -2877,6 +2956,7 @@ namespace prune {
 
     scene.play_runtime();
     scene.update(k_tick, input);
+    CHECK(platformer_player(scene).runtime.state == platformer_states::falling);
     REQUIRE(platformer_player(scene).runtime.sprite_sheet_override.has_value());
     CHECK(platformer_player(scene).runtime.sprite_sheet_override->sprite ==
           "creature-fall");
@@ -2886,6 +2966,7 @@ namespace prune {
     }
 
     REQUIRE(scene.platformer_state().runtime.player_grounded);
+    CHECK(platformer_player(scene).runtime.state == platformer_states::idle);
     REQUIRE(platformer_player(scene).runtime.sprite_sheet_override.has_value());
     CHECK(platformer_player(scene).runtime.sprite_sheet_override->sprite ==
           "creature-idle");
@@ -2893,14 +2974,82 @@ namespace prune {
     scene.stop_runtime();
 
     const GameObject& stopped = platformer_player(scene);
+    CHECK(stopped.runtime.state.empty());
     CHECK_FALSE(stopped.runtime.sprite_sheet_override.has_value());
     CHECK_FALSE(stopped.runtime.flip_x);
     CHECK(stopped.runtime.frame == 0);
     CHECK(stopped.render.sprite_sheet == authored.sprite_sheet);
   }
 
-  TEST_CASE("the platformer counts its animations as users of a sheet",
-            "[authoring][platformer][animation]") {
+  TEST_CASE("reset starts the player's state again from nothing",
+            "[authoring][platformer][state]") {
+    GridOptions grid_options{};
+    PlatformerScene scene(800, 600, grid_options);
+    scene.new_scene();
+    scene.on_enter();
+
+    Input input;
+    scene.play_runtime();
+    scene.update(1.0f / 60.0f, input);
+    REQUIRE_FALSE(platformer_player(scene).runtime.state.empty());
+
+    scene.reset_runtime();
+    CHECK(platformer_player(scene).runtime.state.empty());
+    CHECK_FALSE(
+        platformer_player(scene).runtime.sprite_sheet_override.has_value());
+
+    scene.update(1.0f / 60.0f, input);
+    CHECK(platformer_player(scene).runtime.state == platformer_states::falling);
+  }
+
+  TEST_CASE("pausing holds the player's state and sprite",
+            "[authoring][platformer][state]") {
+    GridOptions grid_options{};
+    PlatformerScene scene(800, 600, grid_options);
+    scene.new_scene();
+    scene.on_enter();
+
+    Input input;
+    scene.play_runtime();
+    scene.update(1.0f / 60.0f, input);
+    const std::string state = platformer_player(scene).runtime.state;
+    const std::optional<SpriteSheetVisual> shown =
+        platformer_player(scene).runtime.sprite_sheet_override;
+
+    scene.pause_runtime();
+    for (int i = 0; i < 30; ++i) {
+      scene.update(1.0f / 60.0f, input);
+    }
+
+    CHECK(platformer_player(scene).runtime.state == state);
+    CHECK(platformer_player(scene).runtime.sprite_sheet_override == shown);
+  }
+
+  TEST_CASE("editing a state's sprite changes what the player plays",
+            "[authoring][platformer][state]") {
+    GridOptions grid_options{};
+    PlatformerScene scene(800, 600, grid_options);
+    scene.new_scene();
+    scene.on_enter();
+
+    EventBindingLibrary& bindings = *scene.world_scene_context().event_bindings;
+    const EventBindingLibrary before = bindings;
+    bindings.find_state(platformer_states::falling)->sprite.sprite =
+        "creature-idle";
+    scene.record_editor_command(
+        make_event_bindings_change("Change player sprite", before, bindings));
+
+    Input input;
+    scene.play_runtime();
+    scene.update(1.0f / 60.0f, input);
+
+    REQUIRE(platformer_player(scene).runtime.sprite_sheet_override.has_value());
+    CHECK(platformer_player(scene).runtime.sprite_sheet_override->sprite ==
+          "creature-idle");
+  }
+
+  TEST_CASE("the platformer counts its states as users of a sheet",
+            "[authoring][platformer][state]") {
     GridOptions grid_options{};
     PlatformerScene scene(800, 600, grid_options);
     scene.new_scene();
@@ -2909,18 +3058,287 @@ namespace prune {
     using Names = std::vector<std::string>;
 
     CHECK(scene.sprite_sheet_users("kenney", {}) ==
-          Names{"Platformer Player", "the Platformer idle animation",
-                "the Platformer run animation", "the Platformer jump animation",
-                "the Platformer fall animation"});
+          Names{"Platformer Player", "the Player Idle state",
+                "the Player Running state", "the Player Jumping state",
+                "the Player Falling state"});
     CHECK(scene.sprite_sheet_users("kenney", "creature-run") ==
-          Names{"the Platformer run animation"});
+          Names{"the Player Running state"});
     CHECK(scene.sprite_sheet_users("kenney", "creature-idle") ==
-          Names{"Platformer Player", "the Platformer idle animation"});
+          Names{"Platformer Player", "the Player Idle state"});
     CHECK(scene.sprite_sheet_users("kenney", "creature-other").empty());
     CHECK(scene.sprite_sheet_users("elsewhere", {}).empty());
 
-    scene.platformer_state().settings.animations.run = {};
+    scene.world_scene_context()
+        .event_bindings->find_state(platformer_states::running)
+        ->sprite = {};
     CHECK(scene.sprite_sheet_users("kenney", "creature-run").empty());
+  }
+
+  TEST_CASE("a state the scene does not define still counts as a user of a "
+            "sheet, under its id",
+            "[authoring][platformer][state]") {
+    GridOptions grid_options{};
+    PlatformerScene scene(800, 600, grid_options);
+    scene.new_scene();
+    scene.on_enter();
+
+    StateBinding* extra =
+        scene.world_scene_context().event_bindings->find_or_add_state(
+            "elsewhere.x");
+    REQUIRE(extra != nullptr);
+    extra->sprite.sheet = "kenney";
+    extra->sprite.sprite = "creature-fall";
+
+    using Names = std::vector<std::string>;
+    CHECK(scene.sprite_sheet_users("kenney", "creature-fall") ==
+          Names{"the Player Falling state", "the Player elsewhere.x state"});
+  }
+
+  TEST_CASE("play animation reactions count as users of a sheet",
+            "[authoring][platformer][state][oneshot]") {
+    GridOptions grid_options{};
+    PlatformerScene scene(800, 600, grid_options);
+    scene.new_scene();
+    scene.on_enter();
+
+    EventBindingLibrary& bindings = *scene.world_scene_context().event_bindings;
+    const PlayAnimation animation{"extra", "boom", 8.0f};
+
+    bindings.find_state(platformer_states::running)->stop.push_back(animation);
+
+    StateBinding* jumping = bindings.find_state(platformer_states::jumping);
+    jumping->start.push_back(animation);
+    jumping->start.push_back(animation);
+
+    EventBinding* hit =
+        bindings.find_or_add_event(platformer_events::player_hit);
+    REQUIRE(hit != nullptr);
+    hit->reactions.push_back(animation);
+
+    EventBinding* gone = bindings.find_or_add_event("elsewhere.gone");
+    REQUIRE(gone != nullptr);
+    gone->reactions.push_back(animation);
+
+    using Names = std::vector<std::string>;
+    const Names expected{"Player Running:Stop", "Player Jumping:Start",
+                         "Player:Hit", "elsewhere.gone"};
+
+    CHECK(scene.sprite_sheet_users("extra", {}) == expected);
+    CHECK(scene.sprite_sheet_users("extra", "boom") == expected);
+    CHECK(scene.sprite_sheet_users("extra", "other").empty());
+    CHECK(scene.sprite_sheet_users("elsewhere", {}).empty());
+  }
+
+  TEST_CASE("the state sprite is back on the tick a one-shot ends",
+            "[authoring][platformer][state][oneshot]") {
+    GridOptions grid_options{};
+    PlatformerScene scene(800, 600, grid_options);
+    scene.new_scene();
+    scene.on_enter();
+    scene.play_runtime();
+
+    Input input;
+    const auto tick = [&] { scene.update(1.0f / 60.0f, input); };
+
+    for (int i = 0; i < 120; ++i) {
+      tick();
+    }
+
+    REQUIRE(platformer_player(scene).runtime.sprite_sheet_override.has_value());
+    GameObject* player = scene.get_object_manager().get_by_id(
+        scene.platformer_state().player_id);
+    REQUIRE(player != nullptr);
+    REQUIRE(start_one_shot(
+        *player, PlayAnimation{"kenney", "creature-run", 12.0f}, false));
+
+    for (int i = 0; i < 600 && platformer_player(scene).runtime.one_shot; ++i) {
+      tick();
+    }
+
+    REQUIRE_FALSE(platformer_player(scene).runtime.one_shot.has_value());
+    REQUIRE(platformer_player(scene).runtime.sprite_sheet_override.has_value());
+    CHECK(platformer_player(scene).runtime.sprite_sheet_override->sprite ==
+          "creature-idle");
+  }
+
+  TEMPLATE_TEST_CASE("an event bindings change marks dirty and undoes, redoes, "
+                     "saves and loads",
+                     "[authoring][events][undo]", PlatformerScene,
+                     ArtilleryScene, SimpleShooterScene) {
+    GridOptions grid_options{};
+    TestType scene(800, 600, grid_options);
+    scene.new_scene();
+    scene.on_enter();
+
+    const WorldSceneContext context = scene.world_scene_context();
+    REQUIRE(context.event_bindings != nullptr);
+
+    TempFile setup_save("event_bindings_change_setup");
+    std::string error;
+    REQUIRE(scene.save_to_file(setup_save.path, error));
+    CHECK_FALSE(scene.is_dirty());
+
+    const EventBindingLibrary before = *context.event_bindings;
+    StateBinding* added = context.event_bindings->find_or_add_state("test.x");
+    REQUIRE(added != nullptr);
+    added->sprite.sheet = "kenney";
+    added->sprite.sprite = "hero-run";
+    added->sprite.loop = false;
+    EventBinding* started =
+        context.event_bindings->find_or_add_event(scene_events::started);
+    REQUIRE(started != nullptr);
+    started->reactions.push_back(FadeBackground{0.0f, 1.0f, 3.0f});
+    const EventBindingLibrary edited = *context.event_bindings;
+
+    scene.record_editor_command(
+        make_event_bindings_change("Change player sprite", before, edited));
+
+    CHECK(scene.is_dirty());
+    REQUIRE(*context.event_bindings == edited);
+
+    REQUIRE(scene.undo_editor_command());
+    CHECK(*context.event_bindings == before);
+
+    REQUIRE(scene.redo_editor_command());
+    CHECK(*context.event_bindings == edited);
+
+    TempFile redo_save("event_bindings_change_redo");
+    REQUIRE(scene.save_to_file(redo_save.path, error));
+    CHECK_FALSE(scene.is_dirty());
+
+    TestType loaded(800, 600, grid_options);
+    REQUIRE(loaded.load_from_file(redo_save.path, error));
+    CHECK(*loaded.world_scene_context().event_bindings == edited);
+
+    REQUIRE(scene.undo_editor_command());
+    CHECK(scene.is_dirty());
+
+    TempFile undo_save("event_bindings_change_undo");
+    REQUIRE(scene.save_to_file(undo_save.path, error));
+
+    TestType loaded_after_undo(800, 600, grid_options);
+    REQUIRE(loaded_after_undo.load_from_file(undo_save.path, error));
+    CHECK(*loaded_after_undo.world_scene_context().event_bindings == before);
+  }
+
+  TEMPLATE_TEST_CASE("event bindings cannot be undone while the scene is "
+                     "playing",
+                     "[authoring][events][undo]", PlatformerScene,
+                     ArtilleryScene, SimpleShooterScene) {
+    GridOptions grid_options{};
+    TestType scene(800, 600, grid_options);
+    scene.new_scene();
+    scene.on_enter();
+
+    const WorldSceneContext context = scene.world_scene_context();
+    const EventBindingLibrary before = *context.event_bindings;
+    StateBinding* added = context.event_bindings->find_or_add_state("test.x");
+    REQUIRE(added != nullptr);
+    EventBinding* started =
+        context.event_bindings->find_or_add_event(scene_events::started);
+    REQUIRE(started != nullptr);
+    started->reactions.push_back(FadeBackground{0.0f, 1.0f, 3.0f});
+    const EventBindingLibrary edited = *context.event_bindings;
+    scene.record_editor_command(
+        make_event_bindings_change("Change player sprite", before, edited));
+
+    scene.play_runtime();
+    CHECK_FALSE(scene.undo_editor_command());
+    CHECK(*context.event_bindings == edited);
+
+    scene.stop_runtime();
+    REQUIRE(scene.undo_editor_command());
+    CHECK(*context.event_bindings == before);
+  }
+
+  TEMPLATE_TEST_CASE("a new scene resets the event bindings to its own "
+                     "defaults",
+                     "[authoring][events]", PlatformerScene, ArtilleryScene,
+                     SimpleShooterScene) {
+    GridOptions grid_options{};
+    TestType scene(800, 600, grid_options);
+    scene.new_scene();
+    scene.on_enter();
+
+    const EventBindingLibrary defaults =
+        *scene.world_scene_context().event_bindings;
+
+    TempFile save_file("event_bindings_new_scene");
+    std::string error;
+    REQUIRE(scene.save_to_file(save_file.path, error));
+    edit_saved_scene(save_file.path, [](YAML::Node& root) {
+      root["events"] = YAML::Load("{states: [{id: test.x}]}");
+    });
+    REQUIRE(scene.load_from_file(save_file.path, error));
+
+    REQUIRE(scene.world_scene_context().event_bindings->states.size() == 1);
+    REQUIRE(*scene.world_scene_context().event_bindings != defaults);
+
+    scene.new_scene();
+    CHECK(*scene.world_scene_context().event_bindings == defaults);
+  }
+
+  TEST_CASE("invalid event binding data fails to load and leaves the scene "
+            "untouched",
+            "[authoring][events]") {
+    TempFile save_file("event_bindings_invalid");
+
+    const auto fails_mentioning = [&](auto&& edit, const char* expected) {
+      GridOptions grid_options{};
+      AuthoringTestScene saver(grid_options);
+      saver.new_scene();
+      saver.on_enter();
+      [[maybe_unused]] const GameObjectId box =
+          create_authored_object(saver, "Box", 0.0f, 0.0f);
+      saver.event_bindings().states.push_back(StateBinding{"test.x", {}});
+
+      std::string error;
+      REQUIRE(saver.save_to_file(save_file.path, error));
+      edit_saved_scene(save_file.path, [&](YAML::Node& root) { edit(root); });
+
+      AuthoringTestScene loaded(grid_options);
+      loaded.new_scene();
+      loaded.on_enter();
+      const GameObjectId existing =
+          create_authored_object(loaded, "Existing", 0.0f, 0.0f);
+      loaded.event_bindings().states.push_back(StateBinding{"test.kept", {}});
+
+      CHECK_FALSE(loaded.load_from_file(save_file.path, error));
+      CHECK(error.find(expected) != std::string::npos);
+      CHECK(loaded.get_object_manager().get_by_id(existing) != nullptr);
+      CHECK(loaded.event_bindings().states.size() == 1);
+      CHECK(loaded.event_bindings().find_state("test.kept") != nullptr);
+    };
+
+    fails_mentioning(
+        [](YAML::Node& root) { root["events"] = std::string("nope"); },
+        "events is not a map");
+
+    fails_mentioning(
+        [](YAML::Node& root) { root["events"]["states"][0].remove("id"); },
+        "events.states[0].id is missing");
+  }
+
+  TEST_CASE("a file without an events section loads with no bindings",
+            "[authoring][events]") {
+    GridOptions grid_options{};
+    AuthoringTestScene saver(grid_options);
+    saver.new_scene();
+    saver.on_enter();
+    [[maybe_unused]] const GameObjectId box =
+        create_authored_object(saver, "Box", 0.0f, 0.0f);
+    saver.event_bindings().states.push_back(StateBinding{"test.x", {}});
+
+    TempFile save_file("event_bindings_absent");
+    std::string error;
+    REQUIRE(saver.save_to_file(save_file.path, error));
+    edit_saved_scene(save_file.path,
+                     [](YAML::Node& root) { root.remove("events"); });
+
+    AuthoringTestScene loaded(grid_options);
+    loaded.event_bindings().states.push_back(StateBinding{"test.kept", {}});
+    REQUIRE(loaded.load_from_file(save_file.path, error));
+    CHECK(loaded.event_bindings().empty());
   }
 
   TEST_CASE("other scenes count only objects as users of a sheet",
@@ -2943,6 +3361,1431 @@ namespace prune {
     CHECK(scene.sprite_sheet_users("kenney", {}) == Names{"Sheet Box"});
     CHECK(scene.sprite_sheet_users("kenney", "hero-run") == Names{"Sheet Box"});
     CHECK(scene.sprite_sheet_users("kenney", "other").empty());
+  }
+
+  namespace {
+
+    [[nodiscard]] std::vector<std::string> tick(AuthoringTestScene& scene,
+                                                float dt = 0.1f) {
+      const Input input;
+      scene.update(dt, input);
+
+      std::vector<std::string> emitted;
+      for (const SceneEvent& event : scene.pending_scene_events()) {
+        emitted.push_back(event.id);
+      }
+
+      scene.clear_scene_events();
+      return emitted;
+    }
+
+    void bind_fade(AuthoringTestScene& scene, std::string_view event_id,
+                   const FadeBackground& fade) {
+      EventBinding* binding =
+          scene.event_bindings().find_or_add_event(event_id);
+      REQUIRE(binding != nullptr);
+      binding->reactions.push_back(fade);
+    }
+
+    using Ids = std::vector<std::string>;
+
+  } // namespace
+
+  TEST_CASE("scene.started is emitted once when play begins from Stopped",
+            "[authoring][events][start]") {
+    GridOptions grid_options{};
+    AuthoringTestScene scene(grid_options);
+    scene.on_enter();
+
+    CHECK(tick(scene).empty());
+    CHECK_FALSE(scene.scene_start_pending());
+
+    scene.play_runtime();
+    CHECK(scene.scene_start_pending());
+
+    CHECK(tick(scene) == Ids{"scene.started"});
+    CHECK_FALSE(scene.scene_start_pending());
+    CHECK(tick(scene).empty());
+    CHECK(tick(scene).empty());
+  }
+
+  TEST_CASE("scene.started is emitted again on Reset",
+            "[authoring][events][start]") {
+    GridOptions grid_options{};
+    AuthoringTestScene scene(grid_options);
+    scene.on_enter();
+
+    scene.play_runtime();
+    REQUIRE(tick(scene) == Ids{"scene.started"});
+    REQUIRE(tick(scene).empty());
+
+    scene.reset_runtime();
+    CHECK(scene.scene_start_pending());
+    CHECK(tick(scene) == Ids{"scene.started"});
+    CHECK(tick(scene).empty());
+  }
+
+  TEST_CASE("scene.started is not emitted when a paused scene resumes",
+            "[authoring][events][start]") {
+    GridOptions grid_options{};
+    AuthoringTestScene scene(grid_options);
+    scene.on_enter();
+
+    scene.play_runtime();
+    REQUIRE(tick(scene) == Ids{"scene.started"});
+
+    scene.pause_runtime();
+    CHECK(tick(scene).empty());
+
+    scene.play_runtime();
+    CHECK_FALSE(scene.scene_start_pending());
+    CHECK(tick(scene).empty());
+  }
+
+  TEST_CASE("scene.started waits for a scene paused before its first tick",
+            "[authoring][events][start]") {
+    GridOptions grid_options{};
+    AuthoringTestScene scene(grid_options);
+    scene.on_enter();
+
+    scene.play_runtime();
+    scene.pause_runtime();
+    CHECK_FALSE(scene.scene_start_pending());
+    CHECK(tick(scene).empty());
+
+    scene.play_runtime();
+    CHECK(scene.scene_start_pending());
+    CHECK(tick(scene) == Ids{"scene.started"});
+  }
+
+  TEST_CASE("Stop takes back a start that has not happened yet",
+            "[authoring][events][start]") {
+    GridOptions grid_options{};
+    AuthoringTestScene scene(grid_options);
+    scene.on_enter();
+
+    scene.play_runtime();
+    REQUIRE(scene.scene_start_pending());
+
+    scene.stop_runtime();
+    CHECK_FALSE(scene.scene_start_pending());
+    CHECK(tick(scene).empty());
+
+    scene.play_runtime();
+    CHECK(tick(scene) == Ids{"scene.started"});
+  }
+
+  TEST_CASE("a bound Scene:Start fades the background in as play begins",
+            "[authoring][events][fade]") {
+    GridOptions grid_options{};
+    AuthoringTestScene scene(grid_options);
+    scene.on_enter();
+    bind_fade(scene, scene_events::started, FadeBackground{0.0f, 1.0f, 2.0f});
+
+    CHECK(scene.effects().background_alpha == 1.0f);
+
+    scene.play_runtime();
+    CHECK(scene.effects().background_alpha == 1.0f);
+
+    static_cast<void>(tick(scene, 0.5f));
+    CHECK(scene.effects().background_alpha == 0.0f);
+    REQUIRE(scene.effects().background_fade.has_value());
+
+    static_cast<void>(tick(scene, 1.0f));
+    CHECK(scene.effects().background_alpha == Approx(0.5f));
+
+    static_cast<void>(tick(scene, 1.0f));
+    CHECK(scene.effects().background_alpha == 1.0f);
+    CHECK_FALSE(scene.effects().background_fade.has_value());
+  }
+
+  TEST_CASE("Pause holds a fade, Reset runs it again and Stop restores the "
+            "background",
+            "[authoring][events][fade]") {
+    GridOptions grid_options{};
+    AuthoringTestScene scene(grid_options);
+    scene.on_enter();
+    bind_fade(scene, scene_events::started, FadeBackground{0.0f, 1.0f, 2.0f});
+
+    scene.play_runtime();
+    static_cast<void>(tick(scene));
+    static_cast<void>(tick(scene, 1.0f));
+    REQUIRE(scene.effects().background_alpha == Approx(0.5f));
+
+    scene.pause_runtime();
+    static_cast<void>(tick(scene, 1.0f));
+    CHECK(scene.effects().background_alpha == Approx(0.5f));
+
+    scene.play_runtime();
+    static_cast<void>(tick(scene, 0.5f));
+    CHECK(scene.effects().background_alpha == Approx(0.75f));
+
+    scene.reset_runtime();
+    CHECK(scene.effects().background_alpha == 1.0f);
+    static_cast<void>(tick(scene));
+    CHECK(scene.effects().background_alpha == 0.0f);
+
+    scene.stop_runtime();
+    CHECK(scene.effects() == SceneEffects{});
+  }
+
+  TEST_CASE("an event with nothing bound changes nothing",
+            "[authoring][events][fade]") {
+    GridOptions grid_options{};
+    AuthoringTestScene scene(grid_options);
+    scene.on_enter();
+    bind_fade(scene, "test.other", FadeBackground{0.0f, 1.0f, 2.0f});
+
+    scene.play_runtime();
+    CHECK(tick(scene) == Ids{"scene.started"});
+    CHECK(scene.effects() == SceneEffects{});
+  }
+
+  TEST_CASE("a paused or stopped scene fires no reactions",
+            "[authoring][events][fade]") {
+    GridOptions grid_options{};
+    AuthoringTestScene scene(grid_options);
+    scene.on_enter();
+    scene.emit_on_update("test.thing");
+    bind_fade(scene, "test.thing", FadeBackground{0.0f, 1.0f, 2.0f});
+
+    static_cast<void>(tick(scene));
+    CHECK(scene.effects() == SceneEffects{});
+
+    scene.play_runtime();
+    scene.pause_runtime();
+    static_cast<void>(tick(scene));
+    CHECK(scene.effects() == SceneEffects{});
+
+    scene.play_runtime();
+    static_cast<void>(tick(scene));
+    CHECK(scene.effects().background_alpha == 0.0f);
+  }
+
+  TEST_CASE("a fade previews while Stopped, clears itself, and Play clears it",
+            "[authoring][events][fade][preview]") {
+    GridOptions grid_options{};
+    AuthoringTestScene scene(grid_options);
+    scene.on_enter();
+
+    scene.preview_reaction(FadeBackground{0.0f, 1.0f, 1.0f}, "");
+    CHECK(scene.effects().background_alpha == 0.0f);
+
+    static_cast<void>(tick(scene, 0.5f));
+    CHECK(scene.effects().background_alpha == Approx(0.5f));
+    CHECK(scene.runtime_stopped());
+
+    static_cast<void>(tick(scene, 0.5f));
+    CHECK(scene.effects() == SceneEffects{});
+
+    scene.preview_reaction(FadeBackground{0.0f, 1.0f, 1.0f}, "");
+    REQUIRE(scene.effects().background_alpha == 0.0f);
+
+    scene.play_runtime();
+    CHECK(scene.effects() == SceneEffects{});
+  }
+
+  TEST_CASE("Stop and Reset clear a preview", "[authoring][events][fade]") {
+    GridOptions grid_options{};
+    AuthoringTestScene scene(grid_options);
+    scene.on_enter();
+
+    scene.preview_reaction(FadeBackground{0.0f, 1.0f, 5.0f}, "");
+    scene.stop_runtime();
+    CHECK(scene.effects() == SceneEffects{});
+
+    scene.preview_reaction(FadeBackground{0.0f, 1.0f, 5.0f}, "");
+    scene.reset_runtime();
+    CHECK(scene.effects() == SceneEffects{});
+  }
+
+  TEST_CASE("a reaction cannot be previewed while the scene plays",
+            "[authoring][events][fade][preview]") {
+    GridOptions grid_options{};
+    AuthoringTestScene scene(grid_options);
+    scene.on_enter();
+    scene.play_runtime();
+    static_cast<void>(tick(scene));
+
+    scene.preview_reaction(FadeBackground{0.0f, 1.0f, 1.0f}, "");
+    CHECK(scene.effects() == SceneEffects{});
+
+    scene.pause_runtime();
+    scene.preview_reaction(FadeBackground{0.0f, 1.0f, 1.0f}, "");
+    CHECK(scene.effects() == SceneEffects{});
+  }
+
+  TEST_CASE("a flash bound to an event starts when it fires and dims away",
+            "[authoring][events][flash]") {
+    GridOptions grid_options{};
+    AuthoringTestScene scene(grid_options);
+    scene.on_enter();
+    scene.emit_on_update("test.thing");
+
+    EventBinding* binding =
+        scene.event_bindings().find_or_add_event("test.thing");
+    REQUIRE(binding != nullptr);
+    binding->reactions.push_back(
+        FlashScreen{.strength = 1.0f, .seconds = 0.5f});
+
+    scene.play_runtime();
+    static_cast<void>(tick(scene, 0.1f));
+    REQUIRE(scene.effects().flash.has_value());
+    CHECK_FALSE(scene.effects().flash->preview);
+    CHECK(flash_alpha(*scene.effects().flash) == Approx(1.0f));
+
+    scene.emit_on_update("");
+    static_cast<void>(tick(scene, 0.1f));
+    CHECK(flash_alpha(*scene.effects().flash) == Approx(0.8f));
+
+    scene.pause_runtime();
+    static_cast<void>(tick(scene, 0.3f));
+    CHECK(flash_alpha(*scene.effects().flash) == Approx(0.8f));
+
+    scene.play_runtime();
+    static_cast<void>(tick(scene, 0.5f));
+    CHECK_FALSE(scene.effects().flash.has_value());
+  }
+
+  TEST_CASE("a flash previews while Stopped, clears itself, and Play clears it",
+            "[authoring][events][flash][preview]") {
+    GridOptions grid_options{};
+    AuthoringTestScene scene(grid_options);
+    scene.on_enter();
+    REQUIRE_FALSE(scene.needs_continuous_updates());
+
+    scene.preview_reaction(FlashScreen{.seconds = 1.0f}, "");
+    REQUIRE(scene.effects().flash.has_value());
+    CHECK(scene.effects().flash->preview);
+    CHECK(scene.needs_continuous_updates());
+
+    static_cast<void>(tick(scene, 0.5f));
+    CHECK(scene.effects().flash.has_value());
+    CHECK(scene.runtime_stopped());
+
+    static_cast<void>(tick(scene, 0.5f));
+    CHECK(scene.effects() == SceneEffects{});
+    CHECK_FALSE(scene.needs_continuous_updates());
+
+    scene.preview_reaction(FlashScreen{.seconds = 1.0f}, "");
+    scene.play_runtime();
+    CHECK(scene.effects() == SceneEffects{});
+  }
+
+  TEST_CASE("Stop and Reset clear a flash, and a flash cannot be previewed "
+            "while the scene plays",
+            "[authoring][events][flash][preview]") {
+    GridOptions grid_options{};
+    AuthoringTestScene scene(grid_options);
+    scene.on_enter();
+
+    scene.preview_reaction(FlashScreen{.seconds = 5.0f}, "");
+    scene.stop_runtime();
+    CHECK(scene.effects() == SceneEffects{});
+
+    scene.preview_reaction(FlashScreen{.seconds = 5.0f}, "");
+    scene.reset_runtime();
+    CHECK(scene.effects() == SceneEffects{});
+
+    scene.preview_reaction(FlashScreen{.seconds = 5.0f}, "");
+    CHECK(scene.effects() == SceneEffects{});
+
+    scene.pause_runtime();
+    scene.preview_reaction(FlashScreen{.seconds = 5.0f}, "");
+    CHECK(scene.effects() == SceneEffects{});
+  }
+
+  TEST_CASE("a screen fade bound to an event holds its opacity until Stop",
+            "[authoring][events][screenfade]") {
+    GridOptions grid_options{};
+    AuthoringTestScene scene(grid_options);
+    scene.on_enter();
+    scene.emit_on_update("test.thing");
+
+    EventBinding* binding =
+        scene.event_bindings().find_or_add_event("test.thing");
+    REQUIRE(binding != nullptr);
+    binding->reactions.push_back(FadeScreen{.seconds = 1.0f});
+
+    scene.play_runtime();
+    static_cast<void>(tick(scene, 0.25f));
+    REQUIRE(scene.effects().screen_fade.has_value());
+    CHECK_FALSE(scene.effects().screen_fade->fade.preview);
+    CHECK(fade_alpha(scene.effects().screen_fade->fade) == Approx(0.0f));
+
+    scene.emit_on_update("");
+    static_cast<void>(tick(scene, 0.5f));
+    CHECK(fade_alpha(scene.effects().screen_fade->fade) == Approx(0.5f));
+
+    scene.pause_runtime();
+    static_cast<void>(tick(scene, 5.0f));
+    CHECK(fade_alpha(scene.effects().screen_fade->fade) == Approx(0.5f));
+
+    scene.play_runtime();
+    static_cast<void>(tick(scene, 5.0f));
+    REQUIRE(scene.effects().screen_fade.has_value());
+    CHECK(fade_alpha(scene.effects().screen_fade->fade) == 1.0f);
+
+    scene.stop_runtime();
+    CHECK(scene.effects() == SceneEffects{});
+  }
+
+  TEST_CASE("a screen fade previews while Stopped, clears itself, and Play "
+            "clears it",
+            "[authoring][events][screenfade][preview]") {
+    GridOptions grid_options{};
+    AuthoringTestScene scene(grid_options);
+    scene.on_enter();
+    REQUIRE_FALSE(scene.needs_continuous_updates());
+
+    scene.preview_reaction(FadeScreen{.seconds = 1.0f}, "");
+    REQUIRE(scene.effects().screen_fade.has_value());
+    CHECK(scene.effects().screen_fade->fade.preview);
+    CHECK(scene.needs_continuous_updates());
+
+    static_cast<void>(tick(scene, 0.5f));
+    CHECK(scene.effects().screen_fade.has_value());
+    CHECK(scene.runtime_stopped());
+
+    static_cast<void>(tick(scene, 0.5f));
+    CHECK(scene.effects() == SceneEffects{});
+    CHECK_FALSE(scene.needs_continuous_updates());
+
+    scene.preview_reaction(FadeScreen{.seconds = 1.0f}, "");
+    scene.play_runtime();
+    CHECK(scene.effects() == SceneEffects{});
+  }
+
+  TEST_CASE("Stop and Reset clear a screen fade, and one cannot be previewed "
+            "while the scene plays",
+            "[authoring][events][screenfade][preview]") {
+    GridOptions grid_options{};
+    AuthoringTestScene scene(grid_options);
+    scene.on_enter();
+
+    scene.preview_reaction(FadeScreen{.seconds = 5.0f}, "");
+    scene.stop_runtime();
+    CHECK(scene.effects() == SceneEffects{});
+
+    scene.preview_reaction(FadeScreen{.seconds = 5.0f}, "");
+    scene.reset_runtime();
+    CHECK(scene.effects() == SceneEffects{});
+
+    scene.preview_reaction(FadeScreen{.seconds = 5.0f}, "");
+    CHECK(scene.effects() == SceneEffects{});
+
+    scene.pause_runtime();
+    scene.preview_reaction(FadeScreen{.seconds = 5.0f}, "");
+    CHECK(scene.effects() == SceneEffects{});
+  }
+
+  TEST_CASE("a shake bound to an event starts when it fires and runs out",
+            "[authoring][events][shake]") {
+    GridOptions grid_options{};
+    AuthoringTestScene scene(grid_options);
+    scene.on_enter();
+    scene.emit_on_update("test.thing");
+
+    EventBinding* binding =
+        scene.event_bindings().find_or_add_event("test.thing");
+    REQUIRE(binding != nullptr);
+    binding->reactions.push_back(
+        ShakeScreen{.strength = 10.0f, .seconds = 1.0f});
+
+    scene.play_runtime();
+    static_cast<void>(tick(scene, 0.1f));
+    REQUIRE(scene.effects().shake.has_value());
+    CHECK_FALSE(scene.effects().shake->preview);
+    CHECK(scene.effects().shake->elapsed == 0.0f);
+
+    scene.emit_on_update("");
+    static_cast<void>(tick(scene, 0.25f));
+    CHECK(scene.effects().shake->elapsed == Approx(0.25f));
+
+    scene.pause_runtime();
+    static_cast<void>(tick(scene, 0.5f));
+    CHECK(scene.effects().shake->elapsed == Approx(0.25f));
+
+    scene.play_runtime();
+    static_cast<void>(tick(scene, 1.0f));
+    CHECK_FALSE(scene.effects().shake.has_value());
+  }
+
+  TEST_CASE("a shake previews while Stopped, clears itself, and Play clears it",
+            "[authoring][events][shake][preview]") {
+    GridOptions grid_options{};
+    AuthoringTestScene scene(grid_options);
+    scene.on_enter();
+    REQUIRE_FALSE(scene.needs_continuous_updates());
+
+    scene.preview_reaction(ShakeScreen{.seconds = 1.0f}, "");
+    REQUIRE(scene.effects().shake.has_value());
+    CHECK(scene.effects().shake->preview);
+    CHECK(scene.needs_continuous_updates());
+
+    static_cast<void>(tick(scene, 0.5f));
+    CHECK(scene.effects().shake.has_value());
+    CHECK(scene.runtime_stopped());
+
+    static_cast<void>(tick(scene, 0.5f));
+    CHECK(scene.effects() == SceneEffects{});
+    CHECK_FALSE(scene.needs_continuous_updates());
+
+    scene.preview_reaction(ShakeScreen{.seconds = 1.0f}, "");
+    scene.play_runtime();
+    CHECK(scene.effects() == SceneEffects{});
+  }
+
+  TEST_CASE("Stop and Reset clear a shake, and one cannot be previewed while "
+            "the scene plays",
+            "[authoring][events][shake][preview]") {
+    GridOptions grid_options{};
+    AuthoringTestScene scene(grid_options);
+    scene.on_enter();
+
+    scene.preview_reaction(ShakeScreen{.seconds = 5.0f}, "");
+    scene.stop_runtime();
+    CHECK(scene.effects() == SceneEffects{});
+
+    scene.preview_reaction(ShakeScreen{.seconds = 5.0f}, "");
+    scene.reset_runtime();
+    CHECK(scene.effects() == SceneEffects{});
+
+    scene.preview_reaction(ShakeScreen{.seconds = 5.0f}, "");
+    CHECK(scene.effects() == SceneEffects{});
+
+    scene.pause_runtime();
+    scene.preview_reaction(ShakeScreen{.seconds = 5.0f}, "");
+    CHECK(scene.effects() == SceneEffects{});
+  }
+
+  TEST_CASE("a preview does not hold up the scene's own start",
+            "[authoring][events][fade][preview]") {
+    GridOptions grid_options{};
+    AuthoringTestScene scene(grid_options);
+    scene.on_enter();
+    bind_fade(scene, scene_events::started, FadeBackground{0.5f, 1.0f, 2.0f});
+
+    scene.preview_reaction(FadeBackground{0.0f, 1.0f, 5.0f}, "");
+    scene.play_runtime();
+
+    CHECK(tick(scene) == Ids{"scene.started"});
+    CHECK(scene.effects().background_alpha == 0.5f);
+    CHECK_FALSE(scene.effects().background_fade->preview);
+  }
+
+  TEST_CASE("the events a scene describes are logged for the Events tab",
+            "[authoring][events][recent]") {
+    GridOptions grid_options{};
+    AuthoringTestScene scene(grid_options);
+    scene.on_enter();
+    scene.emit_on_update("test.undescribed");
+
+    const RecentEvents* recent = scene.world_scene_context().recent_events;
+    REQUIRE(recent != nullptr);
+    CHECK(recent->entries.empty());
+
+    scene.play_runtime();
+    static_cast<void>(tick(scene));
+    static_cast<void>(tick(scene));
+
+    REQUIRE(recent->entries.size() == 1);
+    CHECK(recent->entries[0].id == "scene.started");
+    CHECK(recent->fired_within("scene.started", 0.5f));
+
+    scene.stop_runtime();
+    CHECK(recent->entries.empty());
+    CHECK(recent->elapsed == 0.0f);
+  }
+
+  TEST_CASE("every scene type lists the events it defines",
+            "[authoring][events]") {
+    GridOptions grid_options{};
+
+    PlatformerScene platformer(800, 600, grid_options);
+    SimpleShooterScene shooter(800, 600, grid_options);
+    ArtilleryScene artillery(800, 600, grid_options);
+
+    REQUIRE(platformer.event_descriptors().size() == 1);
+    CHECK(platformer.event_descriptors()[0].id == "platformer.player.hit");
+    CHECK(platformer.event_descriptors()[0].label == "Player:Hit");
+    CHECK(platformer.event_descriptors()[0].owner ==
+          platformer.player_concept_id());
+
+    REQUIRE(shooter.event_descriptors().size() == 2);
+    CHECK(shooter.event_descriptors()[0].id == "simple_shooter.player.fired");
+    CHECK(shooter.event_descriptors()[0].label == "Player:Fired");
+    CHECK(shooter.event_descriptors()[0].owner == shooter.player_concept_id());
+    CHECK(shooter.event_descriptors()[1].id ==
+          "simple_shooter.enemy.destroyed");
+    CHECK(shooter.event_descriptors()[1].label == "Enemy:Destroyed");
+    CHECK(shooter.event_descriptors()[1].owner ==
+          simple_shooter_ids::enemy_concept);
+
+    REQUIRE(artillery.event_descriptors().size() == 2);
+    CHECK(artillery.event_descriptors()[0].id == "artillery.round_reset");
+    CHECK(artillery.event_descriptors()[0].label == "Artillery:Round reset");
+    CHECK(artillery.event_descriptors()[0].owner == "artillery");
+    CHECK(artillery.event_descriptors()[1].id == "artillery.tank.hit");
+    CHECK(artillery.event_descriptors()[1].label == "Tank:Hit");
+    CHECK(artillery.event_descriptors()[1].owner ==
+          artillery.player_concept_id());
+
+    const EventDescriptor* started = scene_event_descriptors::find(
+        platformer.event_descriptors(), "scene.started");
+    REQUIRE(started != nullptr);
+    CHECK(started->label == "Scene:Start");
+    CHECK(started->owner == "scene");
+
+    CHECK(scene_event_descriptors::find(artillery.event_descriptors(),
+                                        "artillery.round_reset") != nullptr);
+    CHECK(scene_event_descriptors::find(platformer.event_descriptors(),
+                                        "artillery.round_reset") == nullptr);
+    CHECK(scene_event_descriptors::find(platformer.event_descriptors(),
+                                        "round_reset") == nullptr);
+  }
+
+  TEST_CASE("artillery emits artillery.round_reset when a round resets",
+            "[authoring][events][artillery]") {
+    GridOptions grid_options{};
+    ArtilleryScene scene(800, 600, grid_options);
+    scene.new_scene();
+
+    const auto count_resets = [&] {
+      return std::ranges::count(scene.pending_scene_events(),
+                                std::string_view("artillery.round_reset"),
+                                &SceneEvent::id);
+    };
+
+    CHECK(count_resets() == 1);
+
+    scene.clear_scene_events();
+    CHECK(count_resets() == 0);
+  }
+
+  TEST_CASE("a new scene binds the events it has always made a sound for",
+            "[authoring][events]") {
+    GridOptions grid_options{};
+
+    PlatformerScene platformer(800, 600, grid_options);
+    platformer.new_scene();
+    const EventBindingLibrary& platformer_bindings =
+        *platformer.world_scene_context().event_bindings;
+    CHECK(platformer_bindings.events.size() == 1);
+    CHECK(platformer_bindings.find_event(platformer_events::player_hit) !=
+          nullptr);
+
+    SimpleShooterScene shooter(800, 600, grid_options);
+    shooter.new_scene();
+    const EventBindingLibrary& shooter_bindings =
+        *shooter.world_scene_context().event_bindings;
+    CHECK(shooter_bindings.events.size() == 2);
+    CHECK(shooter_bindings.find_event(simple_shooter_events::player_fired) !=
+          nullptr);
+    CHECK(shooter_bindings.find_event(simple_shooter_events::enemy_destroyed) !=
+          nullptr);
+
+    ArtilleryScene artillery(800, 600, grid_options);
+    artillery.new_scene();
+    const EventBindingLibrary& artillery_bindings =
+        *artillery.world_scene_context().event_bindings;
+    CHECK(artillery_bindings.events.size() == 1);
+    CHECK(artillery_bindings.find_event(artillery_events::tank_hit) != nullptr);
+  }
+
+  namespace {
+
+    [[nodiscard]] std::vector<std::string>
+    tick_sounds(AuthoringTestScene& scene, float dt = 0.1f) {
+      const Input input;
+      scene.update(dt, input);
+
+      std::vector<std::string> requested(scene.pending_sound_requests().begin(),
+                                         scene.pending_sound_requests().end());
+
+      scene.clear_scene_events();
+      scene.clear_sound_requests();
+      return requested;
+    }
+
+    void bind_sound(AuthoringTestScene& scene, SceneEventKind kind,
+                    std::string_view id, std::string_view name) {
+      std::vector<Reaction>* reactions =
+          scene.event_bindings().find_or_add_reactions(kind, id);
+      REQUIRE(reactions != nullptr);
+      reactions->push_back(PlaySound{std::string(name)});
+    }
+
+    [[nodiscard]] SceneViewport keyboard_viewport() {
+      SceneViewport viewport{};
+      viewport.width = 800;
+      viewport.height = 600;
+      viewport.keyboard_input_enabled = true;
+      return viewport;
+    }
+
+    struct PlayedScene {
+      Input input;
+      std::vector<std::string> heard;
+
+      void press(SDL_Scancode scancode) {
+        SDL_Event event{};
+        event.type = SDL_KEYDOWN;
+        event.key.keysym.scancode = scancode;
+        input.process_event(event);
+      }
+
+      void tick(Scene& scene, int count = 1) {
+        for (int i = 0; i < count; ++i) {
+          scene.update(1.0f / 60.0f, input);
+          input.consume_fixed_update_presses();
+
+          for (const std::string& name : scene.pending_sound_requests()) {
+            heard.push_back(name);
+          }
+
+          scene.clear_scene_events();
+          scene.clear_sound_requests();
+        }
+      }
+    };
+
+  } // namespace
+
+  TEST_CASE("a state's start hook asks for its sound while the scene plays",
+            "[authoring][events][sound]") {
+    GridOptions grid_options{};
+    AuthoringTestScene scene(grid_options);
+    scene.on_enter();
+    bind_sound(scene, SceneEventKind::StateStart, "test.state", "jump.wav");
+    scene.emit_on_update("test.state", SceneEventKind::StateStart);
+    scene.play_runtime();
+
+    CHECK(tick_sounds(scene) == Ids{"jump.wav"});
+    CHECK(tick_sounds(scene) == Ids{"jump.wav"});
+  }
+
+  TEST_CASE("a state's stop hook and start hook ask for their own sounds",
+            "[authoring][events][sound]") {
+    GridOptions grid_options{};
+    AuthoringTestScene scene(grid_options);
+    scene.on_enter();
+    bind_sound(scene, SceneEventKind::StateStart, "test.state", "start.wav");
+    bind_sound(scene, SceneEventKind::StateStop, "test.state", "stop.wav");
+    scene.play_runtime();
+
+    scene.emit_on_update("test.state", SceneEventKind::StateStop);
+    CHECK(tick_sounds(scene) == Ids{"stop.wav"});
+
+    scene.emit_on_update("test.state", SceneEventKind::StateStart);
+    CHECK(tick_sounds(scene) == Ids{"start.wav"});
+  }
+
+  TEST_CASE("an event bound to a sound asks for it",
+            "[authoring][events][sound]") {
+    GridOptions grid_options{};
+    AuthoringTestScene scene(grid_options);
+    scene.on_enter();
+    bind_sound(scene, SceneEventKind::Event, scene_events::started,
+               "explosion.wav");
+    scene.play_runtime();
+
+    CHECK(tick_sounds(scene) == Ids{"explosion.wav"});
+    CHECK(tick_sounds(scene).empty());
+  }
+
+  TEST_CASE("a hook with nothing bound asks for no sound",
+            "[authoring][events][sound]") {
+    GridOptions grid_options{};
+    AuthoringTestScene scene(grid_options);
+    scene.on_enter();
+    bind_sound(scene, SceneEventKind::StateStart, "test.other", "jump.wav");
+    scene.emit_on_update("test.state", SceneEventKind::StateStart);
+    scene.play_runtime();
+
+    CHECK(tick_sounds(scene).empty());
+  }
+
+  TEST_CASE("a paused or stopped scene asks for no sound",
+            "[authoring][events][sound]") {
+    GridOptions grid_options{};
+    AuthoringTestScene scene(grid_options);
+    scene.on_enter();
+    bind_sound(scene, SceneEventKind::StateStart, "test.state", "jump.wav");
+    scene.emit_on_update("test.state", SceneEventKind::StateStart);
+
+    CHECK(tick_sounds(scene).empty());
+
+    scene.play_runtime();
+    CHECK(tick_sounds(scene) == Ids{"jump.wav"});
+
+    scene.pause_runtime();
+    CHECK(tick_sounds(scene).empty());
+
+    scene.play_runtime();
+    CHECK(tick_sounds(scene) == Ids{"jump.wav"});
+  }
+
+  TEST_CASE("Stop and Reset clear the sound requests nobody collected",
+            "[authoring][events][sound]") {
+    GridOptions grid_options{};
+    AuthoringTestScene scene(grid_options);
+    scene.on_enter();
+    bind_sound(scene, SceneEventKind::StateStart, "test.state", "jump.wav");
+    scene.emit_on_update("test.state", SceneEventKind::StateStart);
+    scene.play_runtime();
+
+    const Input input;
+    scene.update(0.1f, input);
+    REQUIRE(scene.pending_sound_requests().size() == 1);
+
+    scene.stop_runtime();
+    CHECK(scene.pending_sound_requests().empty());
+
+    scene.play_runtime();
+    scene.update(0.1f, input);
+    REQUIRE(scene.pending_sound_requests().size() == 1);
+
+    scene.reset_runtime();
+    CHECK(scene.pending_sound_requests().empty());
+  }
+
+  TEST_CASE("a sound can be tested while Stopped and not while playing",
+            "[authoring][events][sound][preview]") {
+    GridOptions grid_options{};
+    AuthoringTestScene scene(grid_options);
+    scene.on_enter();
+
+    scene.preview_reaction(PlaySound{"jump.wav"}, "");
+    REQUIRE(scene.pending_sound_requests().size() == 1);
+    CHECK(scene.pending_sound_requests()[0] == "jump.wav");
+    CHECK(scene.effects() == SceneEffects{});
+
+    scene.clear_sound_requests();
+    scene.play_runtime();
+    static_cast<void>(tick_sounds(scene));
+
+    scene.preview_reaction(PlaySound{"jump.wav"}, "");
+    CHECK(scene.pending_sound_requests().empty());
+
+    scene.pause_runtime();
+    scene.preview_reaction(PlaySound{"jump.wav"}, "");
+    CHECK(scene.pending_sound_requests().empty());
+  }
+
+  TEST_CASE("a tested sound that was not collected is dropped by Play",
+            "[authoring][events][sound][preview]") {
+    GridOptions grid_options{};
+    AuthoringTestScene scene(grid_options);
+    scene.on_enter();
+
+    scene.preview_reaction(PlaySound{"jump.wav"}, "");
+    scene.stop_runtime();
+
+    CHECK(scene.pending_sound_requests().empty());
+  }
+
+  TEST_CASE("a state the scene does not define is not listed in the latest "
+            "events",
+            "[authoring][events][recent]") {
+    GridOptions grid_options{};
+    AuthoringTestScene scene(grid_options);
+    scene.on_enter();
+    scene.play_runtime();
+
+    static_cast<void>(tick_sounds(scene));
+    REQUIRE(scene.world_scene_context().recent_events->entries.size() == 1);
+
+    scene.emit_on_update(std::string(scene_events::started),
+                         SceneEventKind::StateStart);
+    static_cast<void>(tick_sounds(scene));
+    static_cast<void>(tick_sounds(scene));
+
+    CHECK(scene.world_scene_context().recent_events->entries.size() == 1);
+  }
+
+  TEST_CASE("a new platformer scene asks for its jump sound on entering "
+            "Jumping, once",
+            "[authoring][platformer][events][sound]") {
+    GridOptions grid_options{};
+    PlatformerScene scene(800, 600, grid_options);
+    scene.new_scene();
+    scene.on_enter();
+    scene.set_viewport(keyboard_viewport());
+    scene.play_runtime();
+
+    PlayedScene played;
+    played.tick(scene, 120);
+    CHECK(played.heard.empty());
+
+    played.press(SDL_SCANCODE_SPACE);
+    played.tick(scene);
+    CHECK(played.heard == Ids{"jump.wav"});
+
+    played.heard.clear();
+    played.tick(scene, 120);
+    CHECK(played.heard.empty());
+  }
+
+  TEST_CASE("the jump sound is gone once the binding is removed",
+            "[authoring][platformer][events][sound]") {
+    GridOptions grid_options{};
+    PlatformerScene scene(800, 600, grid_options);
+    scene.new_scene();
+    scene.on_enter();
+    scene.set_viewport(keyboard_viewport());
+
+    EventBindingLibrary& bindings = *scene.world_scene_context().event_bindings;
+    bindings.find_state(platformer_states::jumping)->start.clear();
+    scene.play_runtime();
+
+    PlayedScene played;
+    played.tick(scene, 120);
+    played.press(SDL_SCANCODE_SPACE);
+    played.tick(scene, 30);
+
+    CHECK(played.heard.empty());
+  }
+
+  TEST_CASE("a new artillery scene asks for its shot sound when a tank fires",
+            "[authoring][artillery][events][sound]") {
+    GridOptions grid_options{};
+    ArtilleryScene scene(800, 600, grid_options);
+    scene.new_scene();
+    scene.on_enter();
+    scene.set_viewport(keyboard_viewport());
+    scene.play_runtime();
+
+    PlayedScene played;
+    played.tick(scene, 10);
+    CHECK(played.heard.empty());
+
+    played.press(SDL_SCANCODE_SPACE);
+    played.tick(scene, 3);
+    CHECK(played.heard == Ids{"shoot.wav"});
+
+    played.tick(scene, 20);
+    CHECK(played.heard == Ids{"shoot.wav"});
+  }
+
+  namespace {
+
+    [[nodiscard]] const RecentEvent*
+    find_recent(const Scene& scene, std::string_view id,
+                SceneEventKind kind = SceneEventKind::Event) {
+      const RecentEvents* recent = scene.world_scene_context().recent_events;
+
+      for (const RecentEvent& entry : recent->entries) {
+        if (entry.id == id && entry.kind == kind) {
+          return &entry;
+        }
+      }
+
+      return nullptr;
+    }
+
+    [[nodiscard]] GameObject* find_with_concept(Scene& scene,
+                                                std::string_view concept_id) {
+      for (GameObject& object : scene.get_object_manager().objects()) {
+        if (object.semantics.concept_id == concept_id) {
+          return &object;
+        }
+      }
+
+      return nullptr;
+    }
+
+  } // namespace
+
+  TEST_CASE("a new platformer scene asks for its hit sound on a hazard",
+            "[authoring][platformer][events][sound]") {
+    GridOptions grid_options{};
+    PlatformerScene scene(800, 600, grid_options);
+    scene.new_scene();
+    scene.on_enter();
+    scene.set_viewport(keyboard_viewport());
+
+    GameObject* player =
+        find_with_concept(scene, platformer_ids::player_concept);
+    REQUIRE(player != nullptr);
+    const std::string player_name = player->identity.name;
+
+    scene.get_object_manager().create_object(platformer_factory::create_hazard(
+        player->transform.x, player->transform.y));
+    scene.play_runtime();
+
+    PlayedScene played;
+    played.tick(scene);
+    CHECK(played.heard == Ids{"explosion.wav"});
+
+    const RecentEvent* hit = find_recent(scene, platformer_events::player_hit);
+    REQUIRE(hit != nullptr);
+    CHECK(hit->subject == player_name);
+  }
+
+  TEST_CASE("a new shooter scene asks for its shot sound when the player fires",
+            "[authoring][shooter][events][sound]") {
+    GridOptions grid_options{};
+    SimpleShooterScene scene(800, 600, grid_options);
+    scene.new_scene();
+    scene.on_enter();
+    scene.set_viewport(keyboard_viewport());
+    scene.play_runtime();
+
+    const GameObject* player =
+        find_with_concept(scene, simple_shooter_ids::player_concept);
+    REQUIRE(player != nullptr);
+    const std::string player_name = player->identity.name;
+
+    PlayedScene played;
+    played.tick(scene, 10);
+    CHECK(played.heard.empty());
+
+    played.press(SDL_SCANCODE_SPACE);
+    played.tick(scene);
+    CHECK(played.heard == Ids{"shoot.wav"});
+
+    const RecentEvent* fired =
+        find_recent(scene, simple_shooter_events::player_fired);
+    REQUIRE(fired != nullptr);
+    CHECK(fired->subject == player_name);
+  }
+
+  TEST_CASE("firing when the object list is full keeps the player as the "
+            "event's subject",
+            "[authoring][shooter][events]") {
+    GridOptions grid_options{};
+    SimpleShooterScene scene(800, 600, grid_options);
+    scene.new_scene();
+    scene.on_enter();
+    scene.set_viewport(keyboard_viewport());
+    scene.play_runtime();
+
+    const GameObject* player =
+        find_with_concept(scene, simple_shooter_ids::player_concept);
+    REQUIRE(player != nullptr);
+    const std::string player_name = player->identity.name;
+
+    PlayedScene played;
+    played.tick(scene, 10);
+
+    std::vector<GameObject>& objects = scene.get_object_manager().objects();
+    objects.shrink_to_fit();
+    REQUIRE(objects.size() == objects.capacity());
+
+    played.press(SDL_SCANCODE_SPACE);
+    played.tick(scene);
+
+    const RecentEvent* fired =
+        find_recent(scene, simple_shooter_events::player_fired);
+    REQUIRE(fired != nullptr);
+    CHECK(fired->subject == player_name);
+  }
+
+  TEST_CASE("a new shooter scene asks for its explosion when an enemy is "
+            "destroyed, and the event has no subject",
+            "[authoring][shooter][events][sound]") {
+    for (const int live_enemies : {1, 2}) {
+      GridOptions grid_options{};
+      SimpleShooterScene scene(800, 600, grid_options);
+      scene.new_scene();
+      scene.on_enter();
+      scene.set_viewport(keyboard_viewport());
+      scene.simple_shooter_state().settings.max_live_enemies = live_enemies;
+      scene.play_runtime();
+
+      PlayedScene played;
+      played.tick(scene, 2);
+
+      played.press(SDL_SCANCODE_SPACE);
+      played.tick(scene);
+      REQUIRE(played.heard == Ids{"shoot.wav"});
+
+      GameObject* projectile =
+          find_with_concept(scene, simple_shooter_ids::projectile_concept);
+      REQUIRE(projectile != nullptr);
+
+      GameObject* enemy = nullptr;
+      for (GameObject& object : scene.get_object_manager().objects()) {
+        if (simple_shooter_concepts::is_enemy(object)) {
+          enemy = &object;
+        }
+      }
+      REQUIRE(enemy != nullptr);
+
+      enemy->transform.x = projectile->transform.x - 6.0f;
+      enemy->transform.y = projectile->transform.y - 6.0f;
+
+      played.tick(scene);
+      CHECK(played.heard == Ids{"shoot.wav", "explosion.wav"});
+
+      const RecentEvent* destroyed =
+          find_recent(scene, simple_shooter_events::enemy_destroyed);
+      REQUIRE(destroyed != nullptr);
+      CHECK(destroyed->subject.empty());
+    }
+  }
+
+  TEST_CASE("a new artillery scene asks for its hit sound when a tank is hit",
+            "[authoring][artillery][events][sound]") {
+    GridOptions grid_options{};
+    ArtilleryScene scene(800, 600, grid_options);
+    scene.new_scene();
+    scene.on_enter();
+    scene.set_viewport(keyboard_viewport());
+    scene.play_runtime();
+
+    PlayedScene played;
+    played.tick(scene, 10);
+    played.press(SDL_SCANCODE_SPACE);
+    played.tick(scene, 3);
+    REQUIRE(played.heard == Ids{"shoot.wav"});
+
+    const ArtilleryRuntime& runtime = scene.artillery_state().runtime;
+    REQUIRE(runtime.projectile_active);
+
+    const GameObjectId target_id =
+        runtime.projectile_owner_id == scene.artillery_state().player_one_id
+            ? scene.artillery_state().player_two_id
+            : scene.artillery_state().player_one_id;
+
+    GameObject* projectile =
+        scene.get_object_manager().get_by_id(runtime.projectile_id);
+    GameObject* target = scene.get_object_manager().get_by_id(target_id);
+    REQUIRE(projectile != nullptr);
+    REQUIRE(target != nullptr);
+
+    const std::string target_name = target->identity.name;
+    projectile->transform.x = target->transform.x + 4.0f;
+    projectile->transform.y = target->transform.y + 4.0f;
+
+    played.tick(scene);
+    CHECK(played.heard == Ids{"shoot.wav", "explosion.wav"});
+
+    const RecentEvent* hit = find_recent(scene, artillery_events::tank_hit);
+    REQUIRE(hit != nullptr);
+    CHECK(hit->subject == target_name);
+  }
+
+  TEST_CASE("an animation bound to a tank hit plays on the tank that was hit "
+            "and no other",
+            "[authoring][artillery][events][oneshot]") {
+    GridOptions grid_options{};
+    ArtilleryScene scene(800, 600, grid_options);
+    scene.new_scene();
+    scene.on_enter();
+    scene.set_viewport(keyboard_viewport());
+
+    const WorldSceneContext context = scene.world_scene_context();
+    SpriteSheet sheet;
+    sheet.name = "test-sheet";
+    sheet.image = "test.png";
+    sheet.width = 64;
+    sheet.height = 64;
+    sheet.cells_x = 4;
+    sheet.cells_y = 4;
+    sheet.sprites.push_back(SheetSprite{"boom", 1, 1, 1, 4});
+    context.sprite_sheets->sheets.push_back(sheet);
+
+    context.event_bindings->find_or_add_event(artillery_events::tank_hit)
+        ->reactions.push_back(PlayAnimation{"test-sheet", "boom", 4.0f});
+
+    scene.play_runtime();
+
+    PlayedScene played;
+    played.tick(scene, 10);
+    played.press(SDL_SCANCODE_SPACE);
+    played.tick(scene, 3);
+
+    const ArtilleryRuntime& runtime = scene.artillery_state().runtime;
+    REQUIRE(runtime.projectile_active);
+
+    const GameObjectId shooter_id = runtime.projectile_owner_id;
+    const GameObjectId target_id =
+        shooter_id == scene.artillery_state().player_one_id
+            ? scene.artillery_state().player_two_id
+            : scene.artillery_state().player_one_id;
+
+    GameObject* projectile =
+        scene.get_object_manager().get_by_id(runtime.projectile_id);
+    GameObject* target = scene.get_object_manager().get_by_id(target_id);
+    REQUIRE(projectile != nullptr);
+    REQUIRE(target != nullptr);
+    projectile->transform.x = target->transform.x + 4.0f;
+    projectile->transform.y = target->transform.y + 4.0f;
+
+    played.tick(scene);
+
+    const GameObject* hit = scene.get_object_manager().get_by_id(target_id);
+    const GameObject* shooter =
+        scene.get_object_manager().get_by_id(shooter_id);
+    REQUIRE(hit != nullptr);
+    REQUIRE(shooter != nullptr);
+
+    REQUIRE(hit->runtime.one_shot.has_value());
+    CHECK_FALSE(hit->runtime.one_shot->preview);
+    REQUIRE(hit->runtime.sprite_sheet_override.has_value());
+    CHECK(hit->runtime.sprite_sheet_override->sprite == "boom");
+    CHECK_FALSE(shooter->runtime.one_shot.has_value());
+
+    played.tick(scene, 120);
+    CHECK_FALSE(scene.get_object_manager()
+                    .get_by_id(target_id)
+                    ->runtime.one_shot.has_value());
+  }
+
+  TEST_CASE("an animation previews on every object of a kind while Stopped "
+            "and puts them back",
+            "[authoring][events][oneshot][preview]") {
+    GridOptions grid_options{};
+    AuthoringTestScene scene(grid_options);
+
+    const auto make = [](std::string concept_id) {
+      GameObject object;
+      object.semantics.concept_id = std::move(concept_id);
+      return object;
+    };
+
+    const GameObjectId first =
+        scene.get_object_manager().create_object(make("test.player"));
+    const GameObjectId second =
+        scene.get_object_manager().create_object(make("test.player"));
+    const GameObjectId other =
+        scene.get_object_manager().create_object(make("test.other"));
+
+    GameObject animated = make("test.other");
+    animated.render.type = RenderType::SpriteSheet;
+    animated.render.sprite_sheet.sheet = "test-sheet";
+    animated.render.sprite_sheet.sprite = "boom";
+    animated.render.sprite_sheet.frames_per_second = 4.0f;
+    const GameObjectId authored_animation =
+        scene.get_object_manager().create_object(animated);
+
+    scene.on_enter();
+
+    SpriteSheet sheet;
+    sheet.name = "test-sheet";
+    sheet.image = "test.png";
+    sheet.width = 64;
+    sheet.height = 64;
+    sheet.cells_x = 4;
+    sheet.cells_y = 4;
+    sheet.sprites.push_back(SheetSprite{"boom", 1, 1, 1, 4});
+    scene.sprite_sheets().sheets.push_back(sheet);
+
+    REQUIRE_FALSE(scene.needs_continuous_updates());
+
+    scene.preview_reaction(PlayAnimation{"test-sheet", "boom", 4.0f},
+                           "test.player");
+
+    GameObjectManager& objects = scene.get_object_manager();
+    REQUIRE(objects.get_by_id(first)->runtime.one_shot.has_value());
+    REQUIRE(objects.get_by_id(second)->runtime.one_shot.has_value());
+    CHECK(objects.get_by_id(first)->runtime.one_shot->preview);
+    CHECK_FALSE(objects.get_by_id(other)->runtime.one_shot.has_value());
+    CHECK(scene.needs_continuous_updates());
+    CHECK(scene.runtime_stopped());
+
+    static_cast<void>(tick(scene, 0.5f));
+    CHECK(objects.get_by_id(first)->runtime.frame == 2);
+    CHECK(objects.get_by_id(second)->runtime.frame == 2);
+    CHECK(objects.get_by_id(other)->runtime.frame == 0);
+    CHECK(objects.get_by_id(authored_animation)->runtime.frame == 0);
+
+    static_cast<void>(tick(scene, 0.5f));
+    CHECK_FALSE(objects.get_by_id(first)->runtime.one_shot.has_value());
+    CHECK_FALSE(
+        objects.get_by_id(first)->runtime.sprite_sheet_override.has_value());
+    CHECK(objects.get_by_id(first)->runtime.frame == 0);
+    CHECK_FALSE(scene.needs_continuous_updates());
+  }
+
+  TEST_CASE("an animation preview does nothing without a kind to play on, "
+            "and Play, Stop and Reset clear it",
+            "[authoring][events][oneshot][preview]") {
+    GridOptions grid_options{};
+    AuthoringTestScene scene(grid_options);
+
+    GameObject object;
+    object.semantics.concept_id = "test.player";
+    const GameObjectId id = scene.get_object_manager().create_object(object);
+
+    scene.on_enter();
+
+    SpriteSheet sheet;
+    sheet.name = "test-sheet";
+    sheet.image = "test.png";
+    sheet.width = 64;
+    sheet.height = 64;
+    sheet.cells_x = 4;
+    sheet.cells_y = 4;
+    sheet.sprites.push_back(SheetSprite{"boom", 1, 1, 1, 4});
+    scene.sprite_sheets().sheets.push_back(sheet);
+
+    const PlayAnimation boom{"test-sheet", "boom", 4.0f};
+
+    scene.preview_reaction(boom, "");
+    scene.preview_reaction(boom, "test.nobody");
+    CHECK_FALSE(
+        scene.get_object_manager().get_by_id(id)->runtime.one_shot.has_value());
+
+    scene.preview_reaction(boom, "test.player");
+    REQUIRE(
+        scene.get_object_manager().get_by_id(id)->runtime.one_shot.has_value());
+
+    scene.play_runtime();
+    CHECK_FALSE(
+        scene.get_object_manager().get_by_id(id)->runtime.one_shot.has_value());
+
+    scene.preview_reaction(boom, "test.player");
+    CHECK_FALSE(
+        scene.get_object_manager().get_by_id(id)->runtime.one_shot.has_value());
+
+    scene.stop_runtime();
+    scene.preview_reaction(boom, "test.player");
+    scene.reset_runtime();
+    scene.stop_runtime();
+    CHECK_FALSE(
+        scene.get_object_manager().get_by_id(id)->runtime.one_shot.has_value());
+  }
+
+  TEST_CASE("a state change is listed in the latest events with its object",
+            "[authoring][platformer][events][recent]") {
+    GridOptions grid_options{};
+    PlatformerScene scene(800, 600, grid_options);
+    scene.new_scene();
+    scene.on_enter();
+    scene.set_viewport(keyboard_viewport());
+    scene.play_runtime();
+
+    const GameObject* player =
+        find_with_concept(scene, platformer_ids::player_concept);
+    REQUIRE(player != nullptr);
+    const std::string player_name = player->identity.name;
+
+    PlayedScene played;
+    played.tick(scene, 120);
+    CHECK(find_recent(scene, platformer_states::jumping,
+                      SceneEventKind::StateStart) == nullptr);
+
+    played.press(SDL_SCANCODE_SPACE);
+    played.tick(scene);
+
+    const RecentEvent* start = find_recent(scene, platformer_states::jumping,
+                                           SceneEventKind::StateStart);
+    REQUIRE(start != nullptr);
+    CHECK(start->subject == player_name);
+
+    const RecentEvent* stop =
+        find_recent(scene, platformer_states::idle, SceneEventKind::StateStop);
+    REQUIRE(stop != nullptr);
+    CHECK(stop->subject == player_name);
+  }
+
+  TEST_CASE("the shooter asks for no sound from a state hook",
+            "[authoring][shooter][events][sound]") {
+    GridOptions grid_options{};
+    SimpleShooterScene scene(800, 600, grid_options);
+    scene.new_scene();
+    scene.on_enter();
+    scene.set_viewport(keyboard_viewport());
+    scene.play_runtime();
+
+    PlayedScene played;
+    played.press(SDL_SCANCODE_D);
+    played.tick(scene, 30);
+
+    CHECK(played.heard.empty());
+  }
+
+  TEST_CASE("the tank is called a tank on the Player tab, everything else a "
+            "player",
+            "[authoring][state]") {
+    GridOptions grid_options{};
+    PlatformerScene platformer(800, 600, grid_options);
+    SimpleShooterScene shooter(800, 600, grid_options);
+    ArtilleryScene artillery(800, 600, grid_options);
+
+    CHECK(platformer.player_concept_label() == "Player");
+    CHECK(shooter.player_concept_label() == "Player");
+    CHECK(artillery.player_concept_label() == "Tank");
+  }
+
+  TEST_CASE("a scene needs continuous updates only while it plays",
+            "[authoring][idle]") {
+    GridOptions grid_options{};
+    AuthoringTestScene scene(grid_options);
+    scene.on_enter();
+
+    CHECK_FALSE(scene.needs_continuous_updates());
+
+    scene.play_runtime();
+    CHECK(scene.needs_continuous_updates());
+
+    scene.pause_runtime();
+    CHECK_FALSE(scene.needs_continuous_updates());
+
+    scene.play_runtime();
+    CHECK(scene.needs_continuous_updates());
+
+    scene.stop_runtime();
+    CHECK_FALSE(scene.needs_continuous_updates());
+
+    scene.reset_runtime();
+    CHECK(scene.needs_continuous_updates());
+  }
+
+  TEST_CASE("a tested fade needs updates until it has finished",
+            "[authoring][idle][preview]") {
+    GridOptions grid_options{};
+    AuthoringTestScene scene(grid_options);
+    scene.on_enter();
+    REQUIRE_FALSE(scene.needs_continuous_updates());
+
+    scene.preview_reaction(FadeBackground{0.0f, 1.0f, 1.0f}, "");
+    CHECK(scene.needs_continuous_updates());
+
+    static_cast<void>(tick(scene, 0.5f));
+    CHECK(scene.needs_continuous_updates());
+
+    static_cast<void>(tick(scene, 0.5f));
+    CHECK_FALSE(scene.needs_continuous_updates());
+  }
+
+  TEST_CASE("a tested sound does not keep the scene updating",
+            "[authoring][idle][preview]") {
+    GridOptions grid_options{};
+    AuthoringTestScene scene(grid_options);
+    scene.on_enter();
+
+    scene.preview_reaction(PlaySound{"jump.wav"}, "");
+
+    CHECK_FALSE(scene.needs_continuous_updates());
+  }
+
+  TEST_CASE("every real scene type rests while Stopped", "[authoring][idle]") {
+    GridOptions grid_options{};
+
+    PlatformerScene platformer(800, 600, grid_options);
+    platformer.new_scene();
+    platformer.on_enter();
+    CHECK_FALSE(platformer.needs_continuous_updates());
+    platformer.play_runtime();
+    CHECK(platformer.needs_continuous_updates());
+
+    SimpleShooterScene shooter(800, 600, grid_options);
+    shooter.new_scene();
+    shooter.on_enter();
+    CHECK_FALSE(shooter.needs_continuous_updates());
+    shooter.play_runtime();
+    CHECK(shooter.needs_continuous_updates());
+
+    ArtilleryScene artillery(800, 600, grid_options);
+    artillery.new_scene();
+    artillery.on_enter();
+    CHECK_FALSE(artillery.needs_continuous_updates());
+    artillery.play_runtime();
+    CHECK(artillery.needs_continuous_updates());
   }
 
 } // namespace prune

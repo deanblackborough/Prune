@@ -1,10 +1,23 @@
 #include <string>
 
 #include "prune/core/defaults.hpp"
+#include "prune/resources/sounds.hpp"
+#include "prune/scene/simple_shooter/simple_shooter_events.hpp"
 #include "prune/scene/simple_shooter/simple_shooter_factory.hpp"
 #include "prune/scene/simple_shooter/simple_shooter_ids.hpp"
 
 namespace prune::simple_shooter_factory {
+
+  EventBindingLibrary create_default_event_bindings() {
+    EventBindingLibrary bindings;
+    bindings.events.push_back(
+        EventBinding{std::string(simple_shooter_events::player_fired),
+                     {PlaySound{std::string(sound_names::shoot)}}});
+    bindings.events.push_back(
+        EventBinding{std::string(simple_shooter_events::enemy_destroyed),
+                     {PlaySound{std::string(sound_names::explosion)}}});
+    return bindings;
+  }
 
   GameObject create_player() {
     GameObject player;

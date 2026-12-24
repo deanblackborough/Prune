@@ -38,8 +38,9 @@ namespace prune {
                         const GameObject& player) const noexcept;
     [[nodiscard]] bool touches_hazard(const WorldState& state,
                                       const GameObject& player) const noexcept;
-    void apply_player_appearance(GameObject& player,
-                                 const PlatformerState& platformer_state) const;
+    void update_player_appearance(GameObject& player,
+                                  const PlatformerState& platformer_state,
+                                  SceneEventQueue& events) const;
   };
 
 } // namespace prune

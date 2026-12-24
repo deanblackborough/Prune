@@ -20,6 +20,8 @@ namespace prune {
                          bool keyboard_input_enabled) const;
     void update_projectile(WorldState& state, ArtilleryState& artillery_state,
                            float dt) const;
+    void report_tank_states(WorldState& state,
+                            const ArtilleryState& artillery_state) const;
     void fire_projectile(WorldState& state,
                          ArtilleryState& artillery_state) const;
     void end_turn(WorldState& state,

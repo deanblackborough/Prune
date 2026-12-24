@@ -9,9 +9,12 @@
 
 #include "prune/core/defaults.hpp"
 #include "prune/scene/artillery/artillery_concepts.hpp"
+#include "prune/scene/artillery/artillery_events.hpp"
 #include "prune/scene/artillery/artillery_factory.hpp"
+#include "prune/scene/artillery/artillery_ids.hpp"
 #include "prune/scene/artillery/artillery_scene.hpp"
 #include "prune/scene/artillery/artillery_serializer.hpp"
+#include "prune/scene/artillery/artillery_states.hpp"
 #include "prune/scene/scene_factory.hpp"
 
 namespace prune {
@@ -95,6 +98,7 @@ namespace prune {
     m_state.editor.scene_options = {};
     m_state.background = {};
     m_state.sprite_sheets = {};
+    m_state.event_bindings = {};
     m_state.editor.drag_state = {};
     m_state.editor.editor_tool = EditorTool::Select;
     m_state.editor.editor_commands.clear();
@@ -102,6 +106,8 @@ namespace prune {
 
   void ArtilleryScene::restore_defaults() {
     reset_runtime_state();
+
+    m_state.event_bindings = artillery_factory::create_default_event_bindings();
 
     m_artillery_state.player_one_id =
         m_state.world.objects.create_object(artillery_factory::create_tank(
@@ -141,6 +147,24 @@ namespace prune {
   ObjectConcept
   ArtilleryScene::object_concept_for(const GameObject& object) const {
     return artillery_concepts::describe_object(object);
+  }
+
+  std::string_view ArtilleryScene::player_concept_id() const noexcept {
+    return artillery_ids::tank_concept;
+  }
+
+  std::string_view ArtilleryScene::player_concept_label() const noexcept {
+    return "Tank";
+  }
+
+  std::span<const StateDescriptor>
+  ArtilleryScene::state_descriptors() const noexcept {
+    return artillery_states::descriptors;
+  }
+
+  std::span<const EventDescriptor>
+  ArtilleryScene::event_descriptors() const noexcept {
+    return artillery_events::descriptors;
   }
 
   std::span<const SceneCreationAction>

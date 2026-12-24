@@ -10,10 +10,12 @@
 #include "prune/core/input.hpp"
 #include "prune/scene/scene_factory.hpp"
 #include "prune/scene/simple_shooter/simple_shooter_concepts.hpp"
+#include "prune/scene/simple_shooter/simple_shooter_events.hpp"
 #include "prune/scene/simple_shooter/simple_shooter_factory.hpp"
 #include "prune/scene/simple_shooter/simple_shooter_ids.hpp"
 #include "prune/scene/simple_shooter/simple_shooter_scene.hpp"
 #include "prune/scene/simple_shooter/simple_shooter_serializer.hpp"
+#include "prune/scene/simple_shooter/simple_shooter_states.hpp"
 
 namespace prune {
 
@@ -99,6 +101,20 @@ namespace prune {
     return simple_shooter_concepts::describe_object(object);
   }
 
+  std::string_view SimpleShooterScene::player_concept_id() const noexcept {
+    return simple_shooter_ids::player_concept;
+  }
+
+  std::span<const StateDescriptor>
+  SimpleShooterScene::state_descriptors() const noexcept {
+    return simple_shooter_states::descriptors;
+  }
+
+  std::span<const EventDescriptor>
+  SimpleShooterScene::event_descriptors() const noexcept {
+    return simple_shooter_events::descriptors;
+  }
+
   std::span<const SceneCreationAction>
   SimpleShooterScene::scene_creation_actions() const noexcept {
     static constexpr std::array<SceneCreationAction, 2> actions{
@@ -158,6 +174,7 @@ namespace prune {
     m_state.editor.scene_options = {};
     m_state.background = {};
     m_state.sprite_sheets = {};
+    m_state.event_bindings = {};
     m_state.editor.drag_state = {};
     m_state.editor.editor_tool = EditorTool::Select;
     m_state.editor.editor_commands.clear();
@@ -167,6 +184,9 @@ namespace prune {
 
   void SimpleShooterScene::restore_defaults() {
     reset_runtime_state();
+
+    m_state.event_bindings =
+        simple_shooter_factory::create_default_event_bindings();
 
     m_simple_shooter_state.player_id = m_state.world.objects.create_object(
         simple_shooter_factory::create_player());

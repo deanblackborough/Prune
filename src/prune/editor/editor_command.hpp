@@ -10,6 +10,7 @@
 #include <yaml-cpp/yaml.h>
 
 #include "prune/core/overloaded.hpp"
+#include "prune/scene/event_bindings.hpp"
 #include "prune/scene/game_object.hpp"
 #include "prune/scene/scene_background.hpp"
 #include "prune/scene/scene_camera.hpp"
@@ -63,10 +64,15 @@ namespace prune {
     SpriteSheetLibrary after;
   };
 
+  struct EventBindingsChange {
+    EventBindingLibrary before;
+    EventBindingLibrary after;
+  };
+
   using EditorCommandPayload =
       std::variant<ObjectChange, ObjectsChange, ObjectCreate, ObjectDelete,
                    ObjectsDelete, ViewportChange, SceneSettingsChange,
-                   BackgroundChange, SpriteSheetsChange>;
+                   BackgroundChange, SpriteSheetsChange, EventBindingsChange>;
 
   struct EditorCommand {
     std::string label;
@@ -146,6 +152,7 @@ namespace prune {
                    [](const SceneSettingsChange&) {},
                    [](const BackgroundChange&) {},
                    [](const SpriteSheetsChange&) {},
+                   [](const EventBindingsChange&) {},
                    [&](const ObjectChange& payload) {
                      ops.restore_one(use_after_state ? payload.after
                                                      : payload.before);
@@ -190,5 +197,9 @@ namespace prune {
   [[nodiscard]] EditorCommand make_sprite_sheets_change(
       std::string_view label, const SpriteSheetLibrary& before,
       const SpriteSheetLibrary& after, std::string_view detail = {});
+
+  [[nodiscard]] EditorCommand make_event_bindings_change(
+      std::string_view label, const EventBindingLibrary& before,
+      const EventBindingLibrary& after, std::string_view detail = {});
 
 } // namespace prune

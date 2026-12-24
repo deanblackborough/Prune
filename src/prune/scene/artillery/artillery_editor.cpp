@@ -30,6 +30,10 @@ namespace prune {
     m_artillery_tools.draw(scene, artillery_scene.artillery_state());
   }
 
+  void ArtilleryEditor::discard_pending_edits() {
+    m_artillery_tools.discard_pending_edits();
+  }
+
   void ArtilleryEditor::draw_scene_inspector(Scene& scene,
                                              GameObject& selected) {
     const ArtilleryState& state =

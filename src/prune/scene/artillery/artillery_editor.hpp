@@ -9,6 +9,7 @@ namespace prune {
   public:
     void draw_scene_tools(Scene& scene) override;
     void draw_scene_inspector(Scene& scene, GameObject& selected) override;
+    void discard_pending_edits() override;
 
   private:
     Artillery m_artillery_tools;

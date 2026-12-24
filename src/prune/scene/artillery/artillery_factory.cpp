@@ -1,8 +1,12 @@
 #include <string>
+#include <utility>
 
 #include "prune/core/defaults.hpp"
+#include "prune/resources/sounds.hpp"
+#include "prune/scene/artillery/artillery_events.hpp"
 #include "prune/scene/artillery/artillery_factory.hpp"
 #include "prune/scene/artillery/artillery_ids.hpp"
+#include "prune/scene/artillery/artillery_states.hpp"
 
 namespace prune::artillery_factory {
 
@@ -74,6 +78,19 @@ namespace prune::artillery_factory {
     projectile.render.visible = true;
     projectile.collision.solid = false;
     return projectile;
+  }
+
+  EventBindingLibrary create_default_event_bindings() {
+    StateBinding in_flight;
+    in_flight.id = std::string(artillery_states::shot_in_flight);
+    in_flight.start.push_back(PlaySound{std::string(sound_names::shoot)});
+
+    EventBindingLibrary bindings;
+    bindings.states.push_back(std::move(in_flight));
+    bindings.events.push_back(
+        EventBinding{std::string(artillery_events::tank_hit),
+                     {PlaySound{std::string(sound_names::explosion)}}});
+    return bindings;
   }
 
 } // namespace prune::artillery_factory

@@ -3,7 +3,6 @@
 #include <atomic>
 #include <cstdint>
 #include <filesystem>
-#include <span>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -11,15 +10,7 @@
 
 #include <SDL2/SDL.h>
 
-#include "prune/scene/scene_event.hpp"
-
 namespace prune {
-
-  namespace sound_ids {
-    inline constexpr std::string_view shoot = "shoot";
-    inline constexpr std::string_view jump = "jump";
-    inline constexpr std::string_view explosion = "explosion";
-  } // namespace sound_ids
 
   class AudioSystem {
   public:
@@ -33,14 +24,11 @@ namespace prune {
     void shutdown() noexcept;
     void start() noexcept;
 
-    [[nodiscard]] bool load_sound(std::string_view sound_id,
+    [[nodiscard]] bool load_sound(std::string_view sound_name,
                                   const std::filesystem::path& path,
                                   std::string& error);
 
-    void map_event_to_sound(std::string_view event_id,
-                            std::string_view sound_id);
-    void handle_events(std::span<const SceneEvent> events);
-    void play_event(std::string_view event_id);
+    void play(std::string_view sound_name);
 
     void set_enabled(bool enabled) noexcept;
     [[nodiscard]] bool enabled() const noexcept { return m_enabled.load(); }
@@ -48,7 +36,7 @@ namespace prune {
 
   private:
     struct SoundResource {
-      std::string id;
+      std::string name;
       std::vector<std::uint8_t> buffer;
     };
 
@@ -69,7 +57,6 @@ namespace prune {
     std::vector<SoundResource> m_sounds;
     std::vector<ActiveVoice> m_voices;
     std::unordered_map<std::string, std::size_t> m_sound_indices;
-    std::unordered_map<std::string, std::string> m_event_sound_map;
 
     std::atomic_bool m_enabled = true;
   };

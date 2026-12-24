@@ -6,9 +6,11 @@
 #include <SDL2/SDL.h>
 
 #include "prune/scene/collision.hpp"
-#include "prune/scene/platformer/platformer_animation.hpp"
+#include "prune/scene/object_state.hpp"
 #include "prune/scene/platformer/platformer_behaviour.hpp"
 #include "prune/scene/platformer/platformer_concepts.hpp"
+#include "prune/scene/platformer/platformer_events.hpp"
+#include "prune/scene/platformer/platformer_states.hpp"
 
 namespace prune {
 
@@ -169,7 +171,6 @@ namespace prune {
       runtime.player_grounded = false;
       runtime.coyote_time_remaining = 0.0f;
       runtime.jump_buffer_remaining = 0.0f;
-      state.events.emit(scene_events::player_jumped);
     } else if (runtime.jump_buffer_remaining > 0.0f) {
       runtime.jump_buffer_remaining =
           std::max(0.0f, runtime.jump_buffer_remaining - dt);
@@ -204,33 +205,27 @@ namespace prune {
     }
 
     if (touches_hazard(state, *player) || player->transform.y > 512.0f) {
-      state.events.emit(scene_events::player_hit);
+      state.events.emit(platformer_events::player_hit, player->identity.id);
       reset_player(state, platformer_state);
     }
 
-    apply_player_appearance(*player, platformer_state);
+    update_player_appearance(*player, platformer_state, state.events);
 
     if (horizontal != 0.0f || player->runtime.velocity.y != 0.0f) {
       camera.activate_game();
     }
   }
 
-  void PlatformerBehaviour::apply_player_appearance(
-      GameObject& player, const PlatformerState& platformer_state) const {
+  void PlatformerBehaviour::update_player_appearance(
+      GameObject& player, const PlatformerState& platformer_state,
+      SceneEventQueue& events) const {
     player.runtime.flip_x = player.runtime.facing == Direction::Left;
 
-    const PlatformerAnimationState animation_state = platformer_animation_state(
-        platformer_state.runtime.player_grounded, player.runtime.velocity);
-    std::optional<SpriteSheetVisual> chosen = animation_visual(
-        animation_slot(platformer_state.settings.animations, animation_state));
-
-    if (player.runtime.sprite_sheet_override == chosen) {
-      return;
-    }
-
-    player.runtime.sprite_sheet_override = std::move(chosen);
-    player.runtime.frame = 0;
-    player.runtime.frame_elapsed = 0.0f;
+    report_state(
+        player,
+        platformer_states::player_state(
+            platformer_state.runtime.player_grounded, player.runtime.velocity),
+        events);
   }
 
   void PlatformerBehaviour::move_player_axis(WorldState& state,

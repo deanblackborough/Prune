@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <filesystem>
 #include <memory>
 #include <stdexcept>
@@ -15,6 +16,7 @@
 #include "prune/app/app.hpp"
 #include "prune/audio/audio_system.hpp"
 #include "prune/core/time.hpp"
+#include "prune/resources/sounds.hpp"
 #include "prune/scene/scene_factory.hpp"
 #include "prune/tooling/theme.hpp"
 #include "prune/tooling/ui.hpp"
@@ -58,9 +60,11 @@ namespace prune {
 
   void App::run() {
     m_running = true;
+    m_idle_throttle.note_activity(Time::now_seconds());
 
     while (m_running) {
-      process_events();
+      process_events(
+          m_idle_throttle.wait_ms(Time::now_seconds(), m_full_frame_rate));
 
       const ImGuiIO& io = ImGui::GetIO();
       if (m_input->was_key_pressed(SDL_SCANCODE_ESCAPE) &&
@@ -128,6 +132,10 @@ namespace prune {
         }
 
         m_scene->update_editor(frame_time, *m_input);
+
+        if (m_scene->scene_start_pending()) {
+          m_accumulator = std::max(m_accumulator, m_fixed_timestep);
+        }
       }
 
       while (m_accumulator >= m_fixed_timestep) {
@@ -136,6 +144,8 @@ namespace prune {
       }
 
       render();
+
+      m_full_frame_rate = needs_full_frame_rate();
     }
   }
 
@@ -198,16 +208,31 @@ namespace prune {
     }
   }
 
-  void App::process_events() {
+  void App::process_events(int wait_ms) {
     m_input->begin_frame();
 
     SDL_Event event;
-    while (SDL_PollEvent(&event)) {
+    bool have_event = wait_ms > 0 ? SDL_WaitEventTimeout(&event, wait_ms) != 0
+                                  : SDL_PollEvent(&event) != 0;
+
+    while (have_event) {
+      m_idle_throttle.note_activity(Time::now_seconds());
+
       ImGui_ImplSDL2_ProcessEvent(&event);
       handle_event(event);
 
       m_input->process_event(event);
+
+      have_event = SDL_PollEvent(&event) != 0;
     }
+  }
+
+  bool App::needs_full_frame_rate() const {
+    const ImGuiIO& io = ImGui::GetIO();
+
+    return (m_scene && m_scene->needs_continuous_updates()) ||
+           m_input->any_input_held() || io.WantTextInput ||
+           ImGui::IsAnyItemActive();
   }
 
   void App::update(float dt) {
@@ -228,23 +253,17 @@ namespace prune {
       return;
     }
 
-    const std::filesystem::path sound_path =
-        std::filesystem::current_path() / "assets" / "sound-effects";
-
-    static_cast<void>(
-        m_audio->load_sound(sound_ids::shoot, sound_path / "shoot.wav", error));
-    static_cast<void>(
-        m_audio->load_sound(sound_ids::jump, sound_path / "jump.wav", error));
-    static_cast<void>(m_audio->load_sound(sound_ids::explosion,
-                                          sound_path / "explosion.wav", error));
-
-    m_audio->map_event_to_sound(scene_events::player_fired, sound_ids::shoot);
-    m_audio->map_event_to_sound(scene_events::player_jumped, sound_ids::jump);
-    m_audio->map_event_to_sound(scene_events::player_hit, sound_ids::explosion);
-    m_audio->map_event_to_sound(scene_events::enemy_destroyed,
-                                sound_ids::explosion);
+    for (const std::string& name : list_sounds().names) {
+      load_sound(name);
+    }
 
     m_audio->start();
+  }
+
+  void App::load_sound(const std::string& name) {
+    std::string error;
+    static_cast<void>(m_audio->load_sound(
+        name, std::filesystem::path(sound_path(name)), error));
   }
 
   void App::dispatch_scene_events() {
@@ -253,10 +272,14 @@ namespace prune {
     }
 
     if (m_audio) {
-      m_audio->handle_events(m_scene->pending_scene_events());
+      for (const std::string& name : m_scene->pending_sound_requests()) {
+        load_sound(name);
+        m_audio->play(name);
+      }
     }
 
     m_scene->clear_scene_events();
+    m_scene->clear_sound_requests();
   }
 
   void App::render() {

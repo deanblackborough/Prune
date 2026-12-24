@@ -26,6 +26,10 @@ namespace prune {
     m_platformer_tools.draw(scene, platformer_scene.platformer_state());
   }
 
+  void PlatformerEditor::discard_pending_edits() {
+    m_platformer_tools.discard_pending_edits();
+  }
+
   void PlatformerEditor::draw_scene_inspector(Scene& scene,
                                               GameObject& selected) {
     const PlatformerState& state =
