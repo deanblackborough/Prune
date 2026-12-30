@@ -7,6 +7,7 @@
 - [Scene type checklist](SCENE_TYPE_CHECKLIST.md): what to define when adding or reviewing a scene type
 - [Review checklist](REVIEW_CHECKLIST.md): the mistakes to look for at the end of each slice, before the PR
 - [Events and player states plan](EVENTS_PLAN.md): the plan that authored events, player states and reactions were built from
+- [Behaviour toggles plan](BEHAVIOUR_PLAN.md): draft plan for adding and removing object behaviour in the editor
 
 Two files sit at the top of the repository because they are read more often:
 
